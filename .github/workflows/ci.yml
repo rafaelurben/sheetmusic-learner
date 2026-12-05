@@ -175,7 +175,7 @@ jobs:
          needs.build-backend.result == 'skipped' &&
          needs.build-frontend.result == 'skipped')
       )
-    uses: rafaelurben/cloud-deployments/.github/workflows/release.yml@f8dd1eeac8305e90ea64801b9c07f33486e5e0bb # main
+    uses: rafaelurben/cloud-deployments/.github/workflows/release.yml@f8dd1eeac8305e90ea64801b9c07f33486e5e0bb # workflows-v0.1.0
     with:
       project-name: sheetmusic-learner
       registry-host: ${{ vars.CI_REGISTRY }}
