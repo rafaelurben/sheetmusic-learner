@@ -1,0 +1,202 @@
+name: Release Trigger
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Semver version bump type
+        type: choice
+        required: true
+        default: patch
+        options:
+          - patch
+          - minor
+          - major
+      dry_run:
+        description: Preview version bump without pushing or triggering CI
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: release::trigger
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify branch is main
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          if [[ "${REF}" != "refs/heads/main" ]]; then
+            echo "::error::Releases can only be triggered from refs/heads/main (got ${REF})."
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Calculate versions
+        id: versions
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          set -euo pipefail
+
+          LATEST_TAG="$(git tag -l 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)"
+          if [[ -z "${LATEST_TAG}" ]]; then
+            LATEST_TAG="v0.0.0"
+          fi
+
+          BASE_VERSION="${LATEST_TAG#v}"
+          IFS='.' read -r MAJOR MINOR PATCH <<< "${BASE_VERSION}"
+
+          case "${BUMP}" in
+            patch)
+              RELEASE_VERSION="${MAJOR}.${MINOR}.$((PATCH + 1))"
+              ;;
+            minor)
+              RELEASE_VERSION="${MAJOR}.$((MINOR + 1)).0"
+              ;;
+            major)
+              RELEASE_VERSION="$((MAJOR + 1)).0.0"
+              ;;
+            *)
+              echo "::error::Unsupported bump type: ${BUMP}"
+              exit 1
+              ;;
+          esac
+
+          TAG="v${RELEASE_VERSION}"
+          if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+            echo "::error::Tag ${TAG} already exists."
+            exit 1
+          fi
+
+          IFS='.' read -r R_MAJOR R_MINOR R_PATCH <<< "${RELEASE_VERSION}"
+          NEXT_SNAPSHOT="${R_MAJOR}.${R_MINOR}.$((R_PATCH + 1))-SNAPSHOT"
+
+          {
+            echo "latest_tag=${LATEST_TAG}"
+            echo "release_version=${RELEASE_VERSION}"
+            echo "tag=${TAG}"
+            echo "next_snapshot=${NEXT_SNAPSHOT}"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Create release commit, tag, and next SNAPSHOT commit
+        env:
+          RELEASE_VERSION: ${{ steps.versions.outputs.release_version }}
+          TAG: ${{ steps.versions.outputs.tag }}
+          NEXT_SNAPSHOT: ${{ steps.versions.outputs.next_snapshot }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          set_version() {
+            local version="$1"
+
+            python3 - "$version" <<'PY'
+          import pathlib
+          import re
+          import sys
+
+          version = sys.argv[1]
+
+          pom_path = pathlib.Path("backend/pom.xml")
+          pom_text = pom_path.read_text(encoding="utf-8")
+          new_pom, count = re.subn(
+              r"(<artifactId>backend</artifactId>\s*\n\s*<version>)[^<]+(</version>)",
+              rf"\g<1>{version}\g<2>",
+              pom_text,
+          )
+          if count != 1:
+              raise SystemExit(f"Expected 1 backend version match in backend/pom.xml, found {count}")
+          pom_path.write_text(new_pom, encoding="utf-8")
+
+          openapi_path = pathlib.Path("openapi.yml")
+          openapi_text = openapi_path.read_text(encoding="utf-8")
+          new_openapi, count = re.subn(
+              r"(^info:\n(?:[ \t]+.*\n)*?[ \t]+version:[ \t]*)\S+",
+              rf"\g<1>{version}",
+              openapi_text,
+              flags=re.MULTILINE,
+          )
+          if count != 1:
+              raise SystemExit(f"Expected 1 info.version match in openapi.yml, found {count}")
+          openapi_path.write_text(new_openapi, encoding="utf-8")
+          PY
+
+            npm --prefix frontend version "${version}" --no-git-tag-version --allow-same-version
+          }
+
+          set_version "${RELEASE_VERSION}"
+          git add backend/pom.xml frontend/package.json frontend/package-lock.json openapi.yml
+          git commit -m "chore(release): ${TAG}"
+          git tag -a "${TAG}" -m "Release ${TAG}"
+
+          set_version "${NEXT_SNAPSHOT}"
+          git add backend/pom.xml frontend/package.json frontend/package-lock.json openapi.yml
+          git commit -m "chore(release): prepare next development iteration ${NEXT_SNAPSHOT} [skip ci]"
+
+          if [[ "${DRY_RUN}" == "true" ]]; then
+            echo "=== Dry run: commits ==="
+            git log -n 2 --stat
+            echo "=== Dry run: tag ==="
+            git show "${TAG}" --stat
+          fi
+
+      - name: Push commits and tag
+        if: ${{ !inputs.dry_run }}
+        env:
+          TAG: ${{ steps.versions.outputs.tag }}
+        run: |
+          set -euo pipefail
+          git push --atomic origin main "refs/tags/${TAG}"
+
+      - name: Trigger CI release workflow
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.versions.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh workflow run ci.yml --ref "${TAG}"
+
+      - name: Write step summary
+        if: always()
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          LATEST_TAG: ${{ steps.versions.outputs.latest_tag }}
+          RELEASE_VERSION: ${{ steps.versions.outputs.release_version }}
+          TAG: ${{ steps.versions.outputs.tag }}
+          NEXT_SNAPSHOT: ${{ steps.versions.outputs.next_snapshot }}
+        run: |
+          if [[ "${DRY_RUN}" == "true" ]]; then
+            MODE="Dry run"
+          else
+            MODE="Release"
+          fi
+
+          {
+            echo "### Release Trigger Summary"
+            echo ""
+            echo "| Field | Value |"
+            echo "| --- | --- |"
+            echo "| Mode | ${MODE} |"
+            echo "| Previous tag | \`${LATEST_TAG:-n/a}\` |"
+            echo "| Release tag | \`${TAG:-n/a}\` |"
+            echo "| Release version | \`${RELEASE_VERSION:-n/a}\` |"
+            echo "| Next snapshot | \`${NEXT_SNAPSHOT:-n/a}\` |"
+          } >> "${GITHUB_STEP_SUMMARY}"

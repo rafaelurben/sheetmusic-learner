@@ -7,7 +7,7 @@
     "source_root": "deploy"
   },
   "release": {
-    "strategy": "promote"
+    "strategy": "rebuild"
   },
   "images": [
     {
