@@ -1,0 +1,40 @@
+{
+  "$schema": "https://raw.githubusercontent.com/rafaelurben/cloud-deployments/main/schemas/release-config.schema.json",
+  "project": "sheetmusic-learner",
+  "registry": "registry.cloud.rafaelurben.ch",
+  "deployment": {
+    "repository": "rafaelurben/cloud-deployments",
+    "source_root": "deploy"
+  },
+  "release": {
+    "strategy": "promote"
+  },
+  "images": [
+    {
+      "context": ".",
+      "dockerfile": "backend/Dockerfile",
+      "suffix": "-backend",
+      "artifact": {
+        "name": "backend-jar",
+        "path": "backend/target"
+      }
+    },
+    {
+      "context": ".",
+      "dockerfile": "frontend/Dockerfile",
+      "suffix": "-frontend",
+      "artifact": {
+        "name": "frontend-build",
+        "path": "frontend"
+      }
+    }
+  ],
+  "environments": {
+    "dev": {
+      "url": "https://dev.noten-lernen.ch"
+    },
+    "prod": {
+      "url": "https://noten-lernen.ch"
+    }
+  }
+}

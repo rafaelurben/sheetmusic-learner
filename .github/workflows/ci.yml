@@ -175,43 +175,9 @@ jobs:
          needs.build-backend.result == 'skipped' &&
          needs.build-frontend.result == 'skipped')
       )
-    uses: rafaelurben/cloud-deployments/.github/workflows/release.yml@f8dd1eeac8305e90ea64801b9c07f33486e5e0bb # workflows-v0.1.0
+    uses: rafaelurben/cloud-deployments/.github/workflows/release.yml@711263e989a5c5e5f2c884d5c856ebe309f7ed90 # workflows-v0.2.0
     with:
-      project-name: sheetmusic-learner
-      registry-host: ${{ vars.CI_REGISTRY }}
-      deployment-repository: rafaelurben/cloud-deployments
-      deployment-source-root: deploy
-      environments: >-
-        {
-          "dev": {
-            "url": "https://dev.noten-lernen.ch",
-            "enabled": true
-          },
-          "staging": {
-            "enabled": false
-          },
-          "prod": {
-            "url": "https://noten-lernen.ch",
-            "enabled": true
-          }
-        }
-      images: >-
-        [
-          {
-            "context": ".",
-            "dockerfile": "backend/Dockerfile",
-            "suffix": "-backend",
-            "artifact_name": "backend-jar",
-            "artifact_path": "backend/target"
-          },
-          {
-            "context": ".",
-            "dockerfile": "frontend/Dockerfile",
-            "suffix": "-frontend",
-            "artifact_name": "frontend-build",
-            "artifact_path": "frontend"
-          }
-        ]
+      config-file: deploy/config.json
     secrets:
       REGISTRY_USERNAME: ${{ vars.CI_REGISTRY_USER }}
       REGISTRY_PASSWORD: ${{ secrets.CI_REGISTRY_PASSWORD }}
