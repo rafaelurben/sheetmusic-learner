@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export const AppConfigSchema = z.object({
+  backendVersion: z.string(),
   oidc: z.object({
     issuer: z.url(),
     clientId: z.string(),

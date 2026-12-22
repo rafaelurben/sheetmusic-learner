@@ -12,6 +12,8 @@ import { Toaster } from "sonner";
 import { CloudAlertIcon, RefreshCcwIcon } from "lucide-react";
 
 async function bootstrap() {
+  console.info(`Frontend version: ${__APP_VERSION__}`);
+
   let appConfig: Awaited<ReturnType<typeof loadConfig>>;
   try {
     appConfig = await loadConfig();

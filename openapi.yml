@@ -387,6 +387,8 @@ components:
     FrontendConfigDto:
       type: object
       properties:
+        backendVersion:
+          type: string
         oidc:
           type: object
           properties:

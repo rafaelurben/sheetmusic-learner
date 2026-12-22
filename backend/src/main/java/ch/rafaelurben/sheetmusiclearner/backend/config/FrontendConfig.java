@@ -12,6 +12,9 @@ import org.springframework.context.annotation.Configuration;
 @Getter
 @Configuration
 public class FrontendConfig {
+  @Value("${app.version}")
+  private String appVersion;
+
   @Value("${app.oidc.client-id}")
   private String oidcClientId;
 
@@ -23,6 +26,7 @@ public class FrontendConfig {
 
   public FrontendConfigDto getDto() {
     return FrontendConfigDto.builder()
+        .backendVersion(appVersion)
         .oidc(
             FrontendConfigDtoOidc.builder()
                 .clientId(oidcClientId)

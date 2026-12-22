@@ -13,6 +13,7 @@ export async function loadConfig(): Promise<AppConfig> {
       }),
     ).getFrontendConfig();
     config = AppConfigSchema.parse(response);
+    console.info(`Backend version: ${config.backendVersion}`);
 
     return config;
   } catch (error) {

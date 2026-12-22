@@ -1,4 +1,5 @@
 app:
+  version: "@project.version@"
   oidc:
     client-id: 9hqglmXcUaCUv1ZyRWe2yFaELwlrrqO4UHZ1PNt8
     issuer: https://auth.cloud.rafaelurben.ch/application/o/sheetmusic-learner/
