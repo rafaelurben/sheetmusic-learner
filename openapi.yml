@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: sheetmusic-learner
-  version: 0.0.1
+  version: 0.3.2-SNAPSHOT
   description: An application for collaboratively learning sheetmusic.
   contact:
     name: Rafael Urben
