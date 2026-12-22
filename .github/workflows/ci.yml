@@ -165,3 +165,25 @@ jobs:
       REGISTRY_USERNAME: ${{ vars.CI_REGISTRY_USER }}
       REGISTRY_PASSWORD: ${{ secrets.CI_REGISTRY_PASSWORD }}
       DEPLOYMENT_TOKEN: ${{ secrets.DEPLOYMENT_TOKEN }}
+
+  github-release:
+    name: release::github
+    needs:
+      - release
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            echo "GitHub Release ${TAG} already exists; skipping creation."
+          else
+            gh release create "${TAG}" --title "${TAG}" --generate-notes
+          fi
