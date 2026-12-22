@@ -154,10 +154,47 @@ jobs:
             frontend/nginx.conf
           if-no-files-found: error
 
+  github-release-draft:
+    name: release::github-draft
+    needs:
+      - build-backend
+      - build-frontend
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create draft GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          EXISTING="$(gh api "repos/${GH_REPO}/releases?per_page=100" | jq -r --arg tag "${TAG}" '.[] | select(.tag_name == $tag) | "\(.id)\t\(.draft)\t\(.html_url)"' | head -n 1 || true)"
+          if [[ -n "${EXISTING}" ]]; then
+            IFS=$'\t' read -r RELEASE_ID IS_DRAFT URL <<< "${EXISTING}"
+            echo "GitHub Release ${TAG} already exists (id=${RELEASE_ID}, draft=${IS_DRAFT}); reusing."
+            if [[ "${IS_DRAFT}" == "true" ]]; then
+              echo "Draft GitHub Release: [${TAG}](${URL})" >> "${GITHUB_STEP_SUMMARY}"
+            else
+              echo "GitHub Release (already published): [${TAG}](${URL})" >> "${GITHUB_STEP_SUMMARY}"
+            fi
+          else
+            URL="$(gh release create "${TAG}" --draft --title "${TAG}" --generate-notes)"
+            echo "Draft GitHub Release: [${TAG}](${URL})" >> "${GITHUB_STEP_SUMMARY}"
+          fi
+
   release:
     needs:
       - build-backend
       - build-frontend
+      - github-release-draft
+    if: >-
+      !cancelled() &&
+      needs.build-backend.result == 'success' &&
+      needs.build-frontend.result == 'success' &&
+      (needs.github-release-draft.result == 'success' || needs.github-release-draft.result == 'skipped')
     uses: rafaelurben/cloud-deployments/.github/workflows/release.yml@824f45cb6569a1cfcaaca0c3447431182947f7f8 # workflows-v0.2.1
     with:
       config-file: deploy/config.json
@@ -166,8 +203,8 @@ jobs:
       REGISTRY_PASSWORD: ${{ secrets.CI_REGISTRY_PASSWORD }}
       DEPLOYMENT_TOKEN: ${{ secrets.DEPLOYMENT_TOKEN }}
 
-  github-release:
-    name: release::github
+  github-release-publish:
+    name: release::github-publish
     needs:
       - release
     if: github.ref_type == 'tag'
@@ -175,15 +212,23 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Create GitHub Release
+      - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          if gh release view "${TAG}" >/dev/null 2>&1; then
-            echo "GitHub Release ${TAG} already exists; skipping creation."
+          EXISTING="$(gh api "repos/${GH_REPO}/releases?per_page=100" | jq -r --arg tag "${TAG}" '.[] | select(.tag_name == $tag) | "\(.id)\t\(.draft)\t\(.html_url)"' | head -n 1 || true)"
+          if [[ -n "${EXISTING}" ]]; then
+            IFS=$'\t' read -r RELEASE_ID IS_DRAFT URL <<< "${EXISTING}"
+            if [[ "${IS_DRAFT}" == "true" ]]; then
+              URL="$(gh api -X PATCH "repos/${GH_REPO}/releases/${RELEASE_ID}" -F draft=false --jq .html_url)"
+            else
+              echo "GitHub Release ${TAG} is already published."
+            fi
           else
-            gh release create "${TAG}" --title "${TAG}" --generate-notes
+            echo "Draft GitHub Release ${TAG} not found; creating and publishing."
+            URL="$(gh release create "${TAG}" --title "${TAG}" --generate-notes)"
           fi
+          echo "Published GitHub Release: [${TAG}](${URL})" >> "${GITHUB_STEP_SUMMARY}"
