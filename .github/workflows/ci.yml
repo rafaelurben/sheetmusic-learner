@@ -175,7 +175,7 @@ jobs:
          needs.build-backend.result == 'skipped' &&
          needs.build-frontend.result == 'skipped')
       )
-    uses: rafaelurben/cloud-deployments/.github/workflows/release.yml@711263e989a5c5e5f2c884d5c856ebe309f7ed90 # workflows-v0.2.0
+    uses: rafaelurben/cloud-deployments/.github/workflows/release.yml@824f45cb6569a1cfcaaca0c3447431182947f7f8 # workflows-v0.2.1
     with:
       config-file: deploy/config.json
     secrets:
