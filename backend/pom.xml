@@ -10,7 +10,7 @@
     </parent>
     <groupId>ch.rafaelurben.sheetmusic-learner</groupId>
     <artifactId>backend</artifactId>
-    <version>0.3.3</version>
+    <version>0.3.4-SNAPSHOT</version>
     <name>backend</name>
     <description>backend</description>
     <url/>
