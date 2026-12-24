@@ -195,13 +195,14 @@ jobs:
       needs.build-backend.result == 'success' &&
       needs.build-frontend.result == 'success' &&
       (needs.github-release-draft.result == 'success' || needs.github-release-draft.result == 'skipped')
-    uses: rafaelurben/cloud-deployments/.github/workflows/release.yml@824f45cb6569a1cfcaaca0c3447431182947f7f8 # workflows-v0.2.1
+    uses: rafaelurben/cloud-deployments/.github/workflows/release.yml@a0dc2a38f8b2c5405356fe2c386babebd15ff14b # workflows-v0.3.0
     with:
       config-file: deploy/config.json
     secrets:
       REGISTRY_USERNAME: ${{ vars.CI_REGISTRY_USER }}
       REGISTRY_PASSWORD: ${{ secrets.CI_REGISTRY_PASSWORD }}
-      DEPLOYMENT_TOKEN: ${{ secrets.DEPLOYMENT_TOKEN }}
+      DEPLOYMENT_APP_CLIENT_ID: ${{ vars.DEPLOYMENT_APP_CLIENT_ID }}
+      DEPLOYMENT_APP_PRIVATE_KEY: ${{ secrets.DEPLOYMENT_APP_PRIVATE_KEY }}
 
   github-release-publish:
     name: release::github-publish
