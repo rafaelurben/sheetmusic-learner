@@ -170,7 +170,7 @@ export default function RoomPage() {
                         <Avatar className="size-8 border-2 border-background">
                           <AvatarImage
                             src={user.avatarUrl}
-                            alt={`${user.firstName} ${user.lastName}`}
+                            alt={`${user.firstName ?? ""} ${user.lastName ?? ""}`.trim()}
                           />
                           <AvatarFallback className="text-xs">
                             {(user.firstName ? user.firstName[0] : "?") +

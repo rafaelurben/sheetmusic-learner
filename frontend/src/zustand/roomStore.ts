@@ -82,7 +82,7 @@ export const useRoomStore = create<RoomStoreState>((set, get) => ({
         }));
         return {
           type: "user-joined",
-          userFullName: `${user.firstName || ""} ${user.lastName || ""}`.trim(),
+          userFullName: `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim(),
         };
       }
       case "user-left": {
@@ -100,7 +100,7 @@ export const useRoomStore = create<RoomStoreState>((set, get) => ({
         return {
           type: "user-left",
           userFullName: user
-            ? `${user.firstName || ""} ${user.lastName || ""}`.trim()
+            ? `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim()
             : "",
         };
       }

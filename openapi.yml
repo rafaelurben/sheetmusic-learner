@@ -407,16 +407,22 @@ components:
           type: string
           format: uuid
         firstName:
-          type: string
+          type:
+            - string
+            - 'null'
         lastName:
-          type: string
+          type:
+            - string
+            - 'null'
         email:
-          type: string
+          type:
+            - string
+            - 'null'
           format: email
         avatarUrl:
           type: string
           format: uri
-      required: [ id, firstName, lastName, email ]
+      required: [ id ]
 
     PieceMetadataDto:
       type: object

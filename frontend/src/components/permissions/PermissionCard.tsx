@@ -27,7 +27,7 @@ interface PermissionCardProps {
   onRemove?: (userId: string) => void;
 }
 
-const getInitials = (firstName?: string, lastName?: string) => {
+const getInitials = (firstName?: string | null, lastName?: string | null) => {
   return `${firstName?.[0] ?? "?"}${lastName?.[0] ?? "?"}`;
 };
 

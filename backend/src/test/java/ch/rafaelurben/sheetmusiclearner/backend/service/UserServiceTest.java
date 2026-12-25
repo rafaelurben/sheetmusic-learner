@@ -1,8 +1,7 @@
 /* (C) 2026 - Rafael Urben */
 package ch.rafaelurben.sheetmusiclearner.backend.service;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.*;
 
 import ch.rafaelurben.sheetmusiclearner.backend.api.dto.UserDto;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.BadRequestException;
@@ -11,15 +10,27 @@ import ch.rafaelurben.sheetmusiclearner.backend.model.User;
 import ch.rafaelurben.sheetmusiclearner.backend.repository.UserRepository;
 import ch.rafaelurben.sheetmusiclearner.backend.testsupport.BaseSpringBootTest;
 import ch.rafaelurben.sheetmusiclearner.backend.testsupport.TestUsers;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.core.oidc.StandardClaimNames;
+import org.springframework.security.oauth2.jwt.Jwt;
 
 class UserServiceTest extends BaseSpringBootTest {
 
   @Autowired private UserRepository userRepository;
 
   @Autowired private UserService userService;
+
+  private void setCurrentJwt(Jwt jwt) {
+    SecurityContext context = SecurityContextHolder.createEmptyContext();
+    context.setAuthentication(new UsernamePasswordAuthenticationToken(jwt, null, List.of()));
+    SecurityContextHolder.setContext(context);
+  }
 
   @Test
   void testGetCurrentUserDtoNewUserUpdateFalse() {
@@ -30,6 +41,7 @@ class UserServiceTest extends BaseSpringBootTest {
     UserDto userResult = userService.getCurrentUserDto(false);
     assertEquals(user1a.getId(), userResult.getId());
     assertEquals(user1a.getFirstName(), userResult.getFirstName());
+    assertEquals(user1a.getLastName(), userResult.getLastName());
   }
 
   @Test
@@ -41,6 +53,7 @@ class UserServiceTest extends BaseSpringBootTest {
     UserDto userResult = userService.getCurrentUserDto(true);
     assertEquals(user1a.getId(), userResult.getId());
     assertEquals(user1a.getFirstName(), userResult.getFirstName());
+    assertEquals(user1a.getLastName(), userResult.getLastName());
   }
 
   @Test
@@ -56,6 +69,7 @@ class UserServiceTest extends BaseSpringBootTest {
     UserDto userResult = userService.getCurrentUserDto(false);
     assertEquals(user1a.getId(), userResult.getId());
     assertEquals(user1a.getFirstName(), userResult.getFirstName());
+    assertEquals(user1a.getLastName(), userResult.getLastName());
   }
 
   @Test
@@ -71,6 +85,83 @@ class UserServiceTest extends BaseSpringBootTest {
     UserDto userResult = userService.getCurrentUserDto(true);
     assertEquals(user1b.getId(), userResult.getId());
     assertEquals(user1b.getFirstName(), userResult.getFirstName());
+    assertEquals(user1b.getLastName(), userResult.getLastName());
+  }
+
+  @Test
+  void testGetCurrentUserDtoNameOnlyClaim() {
+    UUID userId = UUID.randomUUID();
+    String email = "%s@example.test".formatted(userId);
+    String picture = "https://example.test/avatar/%s".formatted(userId);
+    Jwt jwt =
+        Jwt.withTokenValue("test-token-%s".formatted(userId))
+            .header("alg", "none")
+            .claim(StandardClaimNames.SUB, userId.toString())
+            .claim(StandardClaimNames.NAME, "Rafael Urben")
+            .claim(StandardClaimNames.EMAIL, email)
+            .claim(StandardClaimNames.PICTURE, picture)
+            .build();
+    setCurrentJwt(jwt);
+
+    UserDto userResult = userService.getCurrentUserDto(true);
+    assertEquals(userId, userResult.getId());
+    assertEquals("Rafael", userResult.getFirstName());
+    assertEquals("Urben", userResult.getLastName());
+    assertEquals(email, userResult.getEmail());
+    assertEquals(picture, userResult.getAvatarUrl().toString());
+  }
+
+  @Test
+  void testGetCurrentUserDtoSingleWordNameClaim() {
+    UUID userId = UUID.randomUUID();
+    Jwt jwt =
+        Jwt.withTokenValue("test-token-%s".formatted(userId))
+            .header("alg", "none")
+            .claim(StandardClaimNames.SUB, userId.toString())
+            .claim(StandardClaimNames.NAME, "Madonna")
+            .build();
+    setCurrentJwt(jwt);
+
+    UserDto userResult = userService.getCurrentUserDto(true);
+    assertEquals(userId, userResult.getId());
+    assertEquals("Madonna", userResult.getFirstName());
+    assertNull(userResult.getLastName());
+  }
+
+  @Test
+  void testGetCurrentUserDtoGivenNameEqualsFullNameClaim() {
+    UUID userId = UUID.randomUUID();
+    Jwt jwt =
+        Jwt.withTokenValue("test-token-%s".formatted(userId))
+            .header("alg", "none")
+            .claim(StandardClaimNames.SUB, userId.toString())
+            .claim(StandardClaimNames.GIVEN_NAME, "Rafael Urben")
+            .claim(StandardClaimNames.NAME, "Rafael Urben")
+            .build();
+    setCurrentJwt(jwt);
+
+    UserDto userResult = userService.getCurrentUserDto(true);
+    assertEquals(userId, userResult.getId());
+    assertEquals("Rafael", userResult.getFirstName());
+    assertEquals("Urben", userResult.getLastName());
+  }
+
+  @Test
+  void testGetCurrentUserDtoMissingProfileClaims() {
+    UUID userId = UUID.randomUUID();
+    Jwt jwt =
+        Jwt.withTokenValue("test-token-%s".formatted(userId))
+            .header("alg", "none")
+            .claim(StandardClaimNames.SUB, userId.toString())
+            .build();
+    setCurrentJwt(jwt);
+
+    UserDto userResult = userService.getCurrentUserDto(true);
+    assertEquals(userId, userResult.getId());
+    assertNull(userResult.getFirstName());
+    assertNull(userResult.getLastName());
+    assertNull(userResult.getEmail());
+    assertNull(userResult.getAvatarUrl());
   }
 
   @Test
