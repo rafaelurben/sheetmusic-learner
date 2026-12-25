@@ -12,4 +12,5 @@ export default interface PieceUpdateRequestDto {
   difficulty: PieceDto["difficulty"];
   bpmRange: PieceDto["bpmRange"];
   isPublic: PieceDto["isPublic"];
+  isDiscoverable: PieceDto["isDiscoverable"];
 }

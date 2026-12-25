@@ -2,6 +2,7 @@ import { create } from "zustand";
 import type { RoomDto } from "@/api/generated/openapi";
 import type ChatMessagePayload from "@/interfaces/async/payload/room/ChatMessagePayload.ts";
 import type { RoomEventDto } from "@/interfaces/async/EventDto.ts";
+import { applyPermissionEvent } from "@/service/permissionUtils.ts";
 
 type RoomEventHandlingResult =
   | { type: "chat-message"; senderId: string }
@@ -42,6 +43,16 @@ export const useRoomStore = create<RoomStoreState>((set, get) => ({
           room: {
             ...state.room,
             ...event.payload.room,
+          },
+        }));
+        return null;
+      case "permission-added":
+      case "permission-updated":
+      case "permission-removed":
+        set((state) => ({
+          room: {
+            ...state.room,
+            permissions: applyPermissionEvent(state.room.permissions, event),
           },
         }));
         return null;

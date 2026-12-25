@@ -4,6 +4,7 @@ package ch.rafaelurben.sheetmusiclearner.backend.config;
 import ch.rafaelurben.sheetmusiclearner.backend.model.RoomUser;
 import ch.rafaelurben.sheetmusiclearner.backend.model.User;
 import ch.rafaelurben.sheetmusiclearner.backend.service.PieceService;
+import ch.rafaelurben.sheetmusiclearner.backend.service.RoomService;
 import ch.rafaelurben.sheetmusiclearner.backend.service.RoomUserService;
 import ch.rafaelurben.sheetmusiclearner.backend.service.UserService;
 import ch.rafaelurben.sheetmusiclearner.backend.utils.Destinations;
@@ -44,6 +45,7 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
       new JwtAuthenticationConverter();
 
   @Lazy private final PieceService pieceService;
+  @Lazy private final RoomService roomService;
   @Lazy private final RoomUserService roomUserService;
   @Lazy private final UserService userService;
 
@@ -91,6 +93,7 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
     Optional<UUID> optionalRoomId = Destinations.extractRoomIdFromTopicRoomDestination(destination);
     if (optionalRoomId.isPresent()) {
       User user = userService.getUserEntity(authentication);
+      roomService.ensureReadableByUser(user, optionalRoomId.get());
       handleRoomJoin(user, optionalRoomId.get(), accessor);
     }
   }

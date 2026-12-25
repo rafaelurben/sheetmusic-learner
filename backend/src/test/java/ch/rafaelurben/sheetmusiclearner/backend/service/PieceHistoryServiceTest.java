@@ -7,7 +7,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import ch.rafaelurben.sheetmusiclearner.backend.api.dto.*;
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.PieceHistoryRevertedEvent;
 import ch.rafaelurben.sheetmusiclearner.backend.model.*;
-import ch.rafaelurben.sheetmusiclearner.backend.repository.*;
+import ch.rafaelurben.sheetmusiclearner.backend.repository.PermissionRepository;
+import ch.rafaelurben.sheetmusiclearner.backend.repository.PieceRepository;
+import ch.rafaelurben.sheetmusiclearner.backend.repository.UserRepository;
 import ch.rafaelurben.sheetmusiclearner.backend.testsupport.BaseSpringBootTest;
 import ch.rafaelurben.sheetmusiclearner.backend.testsupport.TestUsers;
 import ch.rafaelurben.sheetmusiclearner.backend.utils.Destinations;
@@ -26,7 +28,7 @@ class PieceHistoryServiceTest extends BaseSpringBootTest {
 
   @Autowired private PieceHistoryServiceImpl pieceHistoryService;
   @Autowired private PieceRepository pieceRepository;
-  @Autowired private PiecePermissionRepository piecePermissionRepository;
+  @Autowired private PermissionRepository permissionRepository;
   @Autowired private UserRepository userRepository;
   @Autowired private EntityManager entityManager;
   @Autowired private PlatformTransactionManager transactionManager;
@@ -67,6 +69,7 @@ class PieceHistoryServiceTest extends BaseSpringBootTest {
               mutatedPiece.setDifficulty("Hard");
               mutatedPiece.setBpmRange("90-110");
               mutatedPiece.setIsPublic(true);
+              mutatedPiece.setIsDiscoverable(true);
 
               mutatedScoreSheet.setTitle("Changed sheet title");
               mutatedScoreSheet.setPosition(7);
@@ -134,7 +137,8 @@ class PieceHistoryServiceTest extends BaseSpringBootTest {
         () -> assertEquals("Original description", restoredPiece.getDescription()),
         () -> assertEquals("Easy", restoredPiece.getDifficulty()),
         () -> assertEquals("60-80", restoredPiece.getBpmRange()),
-        () -> assertTrue(restoredPiece.isPublic()));
+        () -> assertTrue(restoredPiece.isPublic()),
+        () -> assertTrue(restoredPiece.isDiscoverable()));
   }
 
   private void assertRestoredChildren(
@@ -197,6 +201,7 @@ class PieceHistoryServiceTest extends BaseSpringBootTest {
         () -> assertEquals("Easy", preview.getDifficulty()),
         () -> assertEquals("60-80", preview.getBpmRange()),
         () -> assertFalse(preview.getIsPublic()),
+        () -> assertFalse(preview.getIsDiscoverable()),
         () -> assertEquals(1, preview.getScoreSheets().size()),
         () -> assertEquals(1, preview.getSections().size()));
 
@@ -250,6 +255,7 @@ class PieceHistoryServiceTest extends BaseSpringBootTest {
             .difficulty("Easy")
             .bpmRange("60-80")
             .isPublic(false)
+            .isDiscoverable(false)
             .build();
 
     ScoreSheet scoreSheet =
@@ -284,12 +290,12 @@ class PieceHistoryServiceTest extends BaseSpringBootTest {
   }
 
   private void persistPermission(Piece piece, User user, PermissionType permissionType) {
-    piecePermissionRepository.saveAndFlush(
+    permissionRepository.saveAndFlush(
         PiecePermission.builder().piece(piece).user(user).permissionType(permissionType).build());
   }
 
   private PermissionType getPermission(UUID pieceId, UUID userId) {
-    return piecePermissionRepository
+    return permissionRepository
         .findByPieceIdAndUserId(pieceId, userId)
         .orElseThrow()
         .getPermissionType();

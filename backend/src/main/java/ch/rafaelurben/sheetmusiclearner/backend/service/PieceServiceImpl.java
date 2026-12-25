@@ -3,39 +3,23 @@ package ch.rafaelurben.sheetmusiclearner.backend.service;
 
 import static org.hibernate.Hibernate.initialize;
 
-import ch.rafaelurben.sheetmusiclearner.backend.api.dto.PermissionType;
-import ch.rafaelurben.sheetmusiclearner.backend.api.dto.PieceCreateRequestDto;
-import ch.rafaelurben.sheetmusiclearner.backend.api.dto.PieceDto;
-import ch.rafaelurben.sheetmusiclearner.backend.api.dto.PieceMetadataDto;
-import ch.rafaelurben.sheetmusiclearner.backend.api.dto.ScoreSheetDto;
+import ch.rafaelurben.sheetmusiclearner.backend.api.dto.*;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.BadRequestException;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.InsufficientPermissionException;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.ObjectNotFoundException;
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.*;
-import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.PiecePermissionAddRequestDto;
-import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.PiecePermissionRemoveRequestDto;
-import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.PiecePermissionUpdateRequestDto;
-import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.PieceScoreSheetRemoveRequestDto;
-import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.PieceScoreSheetUpdateRequestDto;
-import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.PieceSectionAddRequestDto;
-import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.PieceSectionRemoveRequestDto;
-import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.PieceSectionUpdateRequestDto;
-import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.PieceUpdateRequestDto;
+import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.*;
 import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.PieceMapper;
 import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.ScoreSheetMapper;
 import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.SectionMapper;
-import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.UserMapper;
 import ch.rafaelurben.sheetmusiclearner.backend.model.Piece;
-import ch.rafaelurben.sheetmusiclearner.backend.model.PiecePermission;
 import ch.rafaelurben.sheetmusiclearner.backend.model.ScoreSheet;
 import ch.rafaelurben.sheetmusiclearner.backend.model.Section;
 import ch.rafaelurben.sheetmusiclearner.backend.model.User;
-import ch.rafaelurben.sheetmusiclearner.backend.repository.PiecePermissionRepository;
 import ch.rafaelurben.sheetmusiclearner.backend.repository.PieceRepository;
 import ch.rafaelurben.sheetmusiclearner.backend.repository.RoomUserRepository;
 import ch.rafaelurben.sheetmusiclearner.backend.repository.ScoreSheetRepository;
 import ch.rafaelurben.sheetmusiclearner.backend.repository.SectionRepository;
-import ch.rafaelurben.sheetmusiclearner.backend.repository.UserRepository;
 import ch.rafaelurben.sheetmusiclearner.backend.utils.CollectionUtils;
 import ch.rafaelurben.sheetmusiclearner.backend.utils.Destinations;
 import java.util.*;
@@ -54,15 +38,13 @@ import org.springframework.web.multipart.MultipartFile;
 public class PieceServiceImpl implements PieceService {
 
   private final PieceRepository pieceRepository;
-  private final PiecePermissionRepository piecePermissionRepository;
   private final ScoreSheetRepository scoreSheetRepository;
   private final SectionRepository sectionRepository;
   private final RoomUserRepository roomUserRepository;
+  private final PermissionService permissionService;
   private final PieceMapper pieceMapper;
   private final ScoreSheetMapper scoreSheetMapper;
   private final SectionMapper sectionMapper;
-  private final UserMapper userMapper;
-  private final UserRepository userRepository;
   private final S3Service s3Service;
   private final MessagingService messagingService;
 
@@ -77,23 +59,12 @@ public class PieceServiceImpl implements PieceService {
   }
 
   private void ensureReadableByUser(final User user, final Piece piece) {
-    if (piece.isPublic()) {
+    if (permissionService.isDirectlyReadable(piece, user)) {
       return;
     }
 
-    if (!piecePermissionRepository.existsByPieceIdAndUserId(piece.getId(), user.getId())
-        && !roomUserRepository.existsByUserIdAndRoomPieceId(user.getId(), piece.getId())) {
+    if (!roomUserRepository.existsByUserIdAndRoomPieceId(user.getId(), piece.getId())) {
       throw new InsufficientPermissionException("You do not have permission to view this piece");
-    }
-  }
-
-  private void ensurePermissionType(
-      final User user, final Piece piece, final Set<PermissionType> allowedPermissions) {
-    boolean hasPermission =
-        piecePermissionRepository.existsByPieceIdAndUserIdAndPermissionTypeIn(
-            piece.getId(), user.getId(), allowedPermissions);
-    if (!hasPermission) {
-      throw new InsufficientPermissionException("You do not have permission to modify this piece");
     }
   }
 
@@ -108,36 +79,6 @@ public class PieceServiceImpl implements PieceService {
 
   private Section getSectionEntityById(final Piece piece, final UUID sectionId) {
     return CollectionUtils.findByIdOrThrow(piece.getSections(), sectionId, "Section not found");
-  }
-
-  private PiecePermission getPiecePermissionEntityByUserId(final Piece piece, final UUID userId) {
-    return piece.getPermissions().stream()
-        .filter(perm -> perm.getUser().getId().equals(userId))
-        .findFirst()
-        .orElseThrow(() -> new ObjectNotFoundException("Piece permission not found"));
-  }
-
-  private User getUserEntityById(final UUID userId) {
-    return userRepository
-        .findById(userId)
-        .orElseThrow(() -> new ObjectNotFoundException("User not found"));
-  }
-
-  private void ensureOwnerWouldRemain(
-      final UUID pieceId,
-      final PermissionType currentPermissionType,
-      final PermissionType nextPermissionType) {
-    boolean losingOwnerRole =
-        currentPermissionType == PermissionType.OWNER && nextPermissionType != PermissionType.OWNER;
-    if (!losingOwnerRole) {
-      return;
-    }
-
-    long ownerCount =
-        piecePermissionRepository.countByPieceIdAndPermissionType(pieceId, PermissionType.OWNER);
-    if (ownerCount <= 1) {
-      throw new BadRequestException("Piece must always have at least one owner");
-    }
   }
 
   private String createScoreSheetTitle(final MultipartFile file, final int position) {
@@ -170,10 +111,6 @@ public class PieceServiceImpl implements PieceService {
     }
   }
 
-  private Collection<UUID> getPermittedUserIds(Piece piece) {
-    return piece.getPermissions().stream().map(PiecePermission::getUser).map(User::getId).toList();
-  }
-
   @Override
   @Transactional(readOnly = true)
   public List<PieceMetadataDto> getAllAccessiblePieces(final User user) {
@@ -188,33 +125,26 @@ public class PieceServiceImpl implements PieceService {
   }
 
   @Override
+  @Transactional(readOnly = true)
   public void ensureUserPermission(
       User user, UUID pieceId, Set<PermissionType> acceptablePermissions) {
     Piece piece = getPieceEntityById(pieceId);
-    ensurePermissionType(user, piece, acceptablePermissions);
+    permissionService.ensurePermission(piece, user, acceptablePermissions);
   }
 
   @Override
   @Transactional
   public PieceDto createPiece(final User user, final PieceCreateRequestDto createRequestDto) {
+    permissionService.validateVisibility(
+        createRequestDto.getIsPublic(), createRequestDto.getIsDiscoverable());
+
     Piece piece = pieceMapper.toEntityFromCreateRequest(createRequestDto);
-    PiecePermission permission =
-        PiecePermission.builder()
-            .piece(piece)
-            .user(user)
-            .permissionType(PermissionType.OWNER)
-            .build();
-    piece.setPermissions(List.of(permission));
+    permissionService.initializeOwnerPermission(piece, user);
     piece = pieceRepository.save(piece);
 
     PieceMetadataDto pieceMetadataDto = pieceMapper.toMetadataDto(piece);
-    EventDto<GeneralPieceNowAvailableEvent> dto =
-        new GeneralPieceNowAvailableEvent(pieceMetadataDto).asDto();
-    if (piece.isPublic()) {
-      messagingService.send(Destinations.topicGeneral(), dto);
-    } else {
-      messagingService.sendToUser(user.getId(), dto);
-    }
+    permissionService.notifyCreated(
+        piece, user.getId(), new GeneralPieceNowAvailableEvent(pieceMetadataDto).asDto());
 
     return pieceMapper.toDto(piece);
   }
@@ -238,7 +168,7 @@ public class PieceServiceImpl implements PieceService {
     initialize(piece.getScoreSheets()); // Ensure collection is loaded
     initialize(piece.getPermissions()); // Ensure collection is loaded
 
-    ensurePermissionType(user, piece, EnumSet.of(PermissionType.OWNER));
+    permissionService.ensurePermission(piece, user, EnumSet.of(PermissionType.OWNER));
 
     pieceRepository.delete(piece);
     pieceRepository.flush();
@@ -260,56 +190,40 @@ public class PieceServiceImpl implements PieceService {
           "Cannot delete piece because it is still used in at least one room.");
     }
 
-    Collection<UUID> permittedUsers = getPermittedUserIds(deletedPiece);
-
-    if (deletedPiece.isPublic()) {
-      messagingService.send(
-          Destinations.topicGeneral(), new GeneralPieceNowUnavailableEvent(pieceId).asDto());
-    } else {
-      messagingService.sendToUsers(
-          permittedUsers, new GeneralPieceNowUnavailableEvent(pieceId).asDto());
-    }
-    messagingService.send(Destinations.topicPiece(pieceId), new PieceDeletedEvent().asDto());
+    Collection<UUID> permittedUsers = permissionService.getPermittedUserIds(deletedPiece);
+    permissionService.notifyDeleted(
+        deletedPiece.isDiscoverable(),
+        permittedUsers,
+        new GeneralPieceNowUnavailableEvent(pieceId).asDto(),
+        Destinations.topicPiece(pieceId),
+        new PieceDeletedEvent().asDto());
   }
 
   @Override
   @Transactional
   public void updatePiece(
       final User user, final UUID pieceId, final PieceUpdateRequestDto updateRequestDto) {
-    Piece piece = getPieceEntityById(pieceId);
+    permissionService.validateVisibility(
+        updateRequestDto.isPublic(), updateRequestDto.isDiscoverable());
 
-    boolean wasPublic = piece.isPublic();
-    if (wasPublic != Boolean.TRUE.equals(updateRequestDto.isPublic())) {
-      ensurePermissionType(user, piece, EnumSet.of(PermissionType.OWNER));
-    } else {
-      ensurePermissionType(user, piece, EnumSet.of(PermissionType.OWNER, PermissionType.EDITOR));
-    }
+    Piece piece = getPieceEntityById(pieceId);
+    boolean wasDiscoverable = piece.isDiscoverable();
+    permissionService.ensureUpdatePermission(
+        piece, user, updateRequestDto.isPublic(), updateRequestDto.isDiscoverable());
 
     pieceMapper.updateEntityFromUpdateRequest(piece, updateRequestDto);
     piece = pieceRepository.save(piece);
 
     PieceMetadataDto metadataDto = pieceMapper.toMetadataDto(piece);
-
     messagingService.send(
         Destinations.topicPiece(pieceId), new PieceMetadataUpdatedEvent(metadataDto).asDto());
 
-    if (wasPublic && !piece.isPublic()) { // public -> private
-      messagingService.send(
-          Destinations.topicGeneral(), new GeneralPieceNowUnavailableEvent(pieceId).asDto());
-      messagingService.sendToUsers(
-          getPermittedUserIds(piece), new GeneralPieceNowAvailableEvent(metadataDto).asDto());
-    } else if (!wasPublic && piece.isPublic()) { // private -> public
-      messagingService.send(
-          Destinations.topicGeneral(), new GeneralPieceNowAvailableEvent(metadataDto).asDto());
-      messagingService.sendToUsers(
-          getPermittedUserIds(piece), new GeneralPieceMetadataUpdatedEvent(metadataDto).asDto());
-    } else if (piece.isPublic()) { // public (no change)
-      messagingService.send(
-          Destinations.topicGeneral(), new GeneralPieceMetadataUpdatedEvent(metadataDto).asDto());
-    } else if (!piece.isPublic()) { // private (no change)
-      messagingService.sendToUsers(
-          getPermittedUserIds(piece), new GeneralPieceMetadataUpdatedEvent(metadataDto).asDto());
-    }
+    permissionService.notifyMetadataUpdated(
+        piece,
+        wasDiscoverable,
+        new GeneralPieceNowAvailableEvent(metadataDto).asDto(),
+        new GeneralPieceMetadataUpdatedEvent(metadataDto).asDto(),
+        new GeneralPieceNowUnavailableEvent(pieceId).asDto());
   }
 
   @Override
@@ -317,7 +231,8 @@ public class PieceServiceImpl implements PieceService {
   public void updateScoreSheet(
       final User user, final UUID pieceId, final PieceScoreSheetUpdateRequestDto updateRequestDto) {
     Piece piece = getPieceEntityById(pieceId);
-    ensurePermissionType(user, piece, EnumSet.of(PermissionType.OWNER, PermissionType.EDITOR));
+    permissionService.ensurePermission(
+        piece, user, EnumSet.of(PermissionType.OWNER, PermissionType.EDITOR));
 
     ScoreSheet scoreSheet = getScoreSheetEntityById(piece, updateRequestDto.scoreSheetId());
 
@@ -345,7 +260,8 @@ public class PieceServiceImpl implements PieceService {
   public void removeScoreSheet(
       final User user, final UUID pieceId, final PieceScoreSheetRemoveRequestDto removeRequestDto) {
     Piece piece = getPieceEntityById(pieceId);
-    ensurePermissionType(user, piece, EnumSet.of(PermissionType.OWNER, PermissionType.EDITOR));
+    permissionService.ensurePermission(
+        piece, user, EnumSet.of(PermissionType.OWNER, PermissionType.EDITOR));
 
     ScoreSheet scoreSheet = getScoreSheetEntityById(piece, removeRequestDto.scoreSheetId());
 
@@ -365,7 +281,8 @@ public class PieceServiceImpl implements PieceService {
   public void addSection(
       final User user, final UUID pieceId, final PieceSectionAddRequestDto addRequestDto) {
     Piece piece = getPieceEntityById(pieceId);
-    ensurePermissionType(user, piece, EnumSet.of(PermissionType.OWNER, PermissionType.EDITOR));
+    permissionService.ensurePermission(
+        piece, user, EnumSet.of(PermissionType.OWNER, PermissionType.EDITOR));
 
     validateSectionName(addRequestDto.name());
     if (addRequestDto.repeatCount() < 1) {
@@ -389,101 +306,45 @@ public class PieceServiceImpl implements PieceService {
         new PieceSectionAddedEvent(sectionMapper.toDto(section)).asDto());
   }
 
-  private void ensurePermissionModificationAllowed(
-      User user, Piece piece, UUID userId, PermissionType permissionType) {
-    if (userId == null) {
-      throw new BadRequestException("User id must be provided");
-    }
-    if (permissionType == null) {
-      throw new BadRequestException("Permission type must be provided");
-    }
-
-    ensurePermissionType(user, piece, EnumSet.of(PermissionType.OWNER));
-
-    if (user.getId().equals(userId)) {
-      throw new BadRequestException("You cannot modify your own permission");
-    }
-  }
-
   @Override
   @Transactional
   public void addPermission(
-      final User user, final UUID pieceId, final PiecePermissionAddRequestDto addRequestDto) {
+      final User user, final UUID pieceId, final PermissionAddRequestDto addRequestDto) {
     Piece piece = getPieceEntityById(pieceId);
-    ensurePermissionModificationAllowed(
-        user, piece, addRequestDto.userId(), addRequestDto.permissionType());
-
-    User targetUser = getUserEntityById(addRequestDto.userId());
-    boolean hasPermissionAlready =
-        piecePermissionRepository.existsByPieceIdAndUserId(pieceId, targetUser.getId());
-    if (hasPermissionAlready) {
-      throw new BadRequestException("User already has permission for this piece");
-    }
-
-    PiecePermission permission =
-        PiecePermission.builder()
-            .piece(piece)
-            .user(targetUser)
-            .permissionType(addRequestDto.permissionType())
-            .build();
-    piece.getPermissions().add(permission);
-    piece = pieceRepository.save(piece);
-
-    messagingService.send(
+    permissionService.addPermission(
+        user,
+        piece,
+        addRequestDto,
         Destinations.topicPiece(pieceId),
-        new PiecePermissionAddedEvent(userMapper.toDto(targetUser), addRequestDto.permissionType())
-            .asDto());
-
-    if (!piece.isPublic()) {
-      messagingService.sendToUser(
-          targetUser.getId(),
-          new GeneralPieceNowAvailableEvent(pieceMapper.toMetadataDto(piece)).asDto());
-    }
+        () -> pieceRepository.save(piece),
+        () -> new GeneralPieceNowAvailableEvent(pieceMapper.toMetadataDto(piece)).asDto());
   }
 
   @Override
   @Transactional
   public void updatePermission(
-      final User user, final UUID pieceId, final PiecePermissionUpdateRequestDto updateRequestDto) {
+      final User user, final UUID pieceId, final PermissionUpdateRequestDto updateRequestDto) {
     Piece piece = getPieceEntityById(pieceId);
-    ensurePermissionModificationAllowed(
-        user, piece, updateRequestDto.userId(), updateRequestDto.permissionType());
-
-    PiecePermission permission = getPiecePermissionEntityByUserId(piece, updateRequestDto.userId());
-    ensureOwnerWouldRemain(
-        pieceId, permission.getPermissionType(), updateRequestDto.permissionType());
-
-    permission.setPermissionType(updateRequestDto.permissionType());
-    pieceRepository.save(piece);
-
-    messagingService.send(
+    permissionService.updatePermission(
+        user,
+        piece,
+        updateRequestDto,
         Destinations.topicPiece(pieceId),
-        new PiecePermissionUpdatedEvent(
-                updateRequestDto.userId(), updateRequestDto.permissionType())
-            .asDto());
+        () -> pieceRepository.save(piece));
   }
 
   @Override
   @Transactional
   public void removePermission(
-      final User user, final UUID pieceId, final PiecePermissionRemoveRequestDto removeRequestDto) {
+      final User user, final UUID pieceId, final PermissionRemoveRequestDto removeRequestDto) {
     Piece piece = getPieceEntityById(pieceId);
-    ensurePermissionModificationAllowed(
-        user, piece, removeRequestDto.userId(), PermissionType.READER);
-
-    PiecePermission permission = getPiecePermissionEntityByUserId(piece, removeRequestDto.userId());
-    ensureOwnerWouldRemain(pieceId, permission.getPermissionType(), null);
-    piece.getPermissions().remove(permission);
-    pieceRepository.save(piece);
-
-    messagingService.send(
+    permissionService.removePermission(
+        user,
+        piece,
+        removeRequestDto,
         Destinations.topicPiece(pieceId),
-        new PiecePermissionRemovedEvent(removeRequestDto.userId()).asDto());
-
-    if (!piece.isPublic()) {
-      messagingService.sendToUser(
-          removeRequestDto.userId(), new GeneralPieceNowUnavailableEvent(piece.getId()).asDto());
-    }
+        () -> pieceRepository.save(piece),
+        () -> new GeneralPieceNowUnavailableEvent(piece.getId()).asDto());
   }
 
   @Override
@@ -499,7 +360,8 @@ public class PieceServiceImpl implements PieceService {
     }
 
     Piece piece = getPieceEntityById(pieceId);
-    ensurePermissionType(user, piece, EnumSet.of(PermissionType.OWNER, PermissionType.EDITOR));
+    permissionService.ensurePermission(
+        piece, user, EnumSet.of(PermissionType.OWNER, PermissionType.EDITOR));
 
     Section section = getSectionEntityById(piece, updateRequestDto.sectionId());
     if (!section.getPosition().equals(updateRequestDto.position())) {
@@ -527,7 +389,8 @@ public class PieceServiceImpl implements PieceService {
   public void removeSection(
       final User user, final UUID pieceId, final PieceSectionRemoveRequestDto removeRequestDto) {
     Piece piece = getPieceEntityById(pieceId);
-    ensurePermissionType(user, piece, EnumSet.of(PermissionType.OWNER, PermissionType.EDITOR));
+    permissionService.ensurePermission(
+        piece, user, EnumSet.of(PermissionType.OWNER, PermissionType.EDITOR));
 
     Section section = getSectionEntityById(piece, removeRequestDto.sectionId());
 
@@ -547,7 +410,8 @@ public class PieceServiceImpl implements PieceService {
     }
 
     final Piece piece = getPieceEntityById(pieceId);
-    ensurePermissionType(user, piece, EnumSet.of(PermissionType.OWNER, PermissionType.EDITOR));
+    permissionService.ensurePermission(
+        piece, user, EnumSet.of(PermissionType.OWNER, PermissionType.EDITOR));
 
     int startPosition = getNextScoreSheetPosition(pieceId);
     List<MultipartFile> nonEmptyFiles =

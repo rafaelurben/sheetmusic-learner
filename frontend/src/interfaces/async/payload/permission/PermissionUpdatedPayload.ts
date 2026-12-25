@@ -1,7 +1,7 @@
 /*
  * (C) 2026. - Rafael Urben
  */
-import type { PermissionType } from "@/api/generated/openapi/models/PermissionType.ts";
+import type { PermissionType } from "@/api/generated/openapi";
 
 export default interface PermissionUpdatedPayload {
   userId: string;

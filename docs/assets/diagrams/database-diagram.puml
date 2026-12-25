@@ -24,9 +24,12 @@ entity "Piece" as piece {
   --
   title: varchar
   composer: varchar
+  year: varchar
+  description: varchar
   difficulty: varchar
   bpm_range: varchar
   is_public: boolean
+  is_discoverable: boolean
   ..
   timestamp_created: datetime
   timestamp_updated: datetime
@@ -71,11 +74,13 @@ entity "Section" as section {
   timestamp_updated: datetime
 }
 
-' PiecePermission model
+' PiecePermission model (extends Permission, TABLE_PER_CLASS)
 entity "PiecePermission" as piecepermission {
-  piece_id: uuid
-  user_id: uuid
+  id: uuid
   --
+  piece_id: uuid (UK)
+  user_id: uuid (UK)
+  ..
   permission_type: varchar (enum)
   ..
   timestamp_created: datetime
@@ -86,10 +91,11 @@ entity "PiecePermission" as piecepermission {
 entity "Room" as room {
   id: uuid
   --
-  owner_id: uuid
   piece_id: uuid
   ..
   title: varchar
+  is_public: boolean
+  is_discoverable: boolean
   playing: boolean
   last_play_section_position: number
   last_play_timestamp: datetime
@@ -100,7 +106,20 @@ entity "Room" as room {
   timestamp_updated: datetime
 }
 
-' RoomUser model
+' RoomPermission model (extends Permission, TABLE_PER_CLASS)
+entity "RoomPermission" as roompermission {
+  id: uuid
+  --
+  room_id: uuid (UK)
+  user_id: uuid (UK)
+  ..
+  permission_type: varchar (enum)
+  ..
+  timestamp_created: datetime
+  timestamp_updated: datetime
+}
+
+' RoomUser model (ephemeral live presence)
 entity "RoomUser" as roomuser {
   room_id: uuid
   user_id: uuid
@@ -115,8 +134,9 @@ section }o--|| piece
 section }o--|| scoresheet
 piecepermission }o--|| user
 piecepermission }--|| piece
-room }o--|| user
 room }o--|| piece
+roompermission }o--|| user
+roompermission }--|| room
 roomuser }o--|| room
 roomuser }o--|| user
 

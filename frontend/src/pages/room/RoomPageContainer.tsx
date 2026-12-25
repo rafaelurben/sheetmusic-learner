@@ -107,6 +107,7 @@ export default function RoomPageContainer() {
         .then((room) => {
           setRoom(room);
           setNotFound(false);
+          setNotAllowed(false);
         })
         .catch((err: unknown) => {
           console.error(`Failed to fetch room ${id}:`, err);

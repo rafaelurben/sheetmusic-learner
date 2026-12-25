@@ -2,20 +2,21 @@
  * (C) 2026. - Rafael Urben
  */
 import {
+  type PermissionDto,
   PermissionType,
-  type PiecePermissionDto,
   ResponseError,
   type UserDto,
 } from "@/api/generated/openapi";
 import { useUsersApi } from "@/api/useAuthenticatedApiClient.ts";
-import PiecePermissionCard from "@/pages/piece/permissions/PiecePermissionCard.tsx";
-import type PiecePermissionAddRequestDto from "@/interfaces/async/request/piece/PiecePermissionAddRequestDto.ts";
-import type { PiecePermissionUpdateRequestDto } from "@/interfaces/async/request/piece/PiecePermissionUpdateRequestDto.ts";
-import type { PiecePermissionRemoveRequestDto } from "@/interfaces/async/request/piece/PiecePermissionRemoveRequestDto.ts";
-import { stompPublishingService } from "@/service/stompPublishingService.ts";
+import PermissionCard from "@/components/permissions/PermissionCard.tsx";
+import VisibilityControls from "@/components/permissions/VisibilityControls.tsx";
+import {
+  getCurrentUserPermission,
+  isOwnerPermission,
+  type VisibilityState,
+} from "@/service/permissionUtils.ts";
 import { Button } from "@/shadcn/components/ui/button.tsx";
 import { Input } from "@/shadcn/components/ui/input.tsx";
-import { Label } from "@/shadcn/components/ui/label.tsx";
 import {
   Select,
   SelectContent,
@@ -23,34 +24,43 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/shadcn/components/ui/select.tsx";
-import { Switch } from "@/shadcn/components/ui/switch.tsx";
 import { useMainStore } from "@/zustand/mainStore.ts";
-import { usePieceStore } from "@/zustand/pieceStore.ts";
 import { SearchIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
-interface PiecePermissionsCardProps {
-  permissions: PiecePermissionDto[];
+interface PermissionsPanelProps {
+  resourceLabel: "piece" | "room";
+  permissions: PermissionDto[];
   isPublic: boolean;
+  isDiscoverable: boolean;
+  onVisibilityChange: (visibility: VisibilityState) => void;
+  onAddPermission: (userId: string, permissionType: PermissionType) => void;
+  onUpdatePermission: (userId: string, permissionType: PermissionType) => void;
+  onRemovePermission: (userId: string) => void;
 }
 
-export default function PiecePermissions({
+export default function PermissionsPanel({
+  resourceLabel,
   permissions,
   isPublic,
-}: Readonly<PiecePermissionsCardProps>) {
+  isDiscoverable,
+  onVisibilityChange,
+  onAddPermission,
+  onUpdatePermission,
+  onRemovePermission,
+}: Readonly<PermissionsPanelProps>) {
   const currentUserId = useMainStore((state) => state.currentUser?.id);
-  const piece = usePieceStore((state) => state.piece);
-  const pieceId = usePieceStore((state) => state.piece.id);
   const usersApi = useUsersApi();
 
   const [email, setEmail] = useState("");
   const [selectedRole, setSelectedRole] = useState<PermissionType | null>(null);
   const [searchResult, setSearchResult] = useState<UserDto | null>(null);
   const [isSearching, setIsSearching] = useState(false);
-  const isOwner =
-    permissions.find((e) => e.user.id === currentUserId)?.permissionType ===
-    PermissionType.Owner;
+
+  const isOwner = isOwnerPermission(
+    getCurrentUserPermission(permissions, currentUserId)?.permissionType,
+  );
 
   const searchedUserAlreadyAdded =
     searchResult != null &&
@@ -90,102 +100,23 @@ export default function PiecePermissions({
       return;
     }
 
-    const request: PiecePermissionAddRequestDto = {
-      userId: searchResult.id,
-      permissionType: selectedRole,
-    };
-
-    try {
-      stompPublishingService.piecePermissionAdd(pieceId, request);
-      toast.success("Permission add request sent.");
-      setEmail("");
-      setSearchResult(null);
-      setSelectedRole(null);
-    } catch (error) {
-      console.error("Failed to publish add permission request:", error);
-      toast.error("Failed to send add permission request.");
-    }
-  };
-
-  const handlePermissionTypeChange = (
-    userId: string,
-    permissionType: PermissionType,
-  ) => {
-    const request: PiecePermissionUpdateRequestDto = {
-      userId,
-      permissionType,
-    };
-
-    try {
-      stompPublishingService.piecePermissionUpdate(pieceId, request);
-      toast.success("Permission update request sent.");
-    } catch (error) {
-      console.error("Failed to publish update permission request:", error);
-      toast.error("Failed to send permission update request.");
-    }
-  };
-
-  const handleRemovePermission = (userId: string) => {
-    const request: PiecePermissionRemoveRequestDto = { userId };
-
-    try {
-      stompPublishingService.piecePermissionRemove(pieceId, request);
-      toast.success("Permission remove request sent.");
-    } catch (error) {
-      console.error("Failed to publish remove permission request:", error);
-      toast.error("Failed to send permission remove request.");
-    }
-  };
-
-  const handlePublicChange = (checked: boolean) => {
-    if (!isOwner) {
-      return;
-    }
-
-    try {
-      stompPublishingService.pieceUpdate(pieceId, {
-        title: piece.title,
-        composer: piece.composer,
-        year: piece.year,
-        description: piece.description,
-        difficulty: piece.difficulty,
-        bpmRange: piece.bpmRange,
-        isPublic: checked,
-      });
-    } catch (error) {
-      console.error("Failed to publish visibility update request:", error);
-      toast.error("Failed to send visibility update request.");
-    }
+    onAddPermission(searchResult.id, selectedRole);
+    setEmail("");
+    setSearchResult(null);
+    setSelectedRole(null);
   };
 
   return (
-    <div className="space-y-2 px-4 overflow-y-scroll">
-      <div
-        className={`flex items-center justify-between rounded-md border p-3 ${
-          isPublic
-            ? "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200"
-            : "border-green-300 bg-green-50 text-green-900 dark:border-green-700 dark:bg-green-950/40 dark:text-green-200"
-        }`}
-      >
-        <Label htmlFor="piece-public">
-          {isPublic ? (
-            <span>
-              Public <i>(readable by anyone)</i>
-            </span>
-          ) : (
-            <span>
-              Private <i>(readable by people below)</i>
-            </span>
-          )}
-        </Label>
-        {isOwner && (
-          <Switch
-            id="piece-public"
-            checked={isPublic}
-            onCheckedChange={handlePublicChange}
-          />
-        )}
-      </div>
+    <div className="space-y-2 overflow-y-scroll px-4">
+      <VisibilityControls
+        idPrefix={resourceLabel}
+        resourceLabel={resourceLabel}
+        isPublic={isPublic}
+        isDiscoverable={isDiscoverable}
+        editable={isOwner}
+        onChange={onVisibilityChange}
+      />
+
       {isOwner && (
         <div className="space-y-3 rounded-md border p-3">
           <div className="text-sm font-medium">Add member</div>
@@ -255,20 +186,21 @@ export default function PiecePermissions({
               </div>
               {searchedUserAlreadyAdded && (
                 <div className="text-xs text-muted-foreground">
-                  This user already has a role on this piece.
+                  This user already has a role on this {resourceLabel}.
                 </div>
               )}
             </div>
           )}
         </div>
       )}
+
       {permissions.map((permission) => (
-        <PiecePermissionCard
+        <PermissionCard
           key={permission.user.id}
           permission={permission}
           editable={isOwner && permission.user.id !== currentUserId}
-          onPermissionTypeChange={handlePermissionTypeChange}
-          onRemove={handleRemovePermission}
+          onPermissionTypeChange={onUpdatePermission}
+          onRemove={onRemovePermission}
         />
       ))}
     </div>

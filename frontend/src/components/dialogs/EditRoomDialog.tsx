@@ -2,6 +2,7 @@
  * (C) 2026. - Rafael Urben
  */
 import { useEffect, useMemo, useState } from "react";
+import type { RoomDto } from "@/api/generated/openapi";
 import { Button } from "@/shadcn/components/ui/button.tsx";
 import {
   Dialog,
@@ -25,36 +26,33 @@ import {
 interface EditRoomDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  roomId: string;
-  initialTitle: string;
-  initialPieceId?: string | null;
+  room: RoomDto;
 }
+
 export default function EditRoomDialog({
   open,
   onOpenChange,
-  roomId,
-  initialTitle,
-  initialPieceId,
+  room,
 }: Readonly<EditRoomDialogProps>) {
   const NO_PIECE_VALUE = "__none__";
   const piecesById = useMainStore((state) => state.pieces);
   const pieces = useMemo(() => Object.values(piecesById), [piecesById]);
-  const [roomTitle, setRoomTitle] = useState(initialTitle);
+  const [roomTitle, setRoomTitle] = useState(room.title);
   const [selectedPieceId, setSelectedPieceId] = useState(
-    initialPieceId ?? NO_PIECE_VALUE,
+    room.pieceId ?? NO_PIECE_VALUE,
   );
 
   useEffect(() => {
     if (open) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setRoomTitle(initialTitle);
-      setSelectedPieceId(initialPieceId ?? NO_PIECE_VALUE);
+      setRoomTitle(room.title);
+      setSelectedPieceId(room.pieceId ?? NO_PIECE_VALUE);
     }
-  }, [open, initialTitle, initialPieceId]);
+  }, [open, room.title, room.pieceId]);
 
   const trimmedTitle = roomTitle.trim();
-  const trimmedInitialTitle = initialTitle.trim();
-  const normalizedInitialPieceId = initialPieceId ?? NO_PIECE_VALUE;
+  const trimmedInitialTitle = room.title.trim();
+  const normalizedInitialPieceId = room.pieceId ?? NO_PIECE_VALUE;
 
   const handleSave = () => {
     if (!trimmedTitle) return;
@@ -63,8 +61,10 @@ export default function EditRoomDialog({
     onOpenChange(false);
 
     if (trimmedTitle !== trimmedInitialTitle) {
-      stompPublishingService.roomUpdate(roomId, {
+      stompPublishingService.roomUpdate(room.id, {
         title: trimmedTitle,
+        isPublic: room.isPublic,
+        isDiscoverable: room.isDiscoverable,
       });
     }
 
@@ -72,7 +72,7 @@ export default function EditRoomDialog({
       selectedPieceId !== NO_PIECE_VALUE &&
       selectedPieceId !== normalizedInitialPieceId
     ) {
-      stompPublishingService.roomChangePiece(roomId, {
+      stompPublishingService.roomChangePiece(room.id, {
         pieceId: selectedPieceId,
       });
     }
@@ -80,8 +80,8 @@ export default function EditRoomDialog({
 
   const handleCancel = () => {
     onOpenChange(false);
-    setRoomTitle(initialTitle);
-    setSelectedPieceId(initialPieceId ?? NO_PIECE_VALUE);
+    setRoomTitle(room.title);
+    setSelectedPieceId(room.pieceId ?? NO_PIECE_VALUE);
   };
 
   return (

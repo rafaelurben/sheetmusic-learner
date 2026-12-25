@@ -12,6 +12,8 @@ import {
 } from "@/shadcn/components/ui/dialog";
 import { Label } from "@/shadcn/components/ui/label";
 import { Input } from "@/shadcn/components/ui/input";
+import VisibilityControls from "@/components/permissions/VisibilityControls.tsx";
+import type { VisibilityState } from "@/service/permissionUtils.ts";
 import { useRoomsApi } from "@/api/useAuthenticatedApiClient.ts";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -29,6 +31,11 @@ interface CreateRoomDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
+const DEFAULT_VISIBILITY: VisibilityState = {
+  isPublic: true,
+  isDiscoverable: false,
+};
+
 export function CreateRoomDialog({
   open,
   onOpenChange,
@@ -42,6 +49,14 @@ export function CreateRoomDialog({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [roomTitle, setRoomTitle] = useState("");
   const [selectedPieceId, setSelectedPieceId] = useState(NO_PIECE_VALUE);
+  const [visibility, setVisibility] =
+    useState<VisibilityState>(DEFAULT_VISIBILITY);
+
+  const resetDialog = () => {
+    setRoomTitle("");
+    setSelectedPieceId(NO_PIECE_VALUE);
+    setVisibility(DEFAULT_VISIBILITY);
+  };
 
   const handleCreateRoom = async () => {
     if (!roomTitle.trim()) return;
@@ -53,11 +68,12 @@ export function CreateRoomDialog({
           title: roomTitle.trim(),
           pieceId:
             selectedPieceId === NO_PIECE_VALUE ? undefined : selectedPieceId,
+          isPublic: visibility.isPublic,
+          isDiscoverable: visibility.isDiscoverable,
         },
       });
       onOpenChange(false);
-      setRoomTitle("");
-      setSelectedPieceId(NO_PIECE_VALUE);
+      resetDialog();
       void navigate(`/rooms/${newRoom.id}`);
       toast.success("Successfully created new room!");
     } catch (error) {
@@ -70,8 +86,7 @@ export function CreateRoomDialog({
 
   const handleCancel = () => {
     onOpenChange(false);
-    setRoomTitle("");
-    setSelectedPieceId(NO_PIECE_VALUE);
+    resetDialog();
   };
 
   return (
@@ -120,6 +135,15 @@ export function CreateRoomDialog({
               </SelectContent>
             </Select>
           </div>
+          <VisibilityControls
+            idPrefix="create-room"
+            resourceLabel="room"
+            isPublic={visibility.isPublic}
+            isDiscoverable={visibility.isDiscoverable}
+            editable={true}
+            disabled={isSubmitting}
+            onChange={setVisibility}
+          />
         </div>
         <DialogFooter>
           <Button

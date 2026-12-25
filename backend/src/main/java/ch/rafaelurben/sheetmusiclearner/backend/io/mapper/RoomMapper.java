@@ -9,23 +9,18 @@ import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.RoomUpdateR
 import ch.rafaelurben.sheetmusiclearner.backend.model.Room;
 import ch.rafaelurben.sheetmusiclearner.backend.model.RoomUser;
 import java.util.List;
-import org.mapstruct.Mapper;
-import org.mapstruct.Mapping;
-import org.mapstruct.MappingConstants;
-import org.mapstruct.MappingTarget;
-import org.mapstruct.ReportingPolicy;
+import org.mapstruct.*;
 
 @Mapper(
     componentModel = MappingConstants.ComponentModel.SPRING,
+    nullValueMappingStrategy = NullValueMappingStrategy.RETURN_DEFAULT,
     unmappedTargetPolicy = ReportingPolicy.IGNORE,
-    uses = {HelperMapper.class})
+    uses = {HelperMapper.class, PermissionMapper.class})
 public interface RoomMapper {
 
-  @Mapping(source = "owner.id", target = "ownerId")
   @Mapping(source = "piece.id", target = "pieceId")
   RoomDto toDto(Room room);
 
-  @Mapping(source = "owner.id", target = "ownerId")
   @Mapping(source = "piece.id", target = "pieceId")
   RoomMetadataDto toMetadataDto(Room room);
 

@@ -2,9 +2,9 @@
  * (C) 2026. - Rafael Urben
  */
 
-import type PiecePermissionAddRequestDto from "@/interfaces/async/request/piece/PiecePermissionAddRequestDto.ts";
-import type { PiecePermissionRemoveRequestDto } from "@/interfaces/async/request/piece/PiecePermissionRemoveRequestDto.ts";
-import type { PiecePermissionUpdateRequestDto } from "@/interfaces/async/request/piece/PiecePermissionUpdateRequestDto.ts";
+import type PermissionAddRequestDto from "@/interfaces/async/request/permission/PermissionAddRequestDto.ts";
+import type { PermissionRemoveRequestDto } from "@/interfaces/async/request/permission/PermissionRemoveRequestDto.ts";
+import type { PermissionUpdateRequestDto } from "@/interfaces/async/request/permission/PermissionUpdateRequestDto.ts";
 import type PieceSectionAddRequestDto from "@/interfaces/async/request/piece/PieceSectionAddRequestDto.ts";
 import type PieceScoreSheetRemoveRequestDto from "@/interfaces/async/request/piece/PieceScoreSheetRemoveRequestDto.ts";
 import type PieceScoreSheetUpdateRequestDto from "@/interfaces/async/request/piece/PieceScoreSheetUpdateRequestDto.ts";
@@ -25,9 +25,9 @@ export type RequestDto =
   | PieceSectionAddRequestDto
   | PieceSectionUpdateRequestDto
   | PieceSectionRemoveRequestDto
-  | PiecePermissionAddRequestDto
-  | PiecePermissionUpdateRequestDto
-  | PiecePermissionRemoveRequestDto
+  | PermissionAddRequestDto
+  | PermissionUpdateRequestDto
+  | PermissionRemoveRequestDto
   | RoomUpdateRequestDto
   | RoomChangePieceRequestDto
   | RoomControlPositionRequestDto

@@ -4,11 +4,11 @@ package ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event;
 import ch.rafaelurben.sheetmusiclearner.backend.api.dto.PermissionType;
 import ch.rafaelurben.sheetmusiclearner.backend.api.dto.UserDto;
 
-public record PiecePermissionAddedEvent(UserDto user, PermissionType permissionType) {
+public record PermissionAddedEvent(UserDto user, PermissionType permissionType) {
 
   public static final String TYPE_DISCRIMINATOR = "permission-added";
 
-  public EventDto<PiecePermissionAddedEvent> asDto() {
+  public EventDto<PermissionAddedEvent> asDto() {
     return new EventDto<>(TYPE_DISCRIMINATOR, this);
   }
 }

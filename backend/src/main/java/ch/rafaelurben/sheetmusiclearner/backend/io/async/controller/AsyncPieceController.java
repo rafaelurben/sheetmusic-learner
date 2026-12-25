@@ -1,15 +1,7 @@
 /* (C) 2026 - Rafael Urben */
 package ch.rafaelurben.sheetmusiclearner.backend.io.async.controller;
 
-import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.PiecePermissionAddRequestDto;
-import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.PiecePermissionRemoveRequestDto;
-import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.PiecePermissionUpdateRequestDto;
-import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.PieceScoreSheetRemoveRequestDto;
-import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.PieceScoreSheetUpdateRequestDto;
-import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.PieceSectionAddRequestDto;
-import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.PieceSectionRemoveRequestDto;
-import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.PieceSectionUpdateRequestDto;
-import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.PieceUpdateRequestDto;
+import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.*;
 import ch.rafaelurben.sheetmusiclearner.backend.model.User;
 import ch.rafaelurben.sheetmusiclearner.backend.service.PieceService;
 import ch.rafaelurben.sheetmusiclearner.backend.service.UserService;
@@ -80,7 +72,7 @@ public class AsyncPieceController {
 
   @MessageMapping("/piece.{pieceId}/permission/add")
   public void handlePermissionAdd(
-      @DestinationVariable UUID pieceId, @Validated @Payload PiecePermissionAddRequestDto dto) {
+      @DestinationVariable UUID pieceId, @Validated @Payload PermissionAddRequestDto dto) {
     User user = userService.getCurrentUserEntity();
     pieceService.addPermission(user, pieceId, dto);
     log.debug("Added permission for piece {}: {}", pieceId, dto);
@@ -88,7 +80,7 @@ public class AsyncPieceController {
 
   @MessageMapping("/piece.{pieceId}/permission/update")
   public void handlePermissionUpdate(
-      @DestinationVariable UUID pieceId, @Validated @Payload PiecePermissionUpdateRequestDto dto) {
+      @DestinationVariable UUID pieceId, @Validated @Payload PermissionUpdateRequestDto dto) {
     User user = userService.getCurrentUserEntity();
     pieceService.updatePermission(user, pieceId, dto);
     log.debug("Updated permission for piece {}: {}", pieceId, dto);
@@ -96,7 +88,7 @@ public class AsyncPieceController {
 
   @MessageMapping("/piece.{pieceId}/permission/remove")
   public void handlePermissionRemove(
-      @DestinationVariable UUID pieceId, @Validated @Payload PiecePermissionRemoveRequestDto dto) {
+      @DestinationVariable UUID pieceId, @Validated @Payload PermissionRemoveRequestDto dto) {
     User user = userService.getCurrentUserEntity();
     pieceService.removePermission(user, pieceId, dto);
     log.debug("Removed permission for piece {}: {}", pieceId, dto);
