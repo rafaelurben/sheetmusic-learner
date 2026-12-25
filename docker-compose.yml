@@ -188,7 +188,7 @@ services:
   # MinIO for local S3-compatible storage
   minio:
     container_name: minio
-    image: minio/minio:latest
+    image: pgsty/silo:RELEASE.2026-12-16T00-00-00Z
     restart: unless-stopped
     ports:
       - "9000:9000" # S3 API
@@ -208,7 +208,7 @@ services:
   # One-time MinIO bootstrap for local app credentials and bucket
   minio-bootstrap:
     container_name: minio-bootstrap
-    image: minio/mc:latest
+    image: pgsty/mc:RELEASE.2026-12-16T00-00-00Z
     restart: "no"
     depends_on:
       minio:
