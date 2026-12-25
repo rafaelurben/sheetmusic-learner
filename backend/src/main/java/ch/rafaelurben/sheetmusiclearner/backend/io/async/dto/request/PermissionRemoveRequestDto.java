@@ -3,4 +3,4 @@ package ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request;
 
 import java.util.UUID;
 
-public record PiecePermissionRemoveRequestDto(UUID userId) {}
+public record PermissionRemoveRequestDto(UUID userId) {}

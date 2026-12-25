@@ -9,6 +9,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.core.oidc.StandardClaimNames;
 import org.springframework.security.oauth2.jwt.Jwt;
 
 /** Testing utility providing helpers for testing with users. */
@@ -27,17 +28,25 @@ public final class TestUsers {
   }
 
   public static Authentication authentication(User user) {
-    Jwt jwt =
+    Jwt.Builder jwtBuilder =
         Jwt.withTokenValue("test-token-%s".formatted(user.getId()))
             .header("alg", "none")
-            .claim("sub", user.getId().toString())
-            .claim("given_name", user.getFirstName())
-            .claim("name", user.getLastName())
-            .claim("email", user.getEmail())
-            .claim("picture", user.getAvatarUrl())
-            .build();
+            .claim(StandardClaimNames.SUB, user.getId().toString());
 
-    return new UsernamePasswordAuthenticationToken(jwt, null, List.of());
+    if (user.getFirstName() != null) {
+      jwtBuilder.claim(StandardClaimNames.GIVEN_NAME, user.getFirstName());
+    }
+    if (user.getLastName() != null) {
+      jwtBuilder.claim(StandardClaimNames.FAMILY_NAME, user.getLastName());
+    }
+    if (user.getEmail() != null) {
+      jwtBuilder.claim(StandardClaimNames.EMAIL, user.getEmail());
+    }
+    if (user.getAvatarUrl() != null) {
+      jwtBuilder.claim(StandardClaimNames.PICTURE, user.getAvatarUrl());
+    }
+
+    return new UsernamePasswordAuthenticationToken(jwtBuilder.build(), null, List.of());
   }
 
   public static void setCurrentUser(User user) {

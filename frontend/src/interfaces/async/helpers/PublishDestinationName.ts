@@ -14,6 +14,9 @@ export type PublishDestinationName =
   | `/app/piece.${string}/permission/remove`
   | `/app/room.${string}/update`
   | `/app/room.${string}/change-piece`
+  | `/app/room.${string}/permission/add`
+  | `/app/room.${string}/permission/update`
+  | `/app/room.${string}/permission/remove`
   | `/app/room.${string}/control/play`
   | `/app/room.${string}/control/pause`
   | `/app/room.${string}/control/position`

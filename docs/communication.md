@@ -57,8 +57,12 @@ Messages sent to topics are sent in JSON and have the following format:
 
 #### Topic: General
 
+List-availability events on `/topic/general` are only broadcast for **discoverable** resources
+(`isPublic = true && isDiscoverable = true`). For non-discoverable resources (private or public-unlisted), list events
+are sent only to explicitly permitted users via `/user/queue/notifications`.
+
 - `type`: `piece-now-available`
-    - Description: A new piece was created or an existing piece was made public. Clients should add it to their lists.
+    - Description: A piece became discoverable. Clients should add it to their lists.
     - Payload:
       ```json5
       {
@@ -66,7 +70,8 @@ Messages sent to topics are sent in JSON and have the following format:
       }
       ```
 - `type`: `piece-metadata-updated`
-    - Description: A piece's metadata (title, composer) was updated. Clients should update the piece in their lists.
+    - Description: A piece's metadata (title, composer, visibility) was updated. Clients should update the piece in
+      their lists.
     - Payload:
       ```json5
       {
@@ -74,7 +79,7 @@ Messages sent to topics are sent in JSON and have the following format:
       }
       ```
 - `type`: `piece-now-unavailable`
-    - Description: A piece was deleted or made private. Clients should remove it from their lists.
+    - Description: A piece was deleted or became non-discoverable. Clients should remove it from their lists.
     - Payload:
       ```json5
       {
@@ -82,7 +87,7 @@ Messages sent to topics are sent in JSON and have the following format:
       }
       ```
 - `type`: `room-now-available`
-    - Description: A new room was created. Clients should add it to their lists.
+    - Description: A room became discoverable. Clients should add it to their lists.
     - Payload:
       ```json5
       {
@@ -90,7 +95,8 @@ Messages sent to topics are sent in JSON and have the following format:
       }
       ```
 - `type`: `room-metadata-updated`
-    - Description: A room's metadata was updated. Clients should update the room in their lists.
+    - Description: A room's metadata (title, pieceId, visibility) was updated. Sent to `/topic/general` only when
+      discoverable, otherwise only to explicitly permitted users. Clients should update the room in their lists.
     - Payload:
       ```json5
       {
@@ -98,7 +104,7 @@ Messages sent to topics are sent in JSON and have the following format:
       }
       ```
 - `type`: `room-now-unavailable`
-    - Description: A room was deleted. Clients should remove it from their lists.
+    - Description: A room was deleted or became non-discoverable. Clients should remove it from their lists.
     - Payload:
       ```json5
       {
@@ -260,6 +266,32 @@ users.
         "timestamp": "2024-01-01T12:00:00Z"
       }
       ```
+- `type`: `permission-added`
+    - Description: A user permission was added to the room.
+    - Payload:
+      ```json5
+      {
+        "user": {/* UserDto */},
+        "permissionType": "<PermissionType>"
+      }
+      ```
+- `type`: `permission-updated`
+    - Description: A user permission was updated on the room.
+    - Payload:
+      ```json5
+      {
+        "userId": "uuid",
+        "permissionType": "<PermissionType>"
+      }
+      ```
+- `type`: `permission-removed`
+    - Description: A user permission was removed from the room.
+    - Payload:
+      ```json5
+      {
+        "userId": "uuid"
+      }
+      ```
 - `type`: `room-deleted`
     - Description: The room was deleted.
     - Payload: *none*
@@ -285,24 +317,27 @@ relevant for a specific user, such as error messages or notifications about acti
 
 Application destinations are used for sending messages from clients to the server.
 
-| Destination                          | Description                                                   | Payload                    |
-|--------------------------------------|---------------------------------------------------------------|----------------------------|
-| `/app/piece.{id}/update`             | Edit piece metadata                                           | Piece metadata             |
-| `/app/piece.{id}/score-sheet/update` | Edit score sheet title and/or position                        | Score sheet id, updates    |
-| `/app/piece.{id}/score-sheet/delete` | Delete a score sheet                                          | Score sheet id             |
-| `/app/piece.{id}/section/add`        | Add a section to a piece                                      | Section object             |
-| `/app/piece.{id}/section/update`     | Edit/update an existing section                               | Section object             |
-| `/app/piece.{id}/section/remove`     | Remove a section from a piece                                 | Section id                 |
-| `/app/piece.{id}/permission/add`     | Add a user permission                                         | User id, permission type   |
-| `/app/piece.{id}/permission/update`  | Update a user permissions                                     | User id, permission type   |
-| `/app/piece.{id}/permission/remove`  | Remove a user permissions                                     | User id                    |
-| `/app/room.{id}/update`              | Update room metadata (visibility, title, etc.) (owner action) | Room Metadata              |
-| `/app/room.{id}/change-piece`        | Change selected piece for the room (owner action)             | Piece id                   |
-| `/app/room.{id}/control/play`        | Start playback in the room (owner action)                     |                            |
-| `/app/room.{id}/control/pause`       | Pause playback in the room (owner action)                     | Optional section position  |
-| `/app/room.{id}/control/position`    | Change current position / select page (owner action)          | Current position           |
-| `/app/room.{id}/control/config`      | Update playback configuration while paused (owner action)     | Tempo multiplier, count in |
-| `/app/room.{id}/chat`                | Send a chat message to a room                                 | Message                    |
+| Destination                          | Description                                                 | Payload                              |
+|--------------------------------------|-------------------------------------------------------------|--------------------------------------|
+| `/app/piece.{id}/update`             | Edit piece metadata                                         | Piece metadata                       |
+| `/app/piece.{id}/score-sheet/update` | Edit score sheet title and/or position                      | Score sheet id, updates              |
+| `/app/piece.{id}/score-sheet/delete` | Delete a score sheet                                        | Score sheet id                       |
+| `/app/piece.{id}/section/add`        | Add a section to a piece                                    | Section object                       |
+| `/app/piece.{id}/section/update`     | Edit/update an existing section                             | Section object                       |
+| `/app/piece.{id}/section/remove`     | Remove a section from a piece                               | Section id                           |
+| `/app/piece.{id}/permission/add`     | Add a user permission                                       | User id, permission type             |
+| `/app/piece.{id}/permission/update`  | Update a user permissions                                   | User id, permission type             |
+| `/app/piece.{id}/permission/remove`  | Remove a user permissions                                   | User id                              |
+| `/app/room.{id}/update`              | Update room metadata (editor/owner; visibility owner only)  | Room title, isPublic, isDiscoverable |
+| `/app/room.{id}/change-piece`        | Change selected piece for the room (editor/owner action)    | Piece id                             |
+| `/app/room.{id}/permission/add`      | Add a user permission to the room (owner action)            | User id, permission type             |
+| `/app/room.{id}/permission/update`   | Update a user permission on the room (owner action)         | User id, permission type             |
+| `/app/room.{id}/permission/remove`   | Remove a user permission from the room (owner action)       | User id                              |
+| `/app/room.{id}/control/play`        | Start playback in the room (editor/owner action)            |                                      |
+| `/app/room.{id}/control/pause`       | Pause playback in the room (editor/owner action)            | Optional section position            |
+| `/app/room.{id}/control/position`    | Change current position / select page (editor/owner action) | Current position                     |
+| `/app/room.{id}/control/config`      | Update playback configuration while paused (editor/owner)   | Tempo multiplier, count in           |
+| `/app/room.{id}/chat`                | Send a chat message to a room (any user with read access)   | Message                              |
 
 **Room join** and **leave** actions are handled by subscribing and unsubscribing to the room topic, so there are no
 specific application destinations for that. A session disconnect event is also considered a leave action and handled

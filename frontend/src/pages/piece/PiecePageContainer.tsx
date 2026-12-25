@@ -39,6 +39,7 @@ export default function PiecePageContainer() {
         .then((piece) => {
           setPiece(piece);
           setNotFound(false);
+          setNotAllowed(false);
         })
         .catch((err: unknown) => {
           console.error(`Failed to fetch piece ${id}:`, err);

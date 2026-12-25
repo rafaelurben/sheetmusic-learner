@@ -1,13 +1,14 @@
 /* (C) 2026 - Rafael Urben */
 package ch.rafaelurben.sheetmusiclearner.backend.model;
 
-import ch.rafaelurben.sheetmusiclearner.backend.utils.WithId;
+import ch.rafaelurben.sheetmusiclearner.backend.api.dto.PermissionType;
 import jakarta.persistence.*;
 import java.util.List;
 import java.util.UUID;
 import lombok.*;
 import lombok.experimental.FieldNameConstants;
 import org.hibernate.envers.Audited;
+import org.hibernate.envers.NotAudited;
 
 @Entity
 @Table(name = "pieces")
@@ -18,7 +19,7 @@ import org.hibernate.envers.Audited;
 @AllArgsConstructor
 @FieldNameConstants
 @Builder
-public class Piece extends BaseEntity implements WithId<UUID> {
+public non-sealed class Piece extends BaseEntity implements Permissible<PiecePermission> {
 
   @Id
   @GeneratedValue(strategy = GenerationType.UUID)
@@ -50,22 +51,41 @@ public class Piece extends BaseEntity implements WithId<UUID> {
   @Builder.Default
   private Boolean isPublic = false;
 
+  @Column(name = "is_discoverable", nullable = false)
+  @Builder.Default
+  private Boolean isDiscoverable = false;
+
   // Relationships
 
   @OneToMany(mappedBy = ScoreSheet.Fields.piece, cascade = CascadeType.ALL, orphanRemoval = true)
   @OrderBy("position ASC")
   private List<ScoreSheet> scoreSheets;
 
-  @OneToMany(mappedBy = ScoreSheet.Fields.piece, cascade = CascadeType.ALL, orphanRemoval = true)
+  @OneToMany(mappedBy = Section.Fields.piece, cascade = CascadeType.ALL, orphanRemoval = true)
   @OrderBy("position ASC")
   private List<Section> sections;
 
-  @OneToMany(mappedBy = ScoreSheet.Fields.piece, cascade = CascadeType.ALL, orphanRemoval = true)
+  @NotAudited
+  @OneToMany(
+      mappedBy = PiecePermission.Fields.piece,
+      cascade = CascadeType.ALL,
+      orphanRemoval = true)
   private List<PiecePermission> permissions;
 
   // Helpers
 
+  @Override
   public boolean isPublic() {
     return Boolean.TRUE.equals(isPublic);
+  }
+
+  @Override
+  public boolean isDiscoverable() {
+    return Boolean.TRUE.equals(isDiscoverable);
+  }
+
+  @Override
+  public PiecePermission createPermission(User user, PermissionType permissionType) {
+    return PiecePermission.builder().piece(this).user(user).permissionType(permissionType).build();
   }
 }

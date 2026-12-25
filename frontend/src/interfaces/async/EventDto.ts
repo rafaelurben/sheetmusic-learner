@@ -8,10 +8,10 @@ import type PieceNowUnavailablePayload from "@/interfaces/async/payload/general/
 import type RoomMetadataUpdatedPayload from "@/interfaces/async/payload/general/RoomMetadataUpdatedPayload.ts";
 import type RoomNowAvailablePayload from "@/interfaces/async/payload/general/RoomNowAvailablePayload.ts";
 import type RoomNowUnavailablePayload from "@/interfaces/async/payload/general/RoomNowUnavailablePayload.ts";
+import type PermissionAddedPayload from "@/interfaces/async/payload/permission/PermissionAddedPayload.ts";
+import type PermissionRemovedPayload from "@/interfaces/async/payload/permission/PermissionRemovedPayload.ts";
+import type PermissionUpdatedPayload from "@/interfaces/async/payload/permission/PermissionUpdatedPayload.ts";
 import type MetadataUpdatedPayload from "@/interfaces/async/payload/piece/MetadataUpdatedPayload.ts";
-import type PermissionAddedPayload from "@/interfaces/async/payload/piece/PermissionAddedPayload.ts";
-import type PermissionRemovedPayload from "@/interfaces/async/payload/piece/PermissionRemovedPayload.ts";
-import type PermissionUpdatedPayload from "@/interfaces/async/payload/piece/PermissionUpdatedPayload.ts";
 import type SectionAddedPayload from "@/interfaces/async/payload/piece/SectionAddedPayload.ts";
 import type SectionRemovedPayload from "@/interfaces/async/payload/piece/SectionRemovedPayload.ts";
 import type SectionUpdatedPayload from "@/interfaces/async/payload/piece/SectionUpdatedPayload.ts";
@@ -26,6 +26,20 @@ import type UserJoinedPayload from "@/interfaces/async/payload/room/UserJoinedPa
 import type UserLeftPayload from "@/interfaces/async/payload/room/UserLeftPayload.ts";
 import type ErrorPayload from "@/interfaces/async/payload/user/ErrorPayload.ts";
 import type PieceHistoryRevertedPayload from "./payload/piece/PieceHistoryRevertedPayload";
+
+export type PermissionEventDto =
+  | {
+      type: "permission-added";
+      payload: PermissionAddedPayload;
+    }
+  | {
+      type: "permission-updated";
+      payload: PermissionUpdatedPayload;
+    }
+  | {
+      type: "permission-removed";
+      payload: PermissionRemovedPayload;
+    };
 
 export type GeneralEventDto =
   | {
@@ -54,6 +68,7 @@ export type GeneralEventDto =
     };
 
 export type PieceEventDto =
+  | PermissionEventDto
   | {
       type: "metadata-updated";
       payload: MetadataUpdatedPayload;
@@ -83,18 +98,6 @@ export type PieceEventDto =
       payload: ScoreSheetRemovedPayload;
     }
   | {
-      type: "permission-added";
-      payload: PermissionAddedPayload;
-    }
-  | {
-      type: "permission-updated";
-      payload: PermissionUpdatedPayload;
-    }
-  | {
-      type: "permission-removed";
-      payload: PermissionRemovedPayload;
-    }
-  | {
       type: "piece-history-reverted";
       payload: PieceHistoryRevertedPayload;
     }
@@ -103,6 +106,7 @@ export type PieceEventDto =
     };
 
 export type RoomEventDto =
+  | PermissionEventDto
   | {
       type: "metadata-updated";
       payload: RoomMetadataChangedPayload;

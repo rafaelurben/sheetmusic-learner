@@ -7,22 +7,15 @@ import ch.rafaelurben.sheetmusiclearner.backend.api.dto.PermissionType;
 import ch.rafaelurben.sheetmusiclearner.backend.api.dto.PieceCreateRequestDto;
 import ch.rafaelurben.sheetmusiclearner.backend.api.dto.PieceDto;
 import ch.rafaelurben.sheetmusiclearner.backend.api.dto.PieceMetadataDto;
+import ch.rafaelurben.sheetmusiclearner.backend.exceptions.BadRequestException;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.InsufficientPermissionException;
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.GeneralPieceMetadataUpdatedEvent;
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.GeneralPieceNowAvailableEvent;
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.GeneralPieceNowUnavailableEvent;
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.PieceMetadataUpdatedEvent;
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.PieceUpdateRequestDto;
-import ch.rafaelurben.sheetmusiclearner.backend.model.Piece;
-import ch.rafaelurben.sheetmusiclearner.backend.model.PiecePermission;
-import ch.rafaelurben.sheetmusiclearner.backend.model.Room;
-import ch.rafaelurben.sheetmusiclearner.backend.model.RoomUser;
-import ch.rafaelurben.sheetmusiclearner.backend.model.User;
-import ch.rafaelurben.sheetmusiclearner.backend.repository.PiecePermissionRepository;
-import ch.rafaelurben.sheetmusiclearner.backend.repository.PieceRepository;
-import ch.rafaelurben.sheetmusiclearner.backend.repository.RoomRepository;
-import ch.rafaelurben.sheetmusiclearner.backend.repository.RoomUserRepository;
-import ch.rafaelurben.sheetmusiclearner.backend.repository.UserRepository;
+import ch.rafaelurben.sheetmusiclearner.backend.model.*;
+import ch.rafaelurben.sheetmusiclearner.backend.repository.*;
 import ch.rafaelurben.sheetmusiclearner.backend.testsupport.BaseSpringBootTest;
 import ch.rafaelurben.sheetmusiclearner.backend.testsupport.TestUsers;
 import ch.rafaelurben.sheetmusiclearner.backend.utils.Destinations;
@@ -36,7 +29,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 class PieceServiceTest extends BaseSpringBootTest {
 
   @Autowired private PieceRepository pieceRepository;
-  @Autowired private PiecePermissionRepository piecePermissionRepository;
+  @Autowired private PermissionRepository permissionRepository;
   @Autowired private RoomRepository roomRepository;
   @Autowired private RoomUserRepository roomUserRepository;
   @Autowired private UserRepository userRepository;
@@ -48,27 +41,40 @@ class PieceServiceTest extends BaseSpringBootTest {
     User user = persistUser();
     User user2 = persistUser();
 
-    // Piece A: public
-    Piece pieceA = persistPiece(true);
+    // Piece A: public + discoverable
+    Piece pieceA = persistPiece(true, true);
     // Piece B: private with permission
-    Piece pieceB = persistPiece(false);
+    Piece pieceB = persistPiece(false, false);
     persistPermission(pieceB, user, PermissionType.EDITOR);
-    // Piece C: public
-    Piece pieceC = persistPiece(true);
+    // Piece C: public + not discoverable (unlisted, no permission)
+    Piece pieceC = persistPiece(true, false);
     // Piece D: private without permission
-    Piece pieceD = persistPiece(false);
+    Piece pieceD = persistPiece(false, false);
     persistPermission(pieceD, user2, PermissionType.OWNER);
+    // Piece E: public + not discoverable with permission
+    Piece pieceE = persistPiece(true, false);
+    persistPermission(pieceE, user, PermissionType.READER);
 
     var result = pieceService.getAllAccessiblePieces(user);
 
     Set<UUID> actualIds = result.stream().map(PieceMetadataDto::getId).collect(Collectors.toSet());
-    assertEquals(Set.of(pieceA.getId(), pieceB.getId(), pieceC.getId()), actualIds);
+    assertTrue(actualIds.containsAll(Set.of(pieceA.getId(), pieceB.getId(), pieceE.getId())));
+    assertFalse(actualIds.contains(pieceC.getId()));
+    assertFalse(actualIds.contains(pieceD.getId()));
   }
 
   @Test
-  void testEnsureReadableByUserPublicPieceDoesNotThrow() {
+  void testEnsureReadableByUserPublicDiscoverablePieceDoesNotThrow() {
     User user = persistUser();
-    Piece piece = persistPiece(true);
+    Piece piece = persistPiece(true, true);
+
+    assertDoesNotThrow(() -> pieceService.ensureReadableByUser(user, piece.getId()));
+  }
+
+  @Test
+  void testEnsureReadableByUserPublicUnlistedPieceDoesNotThrow() {
+    User user = persistUser();
+    Piece piece = persistPiece(true, false);
 
     assertDoesNotThrow(() -> pieceService.ensureReadableByUser(user, piece.getId()));
   }
@@ -76,7 +82,7 @@ class PieceServiceTest extends BaseSpringBootTest {
   @Test
   void testEnsureReadableByUserPrivatePieceWithPermissionDoesNotThrow() {
     User user = persistUser();
-    Piece piece = persistPiece(false);
+    Piece piece = persistPiece(false, false);
     persistPermission(piece, user, PermissionType.READER);
 
     assertDoesNotThrow(() -> pieceService.ensureReadableByUser(user, piece.getId()));
@@ -85,12 +91,11 @@ class PieceServiceTest extends BaseSpringBootTest {
   @Test
   void testEnsureReadableByUserPrivatePieceWithRoomMembershipDoesNotThrow() {
     User user = persistUser();
-    User owner = persistUser();
-    Piece piece = persistPiece(false);
+    Piece piece = persistPiece(false, false);
 
     Room room =
         roomRepository.saveAndFlush(
-            Room.builder().title("Room").owner(owner).piece(piece).roomUsers(List.of()).build());
+            Room.builder().title("Room").piece(piece).roomUsers(List.of()).build());
     persistRoomUser(room, user);
 
     assertDoesNotThrow(() -> pieceService.ensureReadableByUser(user, piece.getId()));
@@ -99,7 +104,7 @@ class PieceServiceTest extends BaseSpringBootTest {
   @Test
   void testEnsureReadableByUserPrivatePieceNoPermissionThrows() {
     User user = persistUser();
-    Piece piece = persistPiece(false);
+    Piece piece = persistPiece(false, false);
     UUID pieceId = piece.getId();
 
     assertThrows(
@@ -108,20 +113,19 @@ class PieceServiceTest extends BaseSpringBootTest {
   }
 
   @Test
-  void testCreatePiecePublic() {
+  void testCreatePiecePublicDiscoverable() {
     User user = persistUser();
-    PieceCreateRequestDto createRequestDto = createPieceCreateRequest(true);
+    PieceCreateRequestDto createRequestDto = createPieceCreateRequest(true, true);
 
     var created = pieceService.createPiece(user, createRequestDto);
 
     PieceDto piece = pieceService.getPieceById(user, created.getId());
     assertTrue(piece.getIsPublic());
+    assertTrue(piece.getIsDiscoverable());
     assertEquals(createRequestDto.getTitle(), piece.getTitle());
 
     PiecePermission permission =
-        piecePermissionRepository
-            .findByPieceIdAndUserId(created.getId(), user.getId())
-            .orElseThrow();
+        permissionRepository.findByPieceIdAndUserId(created.getId(), user.getId()).orElseThrow();
     assertEquals(PermissionType.OWNER, permission.getPermissionType());
 
     getMessageAsserter()
@@ -132,20 +136,37 @@ class PieceServiceTest extends BaseSpringBootTest {
   }
 
   @Test
+  void testCreatePiecePublicUnlisted() {
+    User user = persistUser();
+    PieceCreateRequestDto createRequestDto = createPieceCreateRequest(true, false);
+
+    var created = pieceService.createPiece(user, createRequestDto);
+
+    PieceDto piece = pieceService.getPieceById(user, created.getId());
+    assertTrue(piece.getIsPublic());
+    assertFalse(piece.getIsDiscoverable());
+
+    getMessageAsserter()
+        .assertSendToUser(
+            user.getId(),
+            GeneralPieceNowAvailableEvent.class,
+            payload -> assertEquals(created.getId(), payload.piece().getId()));
+  }
+
+  @Test
   void testCreatePiecePrivate() {
     User user = persistUser();
-    PieceCreateRequestDto createRequestDto = createPieceCreateRequest(false);
+    PieceCreateRequestDto createRequestDto = createPieceCreateRequest(false, false);
 
     var created = pieceService.createPiece(user, createRequestDto);
 
     PieceDto piece = pieceService.getPieceById(user, created.getId());
     assertFalse(piece.getIsPublic());
+    assertFalse(piece.getIsDiscoverable());
     assertEquals(createRequestDto.getTitle(), piece.getTitle());
 
     PiecePermission permission =
-        piecePermissionRepository
-            .findByPieceIdAndUserId(created.getId(), user.getId())
-            .orElseThrow();
+        permissionRepository.findByPieceIdAndUserId(created.getId(), user.getId()).orElseThrow();
     assertEquals(PermissionType.OWNER, permission.getPermissionType());
 
     getMessageAsserter()
@@ -156,16 +177,25 @@ class PieceServiceTest extends BaseSpringBootTest {
   }
 
   @Test
-  void testUpdatePiecePublicToPublic() {
+  void testCreatePieceDiscoverableWithoutPublicThrows() {
     User user = persistUser();
-    Piece piece = persistPiece(true);
+    PieceCreateRequestDto createRequestDto = createPieceCreateRequest(false, true);
+
+    assertThrows(BadRequestException.class, () -> pieceService.createPiece(user, createRequestDto));
+  }
+
+  @Test
+  void testUpdatePieceDiscoverableToDiscoverable() {
+    User user = persistUser();
+    Piece piece = persistPiece(true, true);
     persistPermission(piece, user, PermissionType.OWNER);
 
-    pieceService.updatePiece(user, piece.getId(), createUpdateRequest(true));
+    pieceService.updatePiece(user, piece.getId(), createUpdateRequest(true, true));
 
     PieceDto updated = pieceService.getPieceById(user, piece.getId());
     assertEquals("Updated title", updated.getTitle());
     assertTrue(updated.getIsPublic());
+    assertTrue(updated.getIsDiscoverable());
 
     getMessageAsserter()
         .assertSend(
@@ -183,15 +213,16 @@ class PieceServiceTest extends BaseSpringBootTest {
   void testUpdatePiecePrivateToPrivate() {
     User owner = persistUser();
     User collaborator = persistUser();
-    Piece piece = persistPiece(false);
+    Piece piece = persistPiece(false, false);
     persistPermission(piece, owner, PermissionType.OWNER);
     persistPermission(piece, collaborator, PermissionType.EDITOR);
 
-    pieceService.updatePiece(owner, piece.getId(), createUpdateRequest(false));
+    pieceService.updatePiece(owner, piece.getId(), createUpdateRequest(false, false));
 
     PieceDto updated = pieceService.getPieceById(owner, piece.getId());
     assertEquals("Updated title", updated.getTitle());
     assertFalse(updated.getIsPublic());
+    assertFalse(updated.getIsDiscoverable());
 
     getMessageAsserter()
         .assertSend(
@@ -206,18 +237,19 @@ class PieceServiceTest extends BaseSpringBootTest {
   }
 
   @Test
-  void testUpdatePiecePrivateToPublic() {
+  void testUpdatePieceUnlistedToDiscoverable() {
     User owner = persistUser();
     User collaborator = persistUser();
-    Piece piece = persistPiece(false);
+    Piece piece = persistPiece(true, false);
     persistPermission(piece, owner, PermissionType.OWNER);
     persistPermission(piece, collaborator, PermissionType.READER);
 
-    pieceService.updatePiece(owner, piece.getId(), createUpdateRequest(true));
+    pieceService.updatePiece(owner, piece.getId(), createUpdateRequest(true, true));
 
     PieceDto updated = pieceService.getPieceById(owner, piece.getId());
     assertEquals("Updated title", updated.getTitle());
     assertTrue(updated.getIsPublic());
+    assertTrue(updated.getIsDiscoverable());
 
     getMessageAsserter()
         .assertSend(
@@ -237,18 +269,19 @@ class PieceServiceTest extends BaseSpringBootTest {
   }
 
   @Test
-  void testUpdatePiecePublicToPrivate() {
+  void testUpdatePieceDiscoverableToUnlisted() {
     User owner = persistUser();
     User collaborator = persistUser();
-    Piece piece = persistPiece(true);
+    Piece piece = persistPiece(true, true);
     persistPermission(piece, owner, PermissionType.OWNER);
     persistPermission(piece, collaborator, PermissionType.EDITOR);
 
-    pieceService.updatePiece(owner, piece.getId(), createUpdateRequest(false));
+    pieceService.updatePiece(owner, piece.getId(), createUpdateRequest(true, false));
 
     PieceDto updated = pieceService.getPieceById(owner, piece.getId());
     assertEquals("Updated title", updated.getTitle());
-    assertFalse(updated.getIsPublic());
+    assertTrue(updated.getIsPublic());
+    assertFalse(updated.getIsDiscoverable());
 
     getMessageAsserter()
         .assertSend(
@@ -267,13 +300,24 @@ class PieceServiceTest extends BaseSpringBootTest {
             payload -> assertEquals(piece.getId(), payload.piece().getId()));
   }
 
+  @Test
+  void testUpdatePieceDiscoverableWithoutPublicThrows() {
+    User owner = persistUser();
+    Piece piece = persistPiece(true, true);
+    persistPermission(piece, owner, PermissionType.OWNER);
+
+    assertThrows(
+        BadRequestException.class,
+        () -> pieceService.updatePiece(owner, piece.getId(), createUpdateRequest(false, true)));
+  }
+
   // Helper methods
 
   private User persistUser() {
     return userRepository.saveAndFlush(TestUsers.createUser(UUID.randomUUID()));
   }
 
-  private Piece persistPiece(boolean isPublic) {
+  private Piece persistPiece(boolean isPublic, boolean isDiscoverable) {
     return pieceRepository.saveAndFlush(
         Piece.builder()
             .title("Piece")
@@ -283,11 +327,12 @@ class PieceServiceTest extends BaseSpringBootTest {
             .difficulty("Easy")
             .bpmRange("60-80")
             .isPublic(isPublic)
+            .isDiscoverable(isDiscoverable)
             .build());
   }
 
   private void persistPermission(Piece piece, User user, PermissionType permissionType) {
-    piecePermissionRepository.saveAndFlush(
+    permissionRepository.saveAndFlush(
         PiecePermission.builder().piece(piece).user(user).permissionType(permissionType).build());
   }
 
@@ -295,7 +340,8 @@ class PieceServiceTest extends BaseSpringBootTest {
     roomUserRepository.saveAndFlush(RoomUser.builder().room(room).user(user).build());
   }
 
-  private static PieceCreateRequestDto createPieceCreateRequest(boolean isPublic) {
+  private static PieceCreateRequestDto createPieceCreateRequest(
+      boolean isPublic, boolean isDiscoverable) {
     return PieceCreateRequestDto.builder()
         .title("Title")
         .composer("Composer")
@@ -304,10 +350,12 @@ class PieceServiceTest extends BaseSpringBootTest {
         .difficulty("Easy")
         .bpmRange("60-80")
         .isPublic(isPublic)
+        .isDiscoverable(isDiscoverable)
         .build();
   }
 
-  private static PieceUpdateRequestDto createUpdateRequest(boolean isPublic) {
+  private static PieceUpdateRequestDto createUpdateRequest(
+      boolean isPublic, boolean isDiscoverable) {
     return new PieceUpdateRequestDto(
         "Updated title",
         "Updated composer",
@@ -315,6 +363,7 @@ class PieceServiceTest extends BaseSpringBootTest {
         "Updated description",
         "Medium",
         "70-90",
-        isPublic);
+        isPublic,
+        isDiscoverable);
   }
 }

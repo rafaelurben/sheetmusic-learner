@@ -8,4 +8,5 @@ public record PieceUpdateRequestDto(
     String description,
     String difficulty,
     String bpmRange,
-    Boolean isPublic) {}
+    Boolean isPublic,
+    Boolean isDiscoverable) {}

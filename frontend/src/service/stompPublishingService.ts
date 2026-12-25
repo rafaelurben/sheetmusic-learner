@@ -1,9 +1,9 @@
 /*
  * (C) 2026. - Rafael Urben
  */
-import type PiecePermissionAddRequestDto from "@/interfaces/async/request/piece/PiecePermissionAddRequestDto.ts";
-import type { PiecePermissionRemoveRequestDto } from "@/interfaces/async/request/piece/PiecePermissionRemoveRequestDto.ts";
-import type { PiecePermissionUpdateRequestDto } from "@/interfaces/async/request/piece/PiecePermissionUpdateRequestDto.ts";
+import type PermissionAddRequestDto from "@/interfaces/async/request/permission/PermissionAddRequestDto.ts";
+import type { PermissionRemoveRequestDto } from "@/interfaces/async/request/permission/PermissionRemoveRequestDto.ts";
+import type { PermissionUpdateRequestDto } from "@/interfaces/async/request/permission/PermissionUpdateRequestDto.ts";
 import type PieceScoreSheetRemoveRequestDto from "@/interfaces/async/request/piece/PieceScoreSheetRemoveRequestDto.ts";
 import type PieceScoreSheetUpdateRequestDto from "@/interfaces/async/request/piece/PieceScoreSheetUpdateRequestDto.ts";
 import type PieceSectionAddRequestDto from "@/interfaces/async/request/piece/PieceSectionAddRequestDto.ts";
@@ -17,6 +17,8 @@ import type RoomControlPlaybackConfigRequestDto from "@/interfaces/async/request
 import type RoomControlPositionRequestDto from "@/interfaces/async/request/room/RoomControlPositionRequestDto.ts";
 import type RoomUpdateRequestDto from "@/interfaces/async/request/room/RoomUpdateRequestDto.ts";
 import { stompService } from "@/service/stompService.ts";
+
+export type PermissibleResourceType = "piece" | "room";
 
 export const stompPublishingService = {
   pieceUpdate(pieceId: string, request: PieceUpdateRequestDto) {
@@ -43,20 +45,35 @@ export const stompPublishingService = {
   pieceSectionRemove(pieceId: string, request: PieceSectionRemoveRequestDto) {
     stompService.publish(`/app/piece.${pieceId}/section/remove`, request);
   },
-  piecePermissionAdd(pieceId: string, request: PiecePermissionAddRequestDto) {
-    stompService.publish(`/app/piece.${pieceId}/permission/add`, request);
-  },
-  piecePermissionUpdate(
-    pieceId: string,
-    request: PiecePermissionUpdateRequestDto,
+  permissionAdd(
+    resourceType: PermissibleResourceType,
+    resourceId: string,
+    request: PermissionAddRequestDto,
   ) {
-    stompService.publish(`/app/piece.${pieceId}/permission/update`, request);
+    stompService.publish(
+      `/app/${resourceType}.${resourceId}/permission/add`,
+      request,
+    );
   },
-  piecePermissionRemove(
-    pieceId: string,
-    request: PiecePermissionRemoveRequestDto,
+  permissionUpdate(
+    resourceType: PermissibleResourceType,
+    resourceId: string,
+    request: PermissionUpdateRequestDto,
   ) {
-    stompService.publish(`/app/piece.${pieceId}/permission/remove`, request);
+    stompService.publish(
+      `/app/${resourceType}.${resourceId}/permission/update`,
+      request,
+    );
+  },
+  permissionRemove(
+    resourceType: PermissibleResourceType,
+    resourceId: string,
+    request: PermissionRemoveRequestDto,
+  ) {
+    stompService.publish(
+      `/app/${resourceType}.${resourceId}/permission/remove`,
+      request,
+    );
   },
   roomUpdate(roomId: string, request: RoomUpdateRequestDto) {
     stompService.publish(`/app/room.${roomId}/update`, request);

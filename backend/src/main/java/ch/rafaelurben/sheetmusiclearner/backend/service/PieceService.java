@@ -46,11 +46,11 @@ public interface PieceService {
 
   void removeSection(User user, UUID pieceId, PieceSectionRemoveRequestDto removeRequestDto);
 
-  void addPermission(User user, UUID pieceId, PiecePermissionAddRequestDto addRequestDto);
+  void addPermission(User user, UUID pieceId, PermissionAddRequestDto addRequestDto);
 
-  void updatePermission(User user, UUID pieceId, PiecePermissionUpdateRequestDto updateRequestDto);
+  void updatePermission(User user, UUID pieceId, PermissionUpdateRequestDto updateRequestDto);
 
-  void removePermission(User user, UUID pieceId, PiecePermissionRemoveRequestDto removeRequestDto);
+  void removePermission(User user, UUID pieceId, PermissionRemoveRequestDto removeRequestDto);
 
   List<ScoreSheetDto> uploadScoreSheets(User user, UUID pieceId, List<MultipartFile> files);
 }

@@ -2,6 +2,7 @@ import { create } from "zustand";
 import type { RoomDto } from "@/api/generated/openapi";
 import type ChatMessagePayload from "@/interfaces/async/payload/room/ChatMessagePayload.ts";
 import type { RoomEventDto } from "@/interfaces/async/EventDto.ts";
+import { applyPermissionEvent } from "@/service/permissionUtils.ts";
 
 type RoomEventHandlingResult =
   | { type: "chat-message"; senderId: string }
@@ -45,6 +46,16 @@ export const useRoomStore = create<RoomStoreState>((set, get) => ({
           },
         }));
         return null;
+      case "permission-added":
+      case "permission-updated":
+      case "permission-removed":
+        set((state) => ({
+          room: {
+            ...state.room,
+            permissions: applyPermissionEvent(state.room.permissions, event),
+          },
+        }));
+        return null;
       case "piece-changed":
         set((state) => ({
           room: {
@@ -71,7 +82,7 @@ export const useRoomStore = create<RoomStoreState>((set, get) => ({
         }));
         return {
           type: "user-joined",
-          userFullName: `${user.firstName || ""} ${user.lastName || ""}`.trim(),
+          userFullName: `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim(),
         };
       }
       case "user-left": {
@@ -89,7 +100,7 @@ export const useRoomStore = create<RoomStoreState>((set, get) => ({
         return {
           type: "user-left",
           userFullName: user
-            ? `${user.firstName || ""} ${user.lastName || ""}`.trim()
+            ? `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim()
             : "",
         };
       }

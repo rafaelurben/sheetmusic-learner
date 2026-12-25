@@ -3,11 +3,11 @@ package ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event;
 
 import java.util.UUID;
 
-public record PiecePermissionRemovedEvent(UUID userId) {
+public record PermissionRemovedEvent(UUID userId) {
 
   public static final String TYPE_DISCRIMINATOR = "permission-removed";
 
-  public EventDto<PiecePermissionRemovedEvent> asDto() {
+  public EventDto<PermissionRemovedEvent> asDto() {
     return new EventDto<>(TYPE_DISCRIMINATOR, this);
   }
 }

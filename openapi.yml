@@ -407,16 +407,22 @@ components:
           type: string
           format: uuid
         firstName:
-          type: string
+          type:
+            - string
+            - 'null'
         lastName:
-          type: string
+          type:
+            - string
+            - 'null'
         email:
-          type: string
+          type:
+            - string
+            - 'null'
           format: email
         avatarUrl:
           type: string
           format: uri
-      required: [ id, firstName, lastName, email ]
+      required: [ id ]
 
     PieceMetadataDto:
       type: object
@@ -438,7 +444,9 @@ components:
           type: string
         isPublic:
           type: boolean
-      required: [ id, title, composer, year, description, difficulty, bpmRange, isPublic ]
+        isDiscoverable:
+          type: boolean
+      required: [ id, title, composer, year, description, difficulty, bpmRange, isPublic, isDiscoverable ]
 
     PieceDto:
       type: object
@@ -460,10 +468,12 @@ components:
           type: string
         isPublic:
           type: boolean
+        isDiscoverable:
+          type: boolean
         permissions:
           type: array
           items:
-            $ref: '#/components/schemas/PiecePermissionDto'
+            $ref: '#/components/schemas/PermissionDto'
         scoreSheets:
           type: array
           items:
@@ -472,7 +482,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SectionDto'
-      required: [ id, title, composer, year, description, difficulty, bpmRange, isPublic, permissions, scoreSheets, sections ]
+      required: [ id, title, composer, year, description, difficulty, bpmRange, isPublic, isDiscoverable, permissions, scoreSheets, sections ]
 
     PieceCreateRequestDto:
       type: object
@@ -491,7 +501,10 @@ components:
           type: string
         isPublic:
           type: boolean
-      required: [ title, composer, year, description, difficulty, bpmRange, isPublic ]
+        isDiscoverable:
+          type: boolean
+          default: false
+      required: [ title, composer, year, description, difficulty, bpmRange, isPublic, isDiscoverable ]
 
     ScoreSheetDto:
       type: object
@@ -552,7 +565,7 @@ components:
           format: float
       required: [ id, position, name, timeSignatureNumerator, timeSignatureDenominator, barCount, bpm, repeatCount, pauseAfterSection, scoreSheetId, posX1, posY1, posX2, posY2 ]
 
-    PiecePermissionDto:
+    PermissionDto:
       type: object
       properties:
         user:
@@ -569,15 +582,16 @@ components:
           format: uuid
         title:
           type: string
-        ownerId:
-          type: string
-          format: uuid
         pieceId:
           type:
             - string
             - 'null'
           format: uuid
-      required: [ id, title, ownerId ]
+        isPublic:
+          type: boolean
+        isDiscoverable:
+          type: boolean
+      required: [ id, title, isPublic, isDiscoverable ]
 
     RoomDto:
       type: object
@@ -587,14 +601,19 @@ components:
           format: uuid
         title:
           type: string
-        ownerId:
-          type: string
-          format: uuid
         pieceId:
           type:
             - string
             - 'null'
           format: uuid
+        isPublic:
+          type: boolean
+        isDiscoverable:
+          type: boolean
+        permissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/PermissionDto'
         playing:
           type: boolean
           default: false
@@ -618,7 +637,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/UserDto'
-      required: [ id, title, ownerId, tempoMultiplier, countIn, roomUsers ]
+      required: [ id, title, isPublic, isDiscoverable, permissions, tempoMultiplier, countIn, roomUsers ]
 
     RoomCreateRequestDto:
       type: object
@@ -630,7 +649,13 @@ components:
             - string
             - 'null'
           format: uuid
-      required: [ title ]
+        isPublic:
+          type: boolean
+          default: true
+        isDiscoverable:
+          type: boolean
+          default: false
+      required: [ title, isPublic, isDiscoverable ]
 
     PermissionType:
       type: string

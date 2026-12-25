@@ -1,43 +1,35 @@
 /* (C) 2026 - Rafael Urben */
 package ch.rafaelurben.sheetmusiclearner.backend.service;
 
-import ch.rafaelurben.sheetmusiclearner.backend.api.dto.RoomCreateRequestDto;
-import ch.rafaelurben.sheetmusiclearner.backend.api.dto.RoomDto;
-import ch.rafaelurben.sheetmusiclearner.backend.api.dto.RoomMetadataDto;
-import ch.rafaelurben.sheetmusiclearner.backend.api.dto.UserDto;
+import static org.hibernate.Hibernate.initialize;
+
+import ch.rafaelurben.sheetmusiclearner.backend.api.dto.*;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.BadRequestException;
-import ch.rafaelurben.sheetmusiclearner.backend.exceptions.InsufficientPermissionException;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.ObjectNotFoundException;
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.*;
-import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.RoomChangePieceRequestDto;
-import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.RoomChatMessageRequestDto;
-import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.RoomControlPauseRequestDto;
-import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.RoomControlPlaybackConfigRequestDto;
-import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.RoomControlPositionRequestDto;
-import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.RoomUpdateRequestDto;
+import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.*;
 import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.RoomMapper;
 import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.UserMapper;
 import ch.rafaelurben.sheetmusiclearner.backend.model.Piece;
 import ch.rafaelurben.sheetmusiclearner.backend.model.Room;
 import ch.rafaelurben.sheetmusiclearner.backend.model.User;
-import ch.rafaelurben.sheetmusiclearner.backend.repository.PiecePermissionRepository;
 import ch.rafaelurben.sheetmusiclearner.backend.repository.PieceRepository;
 import ch.rafaelurben.sheetmusiclearner.backend.repository.RoomRepository;
 import ch.rafaelurben.sheetmusiclearner.backend.utils.Destinations;
 import java.time.Instant;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
 public class RoomServiceImpl implements RoomService {
 
   private final MessagingService messagingService;
+  private final PermissionService permissionService;
   private final RoomRepository roomRepository;
   private final PieceRepository pieceRepository;
-  private final PiecePermissionRepository piecePermissionRepository;
   private final RoomMapper roomMapper;
   private final UserMapper userMapper;
 
@@ -47,46 +39,10 @@ public class RoomServiceImpl implements RoomService {
         .orElseThrow(() -> new ObjectNotFoundException("Piece not found"));
   }
 
-  private void ensurePieceReadableByUser(final User user, final Piece piece) {
-    if (piece.isPublic()) {
-      return;
-    }
-
-    boolean hasPermission =
-        piecePermissionRepository.existsByPieceIdAndUserId(piece.getId(), user.getId());
-    if (!hasPermission) {
-      throw new InsufficientPermissionException("You do not have permission to view this piece");
-    }
-  }
-
   private Piece getReadablePieceById(final User user, final UUID pieceId) {
     Piece piece = getPieceById(pieceId);
-    ensurePieceReadableByUser(user, piece);
+    permissionService.ensureReadable(piece, user);
     return piece;
-  }
-
-  @Override
-  public List<RoomMetadataDto> getAllAvailableRooms(final User user) {
-    return roomMapper.toMetadataDtoList(roomRepository.findAll());
-  }
-
-  @Override
-  public RoomDto createRoom(final User user, final RoomCreateRequestDto createRequestDto) {
-    Room room = roomMapper.toEntityFromCreateRequest(createRequestDto);
-    room.setOwner(user);
-    room.setRoomUsers(List.of()); // Ensures roomUsers is not null in DTO
-    if (createRequestDto.getPieceId() != null) {
-      Piece piece = getReadablePieceById(user, createRequestDto.getPieceId());
-      room.setPiece(piece);
-    }
-
-    room = roomRepository.save(room);
-    RoomMetadataDto roomMetadataDto = roomMapper.toMetadataDto(room);
-
-    messagingService.send(
-        Destinations.topicGeneral(), new GeneralRoomNowAvailableEvent(roomMetadataDto).asDto());
-
-    return roomMapper.toDto(room);
   }
 
   private Room getRoomById(final UUID roomId) {
@@ -95,33 +51,77 @@ public class RoomServiceImpl implements RoomService {
         .orElseThrow(() -> new ObjectNotFoundException("Room not found"));
   }
 
-  private void ensureUserIsOwner(final User user, final Room room) {
-    if (!room.getOwner().getId().equals(user.getId())) {
-      throw new InsufficientPermissionException("You are not the owner of the room!");
-    }
+  @Override
+  @Transactional(readOnly = true)
+  public List<RoomMetadataDto> getAllAvailableRooms(final User user) {
+    return roomMapper.toMetadataDtoList(roomRepository.findAccessibleByUserId(user.getId()));
   }
 
   @Override
-  public RoomDto getRoomById(final User user, final UUID roomId) {
+  @Transactional(readOnly = true)
+  public void ensureReadableByUser(final User user, final UUID roomId) {
     Room room = getRoomById(roomId);
+    permissionService.ensureReadable(room, user);
+  }
+
+  @Override
+  @Transactional
+  public RoomDto createRoom(final User user, final RoomCreateRequestDto createRequestDto) {
+    permissionService.validateVisibility(
+        createRequestDto.getIsPublic(), createRequestDto.getIsDiscoverable());
+
+    Room room = roomMapper.toEntityFromCreateRequest(createRequestDto);
+    permissionService.initializeOwnerPermission(room, user);
+    room.setRoomUsers(new ArrayList<>()); // Ensures roomUsers is not null in DTO
+    if (createRequestDto.getPieceId() != null) {
+      Piece piece = getReadablePieceById(user, createRequestDto.getPieceId());
+      room.setPiece(piece);
+    }
+
+    room = roomRepository.save(room);
+    RoomMetadataDto roomMetadataDto = roomMapper.toMetadataDto(room);
+
+    permissionService.notifyCreated(
+        room, user.getId(), new GeneralRoomNowAvailableEvent(roomMetadataDto).asDto());
+
     return roomMapper.toDto(room);
   }
 
   @Override
-  public void deleteRoom(final User user, final UUID roomId) {
+  @Transactional(readOnly = true)
+  public RoomDto getRoomById(final User user, final UUID roomId) {
     Room room = getRoomById(roomId);
-    ensureUserIsOwner(user, room);
-
-    roomRepository.delete(room);
-
-    messagingService.send(
-        Destinations.topicGeneral(), new GeneralRoomNowUnavailableEvent(roomId).asDto());
-    messagingService.send(Destinations.topicRoom(roomId), new RoomDeletedEvent().asDto());
+    permissionService.ensureReadable(room, user);
+    return roomMapper.toDto(room);
   }
 
   @Override
-  public void sendChatMessage(User user, UUID roomId, RoomChatMessageRequestDto dto) {
-    getRoomById(roomId); // ensure room exists
+  @Transactional
+  public void deleteRoom(final User user, final UUID roomId) {
+    Room room = getRoomById(roomId);
+    initialize(room.getPermissions()); // Ensure collection is loaded
+    permissionService.ensurePermission(room, user, EnumSet.of(PermissionType.OWNER));
+
+    boolean wasDiscoverable = room.isDiscoverable();
+    Collection<UUID> permittedUserIds = permissionService.getPermittedUserIds(room);
+
+    roomRepository.delete(room);
+    roomRepository.flush();
+
+    permissionService.notifyDeleted(
+        wasDiscoverable,
+        permittedUserIds,
+        new GeneralRoomNowUnavailableEvent(roomId).asDto(),
+        Destinations.topicRoom(roomId),
+        new RoomDeletedEvent().asDto());
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public void sendChatMessage(
+      final User user, final UUID roomId, final RoomChatMessageRequestDto dto) {
+    Room room = getRoomById(roomId);
+    permissionService.ensureReadable(room, user);
     UserDto userDto = userMapper.toDto(user);
 
     messagingService.send(
@@ -130,40 +130,97 @@ public class RoomServiceImpl implements RoomService {
   }
 
   @Override
-  public void changePiece(User user, UUID roomId, RoomChangePieceRequestDto dto) {
+  @Transactional
+  public void changePiece(final User user, final UUID roomId, final RoomChangePieceRequestDto dto) {
     Room room = getRoomById(roomId);
-    ensureUserIsOwner(user, room);
+    permissionService.ensurePermission(
+        room, user, EnumSet.of(PermissionType.OWNER, PermissionType.EDITOR));
 
     Piece piece = getReadablePieceById(user, dto.pieceId());
     room.setPiece(piece);
     room = roomRepository.save(room);
 
     RoomMetadataDto roomMetadataDto = roomMapper.toMetadataDto(room);
-    messagingService.send(
-        Destinations.topicGeneral(), new GeneralRoomMetadataUpdatedEvent(roomMetadataDto).asDto());
+    permissionService.notifyMetadataChanged(
+        room, new GeneralRoomMetadataUpdatedEvent(roomMetadataDto).asDto());
     messagingService.send(
         Destinations.topicRoom(roomId), new RoomPieceChangedEvent(piece.getId()).asDto());
   }
 
   @Override
-  public void updateRoom(User user, UUID roomId, RoomUpdateRequestDto updateRequestDto) {
+  @Transactional
+  public void updateRoom(
+      final User user, final UUID roomId, final RoomUpdateRequestDto updateRequestDto) {
+    permissionService.validateVisibility(
+        updateRequestDto.isPublic(), updateRequestDto.isDiscoverable());
+
     Room room = getRoomById(roomId);
-    ensureUserIsOwner(user, room);
+    boolean wasDiscoverable = room.isDiscoverable();
+    permissionService.ensureUpdatePermission(
+        room, user, updateRequestDto.isPublic(), updateRequestDto.isDiscoverable());
 
     roomMapper.updateEntityFromUpdateRequest(room, updateRequestDto);
     room = roomRepository.save(room);
 
     RoomMetadataDto roomMetadataDto = roomMapper.toMetadataDto(room);
     messagingService.send(
-        Destinations.topicGeneral(), new GeneralRoomMetadataUpdatedEvent(roomMetadataDto).asDto());
-    messagingService.send(
         Destinations.topicRoom(roomId), new RoomMetadataUpdatedEvent(roomMetadataDto).asDto());
+
+    permissionService.notifyMetadataUpdated(
+        room,
+        wasDiscoverable,
+        new GeneralRoomNowAvailableEvent(roomMetadataDto).asDto(),
+        new GeneralRoomMetadataUpdatedEvent(roomMetadataDto).asDto(),
+        new GeneralRoomNowUnavailableEvent(roomId).asDto());
   }
 
   @Override
-  public void controlPlay(User user, UUID roomId) {
+  @Transactional
+  public void addPermission(
+      final User user, final UUID roomId, final PermissionAddRequestDto addRequestDto) {
     Room room = getRoomById(roomId);
-    ensureUserIsOwner(user, room);
+    permissionService.addPermission(
+        user,
+        room,
+        addRequestDto,
+        Destinations.topicRoom(roomId),
+        () -> roomRepository.save(room),
+        () -> new GeneralRoomNowAvailableEvent(roomMapper.toMetadataDto(room)).asDto());
+  }
+
+  @Override
+  @Transactional
+  public void updatePermission(
+      final User user, final UUID roomId, final PermissionUpdateRequestDto updateRequestDto) {
+    Room room = getRoomById(roomId);
+    permissionService.updatePermission(
+        user,
+        room,
+        updateRequestDto,
+        Destinations.topicRoom(roomId),
+        () -> roomRepository.save(room));
+  }
+
+  @Override
+  @Transactional
+  public void removePermission(
+      final User user, final UUID roomId, final PermissionRemoveRequestDto removeRequestDto) {
+    Room room = getRoomById(roomId);
+    permissionService.removePermission(
+        user,
+        room,
+        removeRequestDto,
+        Destinations.topicRoom(roomId),
+        () -> roomRepository.save(room),
+        () -> new GeneralRoomNowUnavailableEvent(room.getId()).asDto());
+  }
+
+  @Override
+  @Transactional
+  public void controlPlay(final User user, final UUID roomId) {
+    Room room = getRoomById(roomId);
+    permissionService.ensurePermission(
+        room, user, EnumSet.of(PermissionType.OWNER, PermissionType.EDITOR));
 
     room.setPlaying(true);
     room.setLastPlayTimestamp(Instant.now().plusSeconds(1)); // Prevent cut-off
@@ -174,9 +231,12 @@ public class RoomServiceImpl implements RoomService {
   }
 
   @Override
-  public void controlPause(User user, UUID roomId, RoomControlPauseRequestDto dto) {
+  @Transactional
+  public void controlPause(
+      final User user, final UUID roomId, final RoomControlPauseRequestDto dto) {
     Room room = getRoomById(roomId);
-    ensureUserIsOwner(user, room);
+    permissionService.ensurePermission(
+        room, user, EnumSet.of(PermissionType.OWNER, PermissionType.EDITOR));
 
     room.setPlaying(false);
     if (dto != null && dto.sectionPosition() != null) {
@@ -189,9 +249,12 @@ public class RoomServiceImpl implements RoomService {
   }
 
   @Override
-  public void controlPosition(User user, UUID roomId, RoomControlPositionRequestDto dto) {
+  @Transactional
+  public void controlPosition(
+      final User user, final UUID roomId, final RoomControlPositionRequestDto dto) {
     Room room = getRoomById(roomId);
-    ensureUserIsOwner(user, room);
+    permissionService.ensurePermission(
+        room, user, EnumSet.of(PermissionType.OWNER, PermissionType.EDITOR));
 
     room.setLastPlaySectionPosition(dto.currentSectionPosition());
     room.setLastPlayTimestamp(Instant.now().plusSeconds(1)); // Prevent cut-off
@@ -202,10 +265,12 @@ public class RoomServiceImpl implements RoomService {
   }
 
   @Override
+  @Transactional
   public void controlPlaybackConfig(
-      User user, UUID roomId, RoomControlPlaybackConfigRequestDto dto) {
+      final User user, final UUID roomId, final RoomControlPlaybackConfigRequestDto dto) {
     Room room = getRoomById(roomId);
-    ensureUserIsOwner(user, room);
+    permissionService.ensurePermission(
+        room, user, EnumSet.of(PermissionType.OWNER, PermissionType.EDITOR));
 
     if (room.isPlaying()) {
       throw new BadRequestException(

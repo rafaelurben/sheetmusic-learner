@@ -23,3 +23,5 @@ databaseChangeLog:
       file: db/changelog/2026-11-06-02-section-repeat-count.yaml
   - include:
       file: db/changelog/2026-11-07-01-section-pause-after-section.yaml
+  - include:
+      file: db/changelog/2026-12-25-01-generic-permissions-and-discoverable.yaml

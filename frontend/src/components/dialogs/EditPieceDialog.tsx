@@ -80,6 +80,7 @@ export default function EditPieceDialog({
       difficulty: trimmedValues.difficulty,
       bpmRange: trimmedValues.bpmRange,
       isPublic: piece.isPublic,
+      isDiscoverable: piece.isDiscoverable,
     });
   };
 

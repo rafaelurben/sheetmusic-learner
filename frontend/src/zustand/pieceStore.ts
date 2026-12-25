@@ -4,6 +4,7 @@
 import { create } from "zustand";
 import type { PieceDto, SectionDto } from "@/api/generated/openapi";
 import type { PieceEventDto } from "@/interfaces/async/EventDto.ts";
+import { applyPermissionEvent } from "@/service/permissionUtils.ts";
 import type { SectionFormState } from "@/pages/piece/sections/PieceSectionFormUtils.ts";
 import type { SetStateAction } from "react";
 
@@ -73,41 +74,12 @@ export const usePieceStore = create<PieceStoreState>((set) => ({
         }));
         return;
       case "permission-added":
-        set((state) => ({
-          piece: {
-            ...state.piece,
-            permissions: [
-              ...state.piece.permissions,
-              {
-                user: event.payload.user,
-                permissionType: event.payload.permissionType,
-              },
-            ],
-          },
-        }));
-        return;
       case "permission-updated":
-        set((state) => ({
-          piece: {
-            ...state.piece,
-            permissions: state.piece.permissions.map((permission) =>
-              permission.user.id === event.payload.userId
-                ? {
-                    ...permission,
-                    permissionType: event.payload.permissionType,
-                  }
-                : permission,
-            ),
-          },
-        }));
-        return;
       case "permission-removed":
         set((state) => ({
           piece: {
             ...state.piece,
-            permissions: state.piece.permissions.filter(
-              (permission) => permission.user.id !== event.payload.userId,
-            ),
+            permissions: applyPermissionEvent(state.piece.permissions, event),
           },
         }));
         return;

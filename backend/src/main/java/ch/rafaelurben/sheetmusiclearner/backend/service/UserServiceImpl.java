@@ -35,6 +35,57 @@ public class UserServiceImpl implements UserService {
 
   @Lazy private final UserServiceImpl thisProxy;
 
+  private record ResolvedName(String firstName, String lastName) {}
+
+  private String normalizeClaim(String value) {
+    if (value == null || value.isBlank()) {
+      return null;
+    }
+    return value.trim();
+  }
+
+  private ResolvedName resolveName(Jwt principal) {
+    String givenName = normalizeClaim(principal.getClaimAsString(StandardClaimNames.GIVEN_NAME));
+    String familyName = normalizeClaim(principal.getClaimAsString(StandardClaimNames.FAMILY_NAME));
+    String fullName = normalizeClaim(principal.getClaimAsString(StandardClaimNames.NAME));
+
+    if (givenName != null && familyName != null) {
+      return new ResolvedName(givenName, familyName);
+    }
+
+    if (givenName != null) {
+      if (fullName != null && fullName.startsWith(givenName + " ")) {
+        String remaining = normalizeClaim(fullName.substring(givenName.length()));
+        return new ResolvedName(givenName, remaining);
+      }
+      if (fullName != null && fullName.equals(givenName)) {
+        String[] parts = fullName.split("\\s+", 2);
+        if (parts.length == 2) {
+          return new ResolvedName(parts[0], parts[1]);
+        }
+      }
+      return new ResolvedName(givenName, null);
+    }
+
+    if (familyName != null) {
+      if (fullName != null && fullName.endsWith(" " + familyName)) {
+        String remaining =
+            normalizeClaim(fullName.substring(0, fullName.length() - familyName.length()));
+        return new ResolvedName(remaining, familyName);
+      }
+      return new ResolvedName(null, familyName);
+    }
+
+    if (fullName != null) {
+      String[] parts = fullName.split("\\s+", 2);
+      return parts.length == 2
+          ? new ResolvedName(parts[0], parts[1])
+          : new ResolvedName(parts[0], null);
+    }
+
+    return new ResolvedName(null, null);
+  }
+
   /**
    * Get or create a user entity from the given token.
    *
@@ -56,10 +107,11 @@ public class UserServiceImpl implements UserService {
 
     User user = userOptional.orElseGet(() -> User.builder().id(uuid).build());
 
-    user.setFirstName(principal.getClaimAsString(StandardClaimNames.GIVEN_NAME));
-    user.setLastName(principal.getClaimAsString(StandardClaimNames.NAME));
-    user.setEmail(principal.getClaimAsString(StandardClaimNames.EMAIL));
-    user.setAvatarUrl(principal.getClaimAsString(StandardClaimNames.PICTURE));
+    ResolvedName resolvedName = resolveName(principal);
+    user.setFirstName(resolvedName.firstName());
+    user.setLastName(resolvedName.lastName());
+    user.setEmail(normalizeClaim(principal.getClaimAsString(StandardClaimNames.EMAIL)));
+    user.setAvatarUrl(normalizeClaim(principal.getClaimAsString(StandardClaimNames.PICTURE)));
 
     return userRepository.saveAndFlush(user);
   }

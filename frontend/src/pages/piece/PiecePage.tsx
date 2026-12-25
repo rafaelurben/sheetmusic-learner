@@ -1,16 +1,19 @@
 import { Button } from "@/shadcn/components/ui/button";
-import {
-  PermissionType,
-  type PiecePermissionDto,
-  ResponseError,
-} from "@/api/generated/openapi";
+import { type PermissionType, ResponseError } from "@/api/generated/openapi";
 import { usePiecesApi } from "@/api/useAuthenticatedApiClient.ts";
 import EditPieceDialog from "@/components/dialogs/EditPieceDialog.tsx";
-import PiecePermissions from "@/pages/piece/permissions/PiecePermissions.tsx";
+import PermissionsPanel from "@/components/permissions/PermissionsPanel.tsx";
 import PieceHistory from "@/pages/piece/history/PieceHistory.tsx";
 import PieceMetadataCard from "@/pages/piece/PieceMetadataCard.tsx";
 import PieceScoreSheetsCard from "@/pages/piece/scoresheets/PieceScoreSheetsCard.tsx";
 import PieceSectionsCard from "@/pages/piece/sections/PieceSectionsCard.tsx";
+import {
+  canEditWithPermission,
+  getCurrentUserPermission,
+  isOwnerPermission,
+  type VisibilityState,
+} from "@/service/permissionUtils.ts";
+import { stompPublishingService } from "@/service/stompPublishingService.ts";
 import {
   Sheet,
   SheetContent,
@@ -38,14 +41,14 @@ export default function PiecePage() {
   const [isEditingPiece, setIsEditingPiece] = useState(false);
   const [isDeletingPiece, setIsDeletingPiece] = useState(false);
 
-  const currentUserPermission = piece.permissions.find(
-    (permission: PiecePermissionDto) => permission.user.id === currentUserId,
+  const currentUserPermission = getCurrentUserPermission(
+    piece.permissions,
+    currentUserId,
   );
-  const canDeletePiece =
-    currentUserPermission?.permissionType === PermissionType.Owner;
-  const canEditPiece =
-    currentUserPermission?.permissionType === PermissionType.Owner ||
-    currentUserPermission?.permissionType === PermissionType.Editor;
+  const isOwner = isOwnerPermission(currentUserPermission?.permissionType);
+  const canEditPiece = canEditWithPermission(
+    currentUserPermission?.permissionType,
+  );
 
   const sortedScoreSheets = [...piece.scoreSheets].sort(
     (left, right) => left.position - right.position,
@@ -66,6 +69,68 @@ export default function PiecePage() {
       }
     } finally {
       setIsDeletingPiece(false);
+    }
+  };
+
+  const handleVisibilityChange = (visibility: VisibilityState) => {
+    if (!isOwner) return;
+
+    try {
+      stompPublishingService.pieceUpdate(piece.id, {
+        title: piece.title,
+        composer: piece.composer,
+        year: piece.year,
+        description: piece.description,
+        difficulty: piece.difficulty,
+        bpmRange: piece.bpmRange,
+        isPublic: visibility.isPublic,
+        isDiscoverable: visibility.isDiscoverable,
+      });
+    } catch (error) {
+      console.error("Failed to publish visibility update request:", error);
+      toast.error("Failed to send visibility update request.");
+    }
+  };
+
+  const handleAddPermission = (
+    userId: string,
+    permissionType: PermissionType,
+  ) => {
+    try {
+      stompPublishingService.permissionAdd("piece", piece.id, {
+        userId,
+        permissionType,
+      });
+      toast.success("Permission add request sent.");
+    } catch (error) {
+      console.error("Failed to publish add permission request:", error);
+      toast.error("Failed to send add permission request.");
+    }
+  };
+
+  const handleUpdatePermission = (
+    userId: string,
+    permissionType: PermissionType,
+  ) => {
+    try {
+      stompPublishingService.permissionUpdate("piece", piece.id, {
+        userId,
+        permissionType,
+      });
+      toast.success("Permission update request sent.");
+    } catch (error) {
+      console.error("Failed to publish update permission request:", error);
+      toast.error("Failed to send permission update request.");
+    }
+  };
+
+  const handleRemovePermission = (userId: string) => {
+    try {
+      stompPublishingService.permissionRemove("piece", piece.id, { userId });
+      toast.success("Permission remove request sent.");
+    } catch (error) {
+      console.error("Failed to publish remove permission request:", error);
+      toast.error("Failed to send permission remove request.");
     }
   };
 
@@ -110,7 +175,7 @@ export default function PiecePage() {
                 History
               </Button>
             )}
-            {canDeletePiece && (
+            {isOwner && (
               <DeleteButton
                 title="Delete this piece?"
                 disabled={isDeletingPiece}
@@ -150,9 +215,15 @@ export default function PiecePage() {
           <SheetHeader>
             <SheetTitle>Permissions</SheetTitle>
           </SheetHeader>
-          <PiecePermissions
+          <PermissionsPanel
+            resourceLabel="piece"
             permissions={piece.permissions}
             isPublic={piece.isPublic}
+            isDiscoverable={piece.isDiscoverable}
+            onVisibilityChange={handleVisibilityChange}
+            onAddPermission={handleAddPermission}
+            onUpdatePermission={handleUpdatePermission}
+            onRemovePermission={handleRemovePermission}
           />
         </SheetContent>
       </Sheet>

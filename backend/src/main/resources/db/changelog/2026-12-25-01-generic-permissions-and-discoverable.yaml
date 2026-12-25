@@ -1,0 +1,238 @@
+databaseChangeLog:
+  - changeSet:
+      id: 20261225-01-add-piece-is-discoverable
+      author: Rafael Urben
+      objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
+      changes:
+        - addColumn:
+            tableName: pieces
+            columns:
+              - column:
+                  name: is_discoverable
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  constraints:
+                    nullable: false
+        - addColumn:
+            tableName: pieces_aud
+            columns:
+              - column:
+                  name: is_discoverable
+                  type: BOOLEAN
+        - sql:
+            sql: UPDATE pieces SET is_discoverable = is_public;
+        - sql:
+            sql: UPDATE pieces_aud SET is_discoverable = is_public;
+  - changeSet:
+      id: 20261225-02-add-room-visibility
+      author: Rafael Urben
+      objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
+      changes:
+        - addColumn:
+            tableName: rooms
+            columns:
+              - column:
+                  name: is_public
+                  type: BOOLEAN
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false
+              - column:
+                  name: is_discoverable
+                  type: BOOLEAN
+                  defaultValueBoolean: true
+                  constraints:
+                    nullable: false
+        - addDefaultValue:
+            tableName: rooms
+            columnName: is_discoverable
+            columnDataType: BOOLEAN
+            defaultValueBoolean: false
+        - addColumn:
+            tableName: rooms_aud
+            columns:
+              - column:
+                  name: is_public
+                  type: BOOLEAN
+              - column:
+                  name: is_discoverable
+                  type: BOOLEAN
+  - changeSet:
+      id: 20261225-03-migrate-piece-permissions-pk
+      author: Rafael Urben
+      objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
+      changes:
+        - addColumn:
+            tableName: piece_permissions
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+        - sql:
+            sql: UPDATE piece_permissions SET id = md5('PIECE:' || piece_id::text || ':' || user_id::text)::uuid;
+        - addNotNullConstraint:
+            tableName: piece_permissions
+            columnName: id
+            columnDataType: UUID
+        - dropPrimaryKey:
+            tableName: piece_permissions
+            constraintName: pk_piece_permissions
+        - addPrimaryKey:
+            tableName: piece_permissions
+            columnNames: id
+            constraintName: pk_piece_permissions
+        - addUniqueConstraint:
+            tableName: piece_permissions
+            columnNames: piece_id, user_id
+            constraintName: uk_piece_permissions_piece_user
+  - changeSet:
+      id: 20261225-04-migrate-piece-permissions-aud-pk
+      author: Rafael Urben
+      objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
+      changes:
+        - addColumn:
+            tableName: piece_permissions_aud
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+        - sql:
+            sql: UPDATE piece_permissions_aud SET id = md5('PIECE:' || piece_id::text || ':' || user_id::text)::uuid;
+        - addNotNullConstraint:
+            tableName: piece_permissions_aud
+            columnName: id
+            columnDataType: UUID
+        - dropPrimaryKey:
+            tableName: piece_permissions_aud
+            constraintName: pk_piece_permissions_aud
+        - dropNotNullConstraint:
+            tableName: piece_permissions_aud
+            columnName: piece_id
+            columnDataType: UUID
+        - dropNotNullConstraint:
+            tableName: piece_permissions_aud
+            columnName: user_id
+            columnDataType: UUID
+        - addPrimaryKey:
+            tableName: piece_permissions_aud
+            columnNames: rev, id
+            constraintName: pk_piece_permissions_aud
+  - changeSet:
+      id: 20261225-05-create-room-permissions
+      author: Rafael Urben
+      objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
+      changes:
+        - createTable:
+            tableName: room_permissions
+            columns:
+              - column:
+                  name: id
+                  type: UUID
+                  constraints:
+                    nullable: false
+                    primaryKey: true
+                    primaryKeyName: pk_room_permissions
+              - column:
+                  name: room_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+              - column:
+                  name: user_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+              - column:
+                  name: permission_type
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: timestamp_created
+                  type: DATETIME
+                  constraints:
+                    nullable: false
+              - column:
+                  name: timestamp_updated
+                  type: DATETIME
+                  constraints:
+                    nullable: false
+        - addForeignKeyConstraint:
+            baseTableName: room_permissions
+            baseColumnNames: room_id
+            constraintName: FK_ROOM_PERMISSIONS_ON_ROOM
+            referencedTableName: rooms
+            referencedColumnNames: id
+        - addForeignKeyConstraint:
+            baseTableName: room_permissions
+            baseColumnNames: user_id
+            constraintName: FK_ROOM_PERMISSIONS_ON_USER
+            referencedTableName: users
+            referencedColumnNames: id
+        - addUniqueConstraint:
+            tableName: room_permissions
+            columnNames: room_id, user_id
+            constraintName: uk_room_permissions_room_user
+        - createTable:
+            tableName: room_permissions_aud
+            columns:
+              - column:
+                  name: rev
+                  type: INT
+                  constraints:
+                    nullable: false
+                    primaryKey: true
+                    primaryKeyName: pk_room_permissions_aud
+              - column:
+                  name: revtype
+                  type: SMALLINT
+              - column:
+                  name: revend
+                  type: INT
+              - column:
+                  name: revend_tstmp
+                  type: TIMESTAMP
+              - column:
+                  name: id
+                  type: UUID
+                  constraints:
+                    nullable: false
+                    primaryKey: true
+                    primaryKeyName: pk_room_permissions_aud
+              - column:
+                  name: room_id
+                  type: UUID
+              - column:
+                  name: user_id
+                  type: UUID
+              - column:
+                  name: permission_type
+                  type: VARCHAR(255)
+        - addForeignKeyConstraint:
+            baseTableName: room_permissions_aud
+            baseColumnNames: rev
+            constraintName: FK_ROOM_PERMISSIONS_AUD_ON_REV
+            referencedTableName: revinfo
+            referencedColumnNames: id
+        - addForeignKeyConstraint:
+            baseTableName: room_permissions_aud
+            baseColumnNames: revend
+            constraintName: FK_ROOM_PERMISSIONS_AUD_ON_REVEND
+            referencedTableName: revinfo
+            referencedColumnNames: id
+  - changeSet:
+      id: 20261225-06-migrate-room-owners-and-drop-owner-id
+      author: Rafael Urben
+      objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
+      changes:
+        - sql:
+            sql: INSERT INTO room_permissions (id, room_id, user_id, permission_type, timestamp_created, timestamp_updated) SELECT gen_random_uuid(), id, owner_id, 'OWNER', timestamp_created, timestamp_updated FROM rooms;
+        - dropForeignKeyConstraint:
+            baseTableName: rooms
+            constraintName: FK_ROOMS_ON_OWNER
+        - dropColumn:
+            tableName: rooms
+            columnName: owner_id
+        - dropColumn:
+            tableName: rooms_aud
+            columnName: owner_id

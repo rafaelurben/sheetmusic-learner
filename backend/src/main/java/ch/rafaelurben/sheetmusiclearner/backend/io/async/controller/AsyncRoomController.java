@@ -1,12 +1,7 @@
 /* (C) 2026 - Rafael Urben */
 package ch.rafaelurben.sheetmusiclearner.backend.io.async.controller;
 
-import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.RoomChangePieceRequestDto;
-import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.RoomChatMessageRequestDto;
-import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.RoomControlPauseRequestDto;
-import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.RoomControlPlaybackConfigRequestDto;
-import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.RoomControlPositionRequestDto;
-import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.RoomUpdateRequestDto;
+import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.*;
 import ch.rafaelurben.sheetmusiclearner.backend.model.User;
 import ch.rafaelurben.sheetmusiclearner.backend.service.RoomService;
 import ch.rafaelurben.sheetmusiclearner.backend.service.UserService;
@@ -56,6 +51,30 @@ public class AsyncRoomController {
     log.debug("Received change-piece for room {}: {}", roomId, dto);
 
     roomService.changePiece(user, roomId, dto);
+  }
+
+  @MessageMapping("/room.{roomId}/permission/add")
+  public void handlePermissionAdd(
+      @DestinationVariable UUID roomId, @Validated @Payload PermissionAddRequestDto dto) {
+    User user = userService.getCurrentUserEntity();
+    roomService.addPermission(user, roomId, dto);
+    log.debug("Added permission for room {}: {}", roomId, dto);
+  }
+
+  @MessageMapping("/room.{roomId}/permission/update")
+  public void handlePermissionUpdate(
+      @DestinationVariable UUID roomId, @Validated @Payload PermissionUpdateRequestDto dto) {
+    User user = userService.getCurrentUserEntity();
+    roomService.updatePermission(user, roomId, dto);
+    log.debug("Updated permission for room {}: {}", roomId, dto);
+  }
+
+  @MessageMapping("/room.{roomId}/permission/remove")
+  public void handlePermissionRemove(
+      @DestinationVariable UUID roomId, @Validated @Payload PermissionRemoveRequestDto dto) {
+    User user = userService.getCurrentUserEntity();
+    roomService.removePermission(user, roomId, dto);
+    log.debug("Removed permission for room {}: {}", roomId, dto);
   }
 
   @MessageMapping("/room.{roomId}/control/play")

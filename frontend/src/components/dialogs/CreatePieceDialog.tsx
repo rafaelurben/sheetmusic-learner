@@ -12,7 +12,7 @@ import {
 } from "@/shadcn/components/ui/dialog";
 import { Label } from "@/shadcn/components/ui/label";
 import { Input } from "@/shadcn/components/ui/input";
-import { Switch } from "@/shadcn/components/ui/switch";
+import VisibilityControls from "@/components/permissions/VisibilityControls.tsx";
 import { usePiecesApi } from "@/api/useAuthenticatedApiClient.ts";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -29,6 +29,7 @@ const initialValues = {
   difficulty: "",
   bpmRange: "",
   isPublic: false,
+  isDiscoverable: false,
 };
 
 export function CreatePieceDialog({
@@ -50,7 +51,7 @@ export function CreatePieceDialog({
     values.bpmRange.trim();
 
   const updateField = (
-    key: Exclude<keyof typeof initialValues, "isPublic">,
+    key: Exclude<keyof typeof initialValues, "isPublic" | "isDiscoverable">,
     value: string,
   ) => {
     setValues((current) => ({ ...current, [key]: value }));
@@ -74,6 +75,7 @@ export function CreatePieceDialog({
           difficulty: values.difficulty.trim(),
           bpmRange: values.bpmRange.trim(),
           isPublic: values.isPublic,
+          isDiscoverable: values.isDiscoverable,
         },
       });
 
@@ -167,20 +169,21 @@ export function CreatePieceDialog({
               disabled={isSubmitting}
             />
           </div>
-          <div className="flex items-center justify-between rounded-md border p-3">
-            <Label htmlFor="piece-is-public">Public Piece</Label>
-            <Switch
-              id="piece-is-public"
-              checked={values.isPublic}
-              onCheckedChange={(checked) => {
-                setValues((current) => ({
-                  ...current,
-                  isPublic: checked,
-                }));
-              }}
-              disabled={isSubmitting}
-            />
-          </div>
+          <VisibilityControls
+            idPrefix="create-piece"
+            resourceLabel="piece"
+            isPublic={values.isPublic}
+            isDiscoverable={values.isDiscoverable}
+            editable={true}
+            disabled={isSubmitting}
+            onChange={(next) => {
+              setValues((current) => ({
+                ...current,
+                isPublic: next.isPublic,
+                isDiscoverable: next.isDiscoverable,
+              }));
+            }}
+          />
         </div>
         <DialogFooter>
           <Button
