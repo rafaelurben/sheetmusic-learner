@@ -61,7 +61,15 @@ public final class MessageAsserter {
       final Destination expectedDestination,
       final Class<T> expectedType,
       final Consumer<T> assertions) {
-    verify(messagingService)
+    assertSend(expectedDestination, 1, expectedType, assertions);
+  }
+
+  public <T> void assertSend(
+      final Destination expectedDestination,
+      final int expectedTimes,
+      final Class<T> expectedType,
+      final Consumer<T> assertions) {
+    verify(messagingService, times(expectedTimes))
         .send(
             argThat(expectedDestination::equals),
             argThat(matchEventEntry(expectedType, assertions)));

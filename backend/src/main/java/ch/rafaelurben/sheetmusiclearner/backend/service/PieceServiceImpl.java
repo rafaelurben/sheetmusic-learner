@@ -10,6 +10,7 @@ import ch.rafaelurben.sheetmusiclearner.backend.exceptions.ObjectNotFoundExcepti
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.*;
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.*;
 import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.PieceMapper;
+import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.PieceStructureMapper;
 import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.ScoreSheetMapper;
 import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.SectionMapper;
 import ch.rafaelurben.sheetmusiclearner.backend.model.Piece;
@@ -44,6 +45,7 @@ public class PieceServiceImpl implements PieceService {
   private final RoomUserRepository roomUserRepository;
   private final PermissionService permissionService;
   private final PieceMapper pieceMapper;
+  private final PieceStructureMapper pieceStructureMapper;
   private final ScoreSheetMapper scoreSheetMapper;
   private final SectionMapper sectionMapper;
   private final S3Service s3Service;
@@ -281,6 +283,16 @@ public class PieceServiceImpl implements PieceService {
 
     sectionRepository.clearScoreSheetReferences(pieceId, scoreSheet.getId());
 
+    boolean structureModified = false;
+    if (piece.getStructure() != null && piece.getStructure().getStructure() != null) {
+      var updatedDoc = piece.getStructure().getStructure().copy();
+      if (updatedDoc.clearScoreSheetReferences(scoreSheet.getId())) {
+        piece.getStructure().setStructure(updatedDoc);
+        piece.getStructure().setVersion(piece.getStructure().getVersion() + 1);
+        structureModified = true;
+      }
+    }
+
     CollectionUtils.removePositioned(piece.getScoreSheets(), scoreSheet);
 
     pieceRepository.save(piece);
@@ -288,6 +300,12 @@ public class PieceServiceImpl implements PieceService {
     messagingService.send(
         Destinations.topicPiece(pieceId),
         new PieceScoreSheetRemovedEvent(scoreSheet.getId()).asDto());
+
+    if (structureModified) {
+      messagingService.send(
+          Destinations.topicPiece(pieceId),
+          new PieceStructureUpdatedEvent(pieceStructureMapper.toDto(piece.getStructure())).asDto());
+    }
   }
 
   @Override
