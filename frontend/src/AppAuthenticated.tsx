@@ -10,6 +10,8 @@ import { Separator } from "@/shadcn/components/ui/separator.tsx";
 import { AppSidebar } from "@/components/sidebar/AppSidebar.tsx";
 import React, { useEffect } from "react";
 import PiecePageContainer from "@/pages/piece/PiecePageContainer.tsx";
+import PiecesOverviewPage from "@/pages/overview/PiecesOverviewPage.tsx";
+import RoomsOverviewPage from "@/pages/overview/RoomsOverviewPage.tsx";
 import DebugStompPage from "@/pages/debug/DebugStompPage.tsx";
 import { stompService } from "@/service/stompService.ts";
 import { useMainStore } from "@/zustand/mainStore.ts";
@@ -33,9 +35,14 @@ const STOMP_DISCONNECTED_TOAST_ID = "stomp-disconnected";
 export default function AppAuthenticated() {
   const setConnected = useMainStore((store) => store.setConnected);
   const setCurrentUser = useMainStore((store) => store.setCurrentUser);
-  const addPiece = useMainStore((store) => store.addPiece);
-  const addRoom = useMainStore((store) => store.addRoom);
+  const setPieces = useMainStore((store) => store.setPieces);
+  const setRooms = useMainStore((store) => store.setRooms);
+  const markPiecesLoaded = useMainStore((store) => store.markPiecesLoaded);
+  const markRoomsLoaded = useMainStore((store) => store.markRoomsLoaded);
   const applyGeneralEvent = useMainStore((store) => store.applyGeneralEvent);
+  const applyUserPermissionEvent = useMainStore(
+    (store) => store.applyUserPermissionEvent,
+  );
   const connected = useMainStore((store) => store.connected);
 
   const usersApi = useUsersApi();
@@ -45,30 +52,34 @@ export default function AppAuthenticated() {
 
   // Initialize store from API
   useEffect(() => {
-    // Add pieces
     piecesApi
       .getPieces()
       .then((pieces) => {
-        pieces.forEach((piece) => {
-          addPiece(piece);
-        });
+        setPieces(pieces);
       })
       .catch((err: unknown) => {
         console.error("Failed to fetch pieces:", err);
+        markPiecesLoaded();
       });
 
-    // Add rooms
     roomsApi
       .getRooms()
       .then((rooms) => {
-        rooms.forEach((room) => {
-          addRoom(room);
-        });
+        setRooms(rooms);
       })
       .catch((err: unknown) => {
         console.error("Failed to fetch rooms:", err);
+        markRoomsLoaded();
       });
-  }, [addPiece, addRoom, piecesApi, roomsApi, connected]); // refresh on connected change
+  }, [
+    setPieces,
+    setRooms,
+    markPiecesLoaded,
+    markRoomsLoaded,
+    piecesApi,
+    roomsApi,
+    connected,
+  ]); // refresh on connected change
 
   // Global subscriptions
   useEffect(() => {
@@ -76,7 +87,7 @@ export default function AppAuthenticated() {
       "/topic/general",
       (event) => {
         console.log("General event:", event);
-        applyGeneralEvent(event as GeneralEventDto);
+        applyGeneralEvent(event as GeneralEventDto, "general");
       },
     );
 
@@ -84,20 +95,25 @@ export default function AppAuthenticated() {
       "/user/queue/notifications",
       (event) => {
         console.log("User notification:", event);
-        // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
-        event = event as UserEventDto;
 
-        if (event.type === "error") {
+        const userEvent = event as UserEventDto;
+
+        if (userEvent.type === "error") {
           console.error(
             "Received error event:",
-            event.payload.error,
-            event.payload.message,
+            userEvent.payload.error,
+            userEvent.payload.message,
           );
-          toast.error("Error: " + event.payload.error, {
-            description: event.payload.message,
+          toast.error("Error: " + userEvent.payload.error, {
+            description: userEvent.payload.message,
           });
+        } else if (
+          userEvent.type === "piece-user-permission-updated" ||
+          userEvent.type === "room-user-permission-updated"
+        ) {
+          applyUserPermissionEvent(userEvent);
         } else {
-          applyGeneralEvent(event);
+          applyGeneralEvent(userEvent, "user");
         }
       },
     );
@@ -110,7 +126,7 @@ export default function AppAuthenticated() {
         userNotificationHandlerId,
       );
     };
-  }, [addRoom, addPiece, applyGeneralEvent]);
+  }, [applyGeneralEvent, applyUserPermissionEvent]);
 
   // Connect to WebSocket when authenticated
   useEffect(() => {
@@ -194,7 +210,9 @@ export default function AppAuthenticated() {
           <main className="flex-1 p-1 md:p-2 lg:p-3">
             <Routes>
               <Route path="/" element={<Home />} />
+              <Route path="/rooms" element={<RoomsOverviewPage />} />
               <Route path="/rooms/:id" element={<RoomPageContainer />} />
+              <Route path="/pieces" element={<PiecesOverviewPage />} />
               <Route path="/pieces/:id" element={<PiecePageContainer />} />
               <Route path="/debug/stomp" element={<DebugStompPage />} />
               <Route path="*" element={<NotFoundPage />} />

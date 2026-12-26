@@ -12,7 +12,14 @@ import ch.rafaelurben.sheetmusiclearner.backend.exceptions.InsufficientPermissio
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.GeneralPieceMetadataUpdatedEvent;
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.GeneralPieceNowAvailableEvent;
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.GeneralPieceNowUnavailableEvent;
+import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.PermissionAddedEvent;
+import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.PermissionRemovedEvent;
+import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.PermissionUpdatedEvent;
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.PieceMetadataUpdatedEvent;
+import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.UserPiecePermissionUpdatedEvent;
+import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.PermissionAddRequestDto;
+import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.PermissionRemoveRequestDto;
+import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.PermissionUpdateRequestDto;
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.PieceUpdateRequestDto;
 import ch.rafaelurben.sheetmusiclearner.backend.model.*;
 import ch.rafaelurben.sheetmusiclearner.backend.repository.*;
@@ -20,6 +27,7 @@ import ch.rafaelurben.sheetmusiclearner.backend.testsupport.BaseSpringBootTest;
 import ch.rafaelurben.sheetmusiclearner.backend.testsupport.TestUsers;
 import ch.rafaelurben.sheetmusiclearner.backend.utils.Destinations;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -54,13 +62,23 @@ class PieceServiceTest extends BaseSpringBootTest {
     // Piece E: public + not discoverable with permission
     Piece pieceE = persistPiece(true, false);
     persistPermission(pieceE, user, PermissionType.READER);
+    // Piece F: public + discoverable with explicit OWNER permission
+    Piece pieceF = persistPiece(true, true);
+    persistPermission(pieceF, user, PermissionType.OWNER);
 
     var result = pieceService.getAllAccessiblePieces(user);
 
-    Set<UUID> actualIds = result.stream().map(PieceMetadataDto::getId).collect(Collectors.toSet());
-    assertTrue(actualIds.containsAll(Set.of(pieceA.getId(), pieceB.getId(), pieceE.getId())));
-    assertFalse(actualIds.contains(pieceC.getId()));
-    assertFalse(actualIds.contains(pieceD.getId()));
+    Map<UUID, PieceMetadataDto> byId =
+        result.stream().collect(Collectors.toMap(PieceMetadataDto::getId, p -> p));
+    assertTrue(
+        byId.keySet()
+            .containsAll(Set.of(pieceA.getId(), pieceB.getId(), pieceE.getId(), pieceF.getId())));
+    assertFalse(byId.containsKey(pieceC.getId()));
+    assertFalse(byId.containsKey(pieceD.getId()));
+    assertNull(byId.get(pieceA.getId()).getUserPermissionType());
+    assertEquals(PermissionType.EDITOR, byId.get(pieceB.getId()).getUserPermissionType());
+    assertEquals(PermissionType.READER, byId.get(pieceE.getId()).getUserPermissionType());
+    assertEquals(PermissionType.OWNER, byId.get(pieceF.getId()).getUserPermissionType());
   }
 
   @Test
@@ -132,7 +150,18 @@ class PieceServiceTest extends BaseSpringBootTest {
         .assertSend(
             Destinations.topicGeneral(),
             GeneralPieceNowAvailableEvent.class,
-            payload -> assertEquals(created.getId(), payload.piece().getId()));
+            payload -> {
+              assertEquals(created.getId(), payload.piece().getId());
+              assertNull(payload.piece().getUserPermissionType());
+            });
+    getMessageAsserter()
+        .assertSendToUser(
+            user.getId(),
+            GeneralPieceNowAvailableEvent.class,
+            payload -> {
+              assertEquals(created.getId(), payload.piece().getId());
+              assertEquals(PermissionType.OWNER, payload.piece().getUserPermissionType());
+            });
   }
 
   @Test
@@ -150,7 +179,10 @@ class PieceServiceTest extends BaseSpringBootTest {
         .assertSendToUser(
             user.getId(),
             GeneralPieceNowAvailableEvent.class,
-            payload -> assertEquals(created.getId(), payload.piece().getId()));
+            payload -> {
+              assertEquals(created.getId(), payload.piece().getId());
+              assertEquals(PermissionType.OWNER, payload.piece().getUserPermissionType());
+            });
   }
 
   @Test
@@ -173,7 +205,10 @@ class PieceServiceTest extends BaseSpringBootTest {
         .assertSendToUser(
             user.getId(),
             GeneralPieceNowAvailableEvent.class,
-            payload -> assertEquals(created.getId(), payload.piece().getId()));
+            payload -> {
+              assertEquals(created.getId(), payload.piece().getId());
+              assertEquals(PermissionType.OWNER, payload.piece().getUserPermissionType());
+            });
   }
 
   @Test
@@ -294,10 +329,90 @@ class PieceServiceTest extends BaseSpringBootTest {
             GeneralPieceNowUnavailableEvent.class,
             payload -> assertEquals(piece.getId(), payload.pieceId()));
     getMessageAsserter()
-        .assertSendToUsers(
-            Set.of(owner.getId(), collaborator.getId()),
+        .assertSendToUser(
+            owner.getId(),
             GeneralPieceNowAvailableEvent.class,
-            payload -> assertEquals(piece.getId(), payload.piece().getId()));
+            payload -> {
+              assertEquals(piece.getId(), payload.piece().getId());
+              assertEquals(PermissionType.OWNER, payload.piece().getUserPermissionType());
+            });
+    getMessageAsserter()
+        .assertSendToUser(
+            collaborator.getId(),
+            GeneralPieceNowAvailableEvent.class,
+            payload -> {
+              assertEquals(piece.getId(), payload.piece().getId());
+              assertEquals(PermissionType.EDITOR, payload.piece().getUserPermissionType());
+            });
+  }
+
+  @Test
+  void testDiscoverablePieceAddAndUpdatePermissionNotifiesUserQueue() {
+    User owner = persistUser();
+    User collaborator = persistUser();
+    Piece piece = persistPiece(true, true);
+    persistPermission(piece, owner, PermissionType.OWNER);
+
+    pieceService.addPermission(
+        owner,
+        piece.getId(),
+        new PermissionAddRequestDto(collaborator.getId(), PermissionType.READER));
+    getMessageAsserter()
+        .assertSend(
+            Destinations.topicPiece(piece.getId()),
+            PermissionAddedEvent.class,
+            payload -> assertEquals(collaborator.getId(), payload.user().getId()));
+    getMessageAsserter()
+        .assertSendToUser(
+            collaborator.getId(),
+            GeneralPieceNowAvailableEvent.class,
+            payload -> {
+              assertEquals(piece.getId(), payload.piece().getId());
+              assertEquals(PermissionType.READER, payload.piece().getUserPermissionType());
+            });
+
+    pieceService.updatePermission(
+        owner,
+        piece.getId(),
+        new PermissionUpdateRequestDto(collaborator.getId(), PermissionType.EDITOR));
+    getMessageAsserter()
+        .assertSend(
+            Destinations.topicPiece(piece.getId()),
+            PermissionUpdatedEvent.class,
+            payload -> assertEquals(PermissionType.EDITOR, payload.permissionType()));
+    getMessageAsserter()
+        .assertSendToUser(
+            collaborator.getId(),
+            UserPiecePermissionUpdatedEvent.class,
+            payload -> {
+              assertEquals(piece.getId(), payload.pieceId());
+              assertEquals(PermissionType.EDITOR, payload.userPermissionType());
+            });
+  }
+
+  @Test
+  void testDiscoverablePieceRemovePermissionClearsUserPermission() {
+    User owner = persistUser();
+    User collaborator = persistUser();
+    Piece piece = persistPiece(true, true);
+    persistPermission(piece, owner, PermissionType.OWNER);
+    persistPermission(piece, collaborator, PermissionType.EDITOR);
+
+    pieceService.removePermission(
+        owner, piece.getId(), new PermissionRemoveRequestDto(collaborator.getId()));
+    getMessageAsserter()
+        .assertSend(
+            Destinations.topicPiece(piece.getId()),
+            PermissionRemovedEvent.class,
+            payload -> assertEquals(collaborator.getId(), payload.userId()));
+    getMessageAsserter()
+        .assertSendToUser(
+            collaborator.getId(),
+            UserPiecePermissionUpdatedEvent.class,
+            payload -> {
+              assertEquals(piece.getId(), payload.pieceId());
+              assertNull(payload.userPermissionType());
+            });
   }
 
   @Test

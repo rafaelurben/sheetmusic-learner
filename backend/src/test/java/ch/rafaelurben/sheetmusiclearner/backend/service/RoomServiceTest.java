@@ -23,6 +23,7 @@ import ch.rafaelurben.sheetmusiclearner.backend.testsupport.BaseSpringBootTest;
 import ch.rafaelurben.sheetmusiclearner.backend.testsupport.TestUsers;
 import ch.rafaelurben.sheetmusiclearner.backend.utils.Destinations;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -51,17 +52,28 @@ class RoomServiceTest extends BaseSpringBootTest {
     persistRoomPermission(privateWithPerm, user, PermissionType.EDITOR);
     Room privateNoPerm = persistRoom("Private Other", false, false);
     persistRoomPermission(privateNoPerm, otherUser, PermissionType.OWNER);
+    Room discoverableWithOwner = persistRoom("Discoverable Owned", true, true);
+    persistRoomPermission(discoverableWithOwner, user, PermissionType.OWNER);
 
-    Set<UUID> actualIds =
+    Map<UUID, RoomMetadataDto> byId =
         roomService.getAllAvailableRooms(user).stream()
-            .map(RoomMetadataDto::getId)
-            .collect(Collectors.toSet());
+            .collect(Collectors.toMap(RoomMetadataDto::getId, r -> r));
 
     assertTrue(
-        actualIds.containsAll(
-            Set.of(discoverable.getId(), unlistedWithPerm.getId(), privateWithPerm.getId())));
-    assertFalse(actualIds.contains(unlistedNoPerm.getId()));
-    assertFalse(actualIds.contains(privateNoPerm.getId()));
+        byId.keySet()
+            .containsAll(
+                Set.of(
+                    discoverable.getId(),
+                    unlistedWithPerm.getId(),
+                    privateWithPerm.getId(),
+                    discoverableWithOwner.getId())));
+    assertFalse(byId.containsKey(unlistedNoPerm.getId()));
+    assertFalse(byId.containsKey(privateNoPerm.getId()));
+    assertNull(byId.get(discoverable.getId()).getUserPermissionType());
+    assertEquals(PermissionType.READER, byId.get(unlistedWithPerm.getId()).getUserPermissionType());
+    assertEquals(PermissionType.EDITOR, byId.get(privateWithPerm.getId()).getUserPermissionType());
+    assertEquals(
+        PermissionType.OWNER, byId.get(discoverableWithOwner.getId()).getUserPermissionType());
   }
 
   @Test
@@ -119,7 +131,10 @@ class RoomServiceTest extends BaseSpringBootTest {
         .assertSendToUser(
             owner.getId(),
             GeneralRoomNowAvailableEvent.class,
-            payload -> assertEquals(created.getId(), payload.room().getId()));
+            payload -> {
+              assertEquals(created.getId(), payload.room().getId());
+              assertEquals(PermissionType.OWNER, payload.room().getUserPermissionType());
+            });
   }
 
   @Test
@@ -139,7 +154,18 @@ class RoomServiceTest extends BaseSpringBootTest {
         .assertSend(
             Destinations.topicGeneral(),
             GeneralRoomNowAvailableEvent.class,
-            payload -> assertEquals(created.getId(), payload.room().getId()));
+            payload -> {
+              assertEquals(created.getId(), payload.room().getId());
+              assertNull(payload.room().getUserPermissionType());
+            });
+    getMessageAsserter()
+        .assertSendToUser(
+            owner.getId(),
+            GeneralRoomNowAvailableEvent.class,
+            payload -> {
+              assertEquals(created.getId(), payload.room().getId());
+              assertEquals(PermissionType.OWNER, payload.room().getUserPermissionType());
+            });
 
     RoomCreateRequestDto invalidRequest =
         RoomCreateRequestDto.builder()
@@ -368,7 +394,10 @@ class RoomServiceTest extends BaseSpringBootTest {
         .assertSendToUser(
             collaborator.getId(),
             GeneralRoomNowAvailableEvent.class,
-            payload -> assertEquals(room.getId(), payload.room().getId()));
+            payload -> {
+              assertEquals(room.getId(), payload.room().getId());
+              assertEquals(PermissionType.EDITOR, payload.room().getUserPermissionType());
+            });
 
     roomService.updatePermission(
         owner,
@@ -379,6 +408,14 @@ class RoomServiceTest extends BaseSpringBootTest {
             Destinations.topicRoom(room.getId()),
             PermissionUpdatedEvent.class,
             payload -> assertEquals(PermissionType.READER, payload.permissionType()));
+    getMessageAsserter()
+        .assertSendToUser(
+            collaborator.getId(),
+            UserRoomPermissionUpdatedEvent.class,
+            payload -> {
+              assertEquals(room.getId(), payload.roomId());
+              assertEquals(PermissionType.READER, payload.userPermissionType());
+            });
 
     assertThrows(
         InsufficientPermissionException.class,
@@ -406,6 +443,113 @@ class RoomServiceTest extends BaseSpringBootTest {
             payload -> assertEquals(room.getId(), payload.roomId()));
     getMessageAsserter()
         .assertSend(Destinations.topicRoom(room.getId()), RoomDeletedEvent.class, null);
+  }
+
+  @Test
+  void testUpdateRoomDiscoverableToUnlistedSendsPerUserPermissions() {
+    User owner = persistUser();
+    User collaborator = persistUser();
+    Room room = persistRoom("Discoverable", true, true);
+    persistRoomPermission(room, owner, PermissionType.OWNER);
+    persistRoomPermission(room, collaborator, PermissionType.EDITOR);
+
+    roomService.updateRoom(owner, room.getId(), new RoomUpdateRequestDto("Unlisted", true, false));
+
+    getMessageAsserter()
+        .assertSend(
+            Destinations.topicRoom(room.getId()),
+            RoomMetadataUpdatedEvent.class,
+            payload -> assertFalse(payload.room().getIsDiscoverable()));
+    getMessageAsserter()
+        .assertSend(
+            Destinations.topicGeneral(),
+            GeneralRoomNowUnavailableEvent.class,
+            payload -> assertEquals(room.getId(), payload.roomId()));
+    getMessageAsserter()
+        .assertSendToUser(
+            owner.getId(),
+            GeneralRoomNowAvailableEvent.class,
+            payload -> {
+              assertEquals(room.getId(), payload.room().getId());
+              assertEquals(PermissionType.OWNER, payload.room().getUserPermissionType());
+            });
+    getMessageAsserter()
+        .assertSendToUser(
+            collaborator.getId(),
+            GeneralRoomNowAvailableEvent.class,
+            payload -> {
+              assertEquals(room.getId(), payload.room().getId());
+              assertEquals(PermissionType.EDITOR, payload.room().getUserPermissionType());
+            });
+  }
+
+  @Test
+  void testDiscoverableRoomAddAndUpdatePermissionNotifiesUserQueue() {
+    User owner = persistUser();
+    User collaborator = persistUser();
+    Room room = persistRoom("Discoverable", true, true);
+    persistRoomPermission(room, owner, PermissionType.OWNER);
+
+    roomService.addPermission(
+        owner,
+        room.getId(),
+        new PermissionAddRequestDto(collaborator.getId(), PermissionType.READER));
+    getMessageAsserter()
+        .assertSend(
+            Destinations.topicRoom(room.getId()),
+            PermissionAddedEvent.class,
+            payload -> assertEquals(collaborator.getId(), payload.user().getId()));
+    getMessageAsserter()
+        .assertSendToUser(
+            collaborator.getId(),
+            GeneralRoomNowAvailableEvent.class,
+            payload -> {
+              assertEquals(room.getId(), payload.room().getId());
+              assertEquals(PermissionType.READER, payload.room().getUserPermissionType());
+            });
+
+    roomService.updatePermission(
+        owner,
+        room.getId(),
+        new PermissionUpdateRequestDto(collaborator.getId(), PermissionType.EDITOR));
+    getMessageAsserter()
+        .assertSend(
+            Destinations.topicRoom(room.getId()),
+            PermissionUpdatedEvent.class,
+            payload -> assertEquals(PermissionType.EDITOR, payload.permissionType()));
+    getMessageAsserter()
+        .assertSendToUser(
+            collaborator.getId(),
+            UserRoomPermissionUpdatedEvent.class,
+            payload -> {
+              assertEquals(room.getId(), payload.roomId());
+              assertEquals(PermissionType.EDITOR, payload.userPermissionType());
+            });
+  }
+
+  @Test
+  void testDiscoverableRoomRemovePermissionClearsUserPermission() {
+    User owner = persistUser();
+    User collaborator = persistUser();
+    Room room = persistRoom("Discoverable", true, true);
+    persistRoomPermission(room, owner, PermissionType.OWNER);
+    persistRoomPermission(room, collaborator, PermissionType.EDITOR);
+
+    roomService.removePermission(
+        owner, room.getId(), new PermissionRemoveRequestDto(collaborator.getId()));
+    getMessageAsserter()
+        .assertSend(
+            Destinations.topicRoom(room.getId()),
+            PermissionRemovedEvent.class,
+            payload -> assertEquals(collaborator.getId(), payload.userId()));
+    getMessageAsserter()
+        .assertSendToUser(
+            collaborator.getId(),
+            UserRoomPermissionUpdatedEvent.class,
+            payload -> {
+              assertEquals(room.getId(), payload.roomId());
+              assertNull(payload.userPermissionType());
+            });
   }
 
   private User persistUser() {

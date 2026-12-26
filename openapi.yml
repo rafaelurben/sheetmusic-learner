@@ -446,6 +446,8 @@ components:
           type: boolean
         isDiscoverable:
           type: boolean
+        userPermissionType:
+          $ref: '#/components/schemas/PermissionType'
       required: [ id, title, composer, year, description, difficulty, bpmRange, isPublic, isDiscoverable ]
 
     PieceDto:
@@ -591,6 +593,8 @@ components:
           type: boolean
         isDiscoverable:
           type: boolean
+        userPermissionType:
+          $ref: '#/components/schemas/PermissionType'
       required: [ id, title, isPublic, isDiscoverable ]
 
     RoomDto:

@@ -69,8 +69,10 @@ class PermissionServiceTest extends BaseSpringBootTest {
                   new PermissionAddRequestDto(collaborator.getId(), PermissionType.EDITOR),
                   Destinations.topicPiece(pieceId),
                   () -> pieceRepository.save(loaded),
-                  () ->
-                      new GeneralPieceNowAvailableEvent(pieceMapper.toMetadataDto(loaded)).asDto());
+                  permissionType ->
+                      new GeneralPieceNowAvailableEvent(
+                              pieceMapper.toMetadataDto(loaded, permissionType))
+                          .asDto());
             });
 
     assertEquals(
@@ -91,7 +93,10 @@ class PermissionServiceTest extends BaseSpringBootTest {
         .assertSendToUser(
             collaborator.getId(),
             GeneralPieceNowAvailableEvent.class,
-            payload -> assertEquals(pieceId, payload.piece().getId()));
+            payload -> {
+              assertEquals(pieceId, payload.piece().getId());
+              assertEquals(PermissionType.EDITOR, payload.piece().getUserPermissionType());
+            });
 
     // Duplicate add rejected
     assertThrows(
@@ -107,8 +112,9 @@ class PermissionServiceTest extends BaseSpringBootTest {
                           new PermissionAddRequestDto(collaborator.getId(), PermissionType.READER),
                           Destinations.topicPiece(pieceId),
                           () -> pieceRepository.save(loaded),
-                          () ->
-                              new GeneralPieceNowAvailableEvent(pieceMapper.toMetadataDto(loaded))
+                          permissionType ->
+                              new GeneralPieceNowAvailableEvent(
+                                      pieceMapper.toMetadataDto(loaded, permissionType))
                                   .asDto());
                     }));
 
@@ -122,7 +128,9 @@ class PermissionServiceTest extends BaseSpringBootTest {
                   loaded,
                   new PermissionUpdateRequestDto(collaborator.getId(), PermissionType.READER),
                   Destinations.topicPiece(pieceId),
-                  () -> pieceRepository.save(loaded));
+                  () -> pieceRepository.save(loaded),
+                  permissionType ->
+                      new UserPiecePermissionUpdatedEvent(pieceId, permissionType).asDto());
             });
 
     assertEquals(
@@ -139,6 +147,14 @@ class PermissionServiceTest extends BaseSpringBootTest {
               assertEquals(collaborator.getId(), payload.userId());
               assertEquals(PermissionType.READER, payload.permissionType());
             });
+    getMessageAsserter()
+        .assertSendToUser(
+            collaborator.getId(),
+            UserPiecePermissionUpdatedEvent.class,
+            payload -> {
+              assertEquals(pieceId, payload.pieceId());
+              assertEquals(PermissionType.READER, payload.userPermissionType());
+            });
 
     // Remove permission
     new TransactionTemplate(transactionManager)
@@ -151,7 +167,8 @@ class PermissionServiceTest extends BaseSpringBootTest {
                   new PermissionRemoveRequestDto(collaborator.getId()),
                   Destinations.topicPiece(pieceId),
                   () -> pieceRepository.save(loaded),
-                  () -> new GeneralPieceNowUnavailableEvent(pieceId).asDto());
+                  () -> new GeneralPieceNowUnavailableEvent(pieceId).asDto(),
+                  () -> new UserPiecePermissionUpdatedEvent(pieceId, null).asDto());
             });
 
     assertTrue(
@@ -169,7 +186,7 @@ class PermissionServiceTest extends BaseSpringBootTest {
   }
 
   @Test
-  void testRoomPermissionGuardsAndDiscoverableDoesNotSendUserEvents() {
+  void testRoomPermissionGuardsAndDiscoverableUserEvents() {
     User owner = persistUser();
     User secondOwner = persistUser();
     User editor = persistUser();
@@ -192,8 +209,9 @@ class PermissionServiceTest extends BaseSpringBootTest {
                           new PermissionAddRequestDto(secondOwner.getId(), PermissionType.READER),
                           Destinations.topicRoom(roomId),
                           () -> roomRepository.save(loaded),
-                          () ->
-                              new GeneralRoomNowAvailableEvent(roomMapper.toMetadataDto(loaded))
+                          permissionType ->
+                              new GeneralRoomNowAvailableEvent(
+                                      roomMapper.toMetadataDto(loaded, permissionType))
                                   .asDto());
                     }));
 
@@ -210,10 +228,12 @@ class PermissionServiceTest extends BaseSpringBootTest {
                           loaded,
                           new PermissionUpdateRequestDto(owner.getId(), PermissionType.EDITOR),
                           Destinations.topicRoom(roomId),
-                          () -> roomRepository.save(loaded));
+                          () -> roomRepository.save(loaded),
+                          permissionType ->
+                              new UserRoomPermissionUpdatedEvent(roomId, permissionType).asDto());
                     }));
 
-    // Adding second owner on discoverable room sends only room topic event (no user queue event)
+    // Adding second owner on discoverable room sends room topic event and user queue event
     new TransactionTemplate(transactionManager)
         .executeWithoutResult(
             ignored -> {
@@ -224,7 +244,10 @@ class PermissionServiceTest extends BaseSpringBootTest {
                   new PermissionAddRequestDto(secondOwner.getId(), PermissionType.OWNER),
                   Destinations.topicRoom(roomId),
                   () -> roomRepository.save(loaded),
-                  () -> new GeneralRoomNowAvailableEvent(roomMapper.toMetadataDto(loaded)).asDto());
+                  permissionType ->
+                      new GeneralRoomNowAvailableEvent(
+                              roomMapper.toMetadataDto(loaded, permissionType))
+                          .asDto());
             });
 
     getMessageAsserter()
@@ -234,6 +257,14 @@ class PermissionServiceTest extends BaseSpringBootTest {
             payload -> {
               assertEquals(secondOwner.getId(), payload.user().getId());
               assertEquals(PermissionType.OWNER, payload.permissionType());
+            });
+    getMessageAsserter()
+        .assertSendToUser(
+            secondOwner.getId(),
+            GeneralRoomNowAvailableEvent.class,
+            payload -> {
+              assertEquals(roomId, payload.room().getId());
+              assertEquals(PermissionType.OWNER, payload.room().getUserPermissionType());
             });
 
     // Second owner can demote first owner while remaining owner
@@ -246,7 +277,9 @@ class PermissionServiceTest extends BaseSpringBootTest {
                   loaded,
                   new PermissionUpdateRequestDto(owner.getId(), PermissionType.EDITOR),
                   Destinations.topicRoom(roomId),
-                  () -> roomRepository.save(loaded));
+                  () -> roomRepository.save(loaded),
+                  permissionType ->
+                      new UserRoomPermissionUpdatedEvent(roomId, permissionType).asDto());
             });
 
     getMessageAsserter()
@@ -257,8 +290,16 @@ class PermissionServiceTest extends BaseSpringBootTest {
               assertEquals(owner.getId(), payload.userId());
               assertEquals(PermissionType.EDITOR, payload.permissionType());
             });
+    getMessageAsserter()
+        .assertSendToUser(
+            owner.getId(),
+            UserRoomPermissionUpdatedEvent.class,
+            payload -> {
+              assertEquals(roomId, payload.roomId());
+              assertEquals(PermissionType.EDITOR, payload.userPermissionType());
+            });
 
-    // Removing editor on discoverable room sends only room topic event
+    // Removing editor on discoverable room sends room topic event and clears user permission
     new TransactionTemplate(transactionManager)
         .executeWithoutResult(
             ignored -> {
@@ -269,7 +310,8 @@ class PermissionServiceTest extends BaseSpringBootTest {
                   new PermissionRemoveRequestDto(editor.getId()),
                   Destinations.topicRoom(roomId),
                   () -> roomRepository.save(loaded),
-                  () -> new GeneralRoomNowUnavailableEvent(roomId).asDto());
+                  () -> new GeneralRoomNowUnavailableEvent(roomId).asDto(),
+                  () -> new UserRoomPermissionUpdatedEvent(roomId, null).asDto());
             });
 
     getMessageAsserter()
@@ -277,6 +319,14 @@ class PermissionServiceTest extends BaseSpringBootTest {
             Destinations.topicRoom(roomId),
             PermissionRemovedEvent.class,
             payload -> assertEquals(editor.getId(), payload.userId()));
+    getMessageAsserter()
+        .assertSendToUser(
+            editor.getId(),
+            UserRoomPermissionUpdatedEvent.class,
+            payload -> {
+              assertEquals(roomId, payload.roomId());
+              assertNull(payload.userPermissionType());
+            });
   }
 
   private User persistUser() {

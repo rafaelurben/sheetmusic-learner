@@ -114,7 +114,11 @@ public class PieceServiceImpl implements PieceService {
   @Override
   @Transactional(readOnly = true)
   public List<PieceMetadataDto> getAllAccessiblePieces(final User user) {
-    return pieceMapper.toMetadataDtoList(pieceRepository.findAccessibleByUserId(user.getId()));
+    Map<UUID, PermissionType> permissionsByPieceId =
+        permissionService.getPiecePermissionsForUser(user);
+    return pieceRepository.findAccessibleByUserId(user.getId()).stream()
+        .map(piece -> pieceMapper.toMetadataDto(piece, permissionsByPieceId.get(piece.getId())))
+        .toList();
   }
 
   @Override
@@ -143,8 +147,13 @@ public class PieceServiceImpl implements PieceService {
     piece = pieceRepository.save(piece);
 
     PieceMetadataDto pieceMetadataDto = pieceMapper.toMetadataDto(piece);
+    PieceMetadataDto creatorPieceMetadataDto =
+        pieceMapper.toMetadataDto(piece, PermissionType.OWNER);
     permissionService.notifyCreated(
-        piece, user.getId(), new GeneralPieceNowAvailableEvent(pieceMetadataDto).asDto());
+        piece,
+        user.getId(),
+        new GeneralPieceNowAvailableEvent(pieceMetadataDto).asDto(),
+        new GeneralPieceNowAvailableEvent(creatorPieceMetadataDto).asDto());
 
     return pieceMapper.toDto(piece);
   }
@@ -212,16 +221,19 @@ public class PieceServiceImpl implements PieceService {
         piece, user, updateRequestDto.isPublic(), updateRequestDto.isDiscoverable());
 
     pieceMapper.updateEntityFromUpdateRequest(piece, updateRequestDto);
-    piece = pieceRepository.save(piece);
+    final Piece savedPiece = pieceRepository.save(piece);
 
-    PieceMetadataDto metadataDto = pieceMapper.toMetadataDto(piece);
+    PieceMetadataDto metadataDto = pieceMapper.toMetadataDto(savedPiece);
     messagingService.send(
         Destinations.topicPiece(pieceId), new PieceMetadataUpdatedEvent(metadataDto).asDto());
 
     permissionService.notifyMetadataUpdated(
-        piece,
+        savedPiece,
         wasDiscoverable,
         new GeneralPieceNowAvailableEvent(metadataDto).asDto(),
+        permissionType ->
+            new GeneralPieceNowAvailableEvent(pieceMapper.toMetadataDto(savedPiece, permissionType))
+                .asDto(),
         new GeneralPieceMetadataUpdatedEvent(metadataDto).asDto(),
         new GeneralPieceNowUnavailableEvent(pieceId).asDto());
   }
@@ -317,7 +329,9 @@ public class PieceServiceImpl implements PieceService {
         addRequestDto,
         Destinations.topicPiece(pieceId),
         () -> pieceRepository.save(piece),
-        () -> new GeneralPieceNowAvailableEvent(pieceMapper.toMetadataDto(piece)).asDto());
+        permissionType ->
+            new GeneralPieceNowAvailableEvent(pieceMapper.toMetadataDto(piece, permissionType))
+                .asDto());
   }
 
   @Override
@@ -330,7 +344,9 @@ public class PieceServiceImpl implements PieceService {
         piece,
         updateRequestDto,
         Destinations.topicPiece(pieceId),
-        () -> pieceRepository.save(piece));
+        () -> pieceRepository.save(piece),
+        permissionType ->
+            new UserPiecePermissionUpdatedEvent(piece.getId(), permissionType).asDto());
   }
 
   @Override
@@ -344,7 +360,8 @@ public class PieceServiceImpl implements PieceService {
         removeRequestDto,
         Destinations.topicPiece(pieceId),
         () -> pieceRepository.save(piece),
-        () -> new GeneralPieceNowUnavailableEvent(piece.getId()).asDto());
+        () -> new GeneralPieceNowUnavailableEvent(piece.getId()).asDto(),
+        () -> new UserPiecePermissionUpdatedEvent(piece.getId(), null).asDto());
   }
 
   @Override

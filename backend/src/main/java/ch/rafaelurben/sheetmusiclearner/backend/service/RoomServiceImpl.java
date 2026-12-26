@@ -54,7 +54,11 @@ public class RoomServiceImpl implements RoomService {
   @Override
   @Transactional(readOnly = true)
   public List<RoomMetadataDto> getAllAvailableRooms(final User user) {
-    return roomMapper.toMetadataDtoList(roomRepository.findAccessibleByUserId(user.getId()));
+    Map<UUID, PermissionType> permissionsByRoomId =
+        permissionService.getRoomPermissionsForUser(user);
+    return roomRepository.findAccessibleByUserId(user.getId()).stream()
+        .map(room -> roomMapper.toMetadataDto(room, permissionsByRoomId.get(room.getId())))
+        .toList();
   }
 
   @Override
@@ -80,9 +84,13 @@ public class RoomServiceImpl implements RoomService {
 
     room = roomRepository.save(room);
     RoomMetadataDto roomMetadataDto = roomMapper.toMetadataDto(room);
+    RoomMetadataDto creatorRoomMetadataDto = roomMapper.toMetadataDto(room, PermissionType.OWNER);
 
     permissionService.notifyCreated(
-        room, user.getId(), new GeneralRoomNowAvailableEvent(roomMetadataDto).asDto());
+        room,
+        user.getId(),
+        new GeneralRoomNowAvailableEvent(roomMetadataDto).asDto(),
+        new GeneralRoomNowAvailableEvent(creatorRoomMetadataDto).asDto());
 
     return roomMapper.toDto(room);
   }
@@ -160,16 +168,19 @@ public class RoomServiceImpl implements RoomService {
         room, user, updateRequestDto.isPublic(), updateRequestDto.isDiscoverable());
 
     roomMapper.updateEntityFromUpdateRequest(room, updateRequestDto);
-    room = roomRepository.save(room);
+    final Room savedRoom = roomRepository.save(room);
 
-    RoomMetadataDto roomMetadataDto = roomMapper.toMetadataDto(room);
+    RoomMetadataDto roomMetadataDto = roomMapper.toMetadataDto(savedRoom);
     messagingService.send(
         Destinations.topicRoom(roomId), new RoomMetadataUpdatedEvent(roomMetadataDto).asDto());
 
     permissionService.notifyMetadataUpdated(
-        room,
+        savedRoom,
         wasDiscoverable,
         new GeneralRoomNowAvailableEvent(roomMetadataDto).asDto(),
+        permissionType ->
+            new GeneralRoomNowAvailableEvent(roomMapper.toMetadataDto(savedRoom, permissionType))
+                .asDto(),
         new GeneralRoomMetadataUpdatedEvent(roomMetadataDto).asDto(),
         new GeneralRoomNowUnavailableEvent(roomId).asDto());
   }
@@ -185,7 +196,9 @@ public class RoomServiceImpl implements RoomService {
         addRequestDto,
         Destinations.topicRoom(roomId),
         () -> roomRepository.save(room),
-        () -> new GeneralRoomNowAvailableEvent(roomMapper.toMetadataDto(room)).asDto());
+        permissionType ->
+            new GeneralRoomNowAvailableEvent(roomMapper.toMetadataDto(room, permissionType))
+                .asDto());
   }
 
   @Override
@@ -198,7 +211,8 @@ public class RoomServiceImpl implements RoomService {
         room,
         updateRequestDto,
         Destinations.topicRoom(roomId),
-        () -> roomRepository.save(room));
+        () -> roomRepository.save(room),
+        permissionType -> new UserRoomPermissionUpdatedEvent(room.getId(), permissionType).asDto());
   }
 
   @Override
@@ -212,7 +226,8 @@ public class RoomServiceImpl implements RoomService {
         removeRequestDto,
         Destinations.topicRoom(roomId),
         () -> roomRepository.save(room),
-        () -> new GeneralRoomNowUnavailableEvent(room.getId()).asDto());
+        () -> new GeneralRoomNowUnavailableEvent(room.getId()).asDto(),
+        () -> new UserRoomPermissionUpdatedEvent(room.getId(), null).asDto());
   }
 
   @Override

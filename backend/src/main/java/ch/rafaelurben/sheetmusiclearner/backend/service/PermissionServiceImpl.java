@@ -19,7 +19,9 @@ import ch.rafaelurben.sheetmusiclearner.backend.repository.UserRepository;
 import ch.rafaelurben.sheetmusiclearner.backend.utils.Destination;
 import ch.rafaelurben.sheetmusiclearner.backend.utils.Destinations;
 import java.util.*;
+import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -188,6 +190,24 @@ public class PermissionServiceImpl implements PermissionService {
   }
 
   @Override
+  public Map<UUID, PermissionType> getPiecePermissionsForUser(final User user) {
+    return permissionRepository.findPiecePermissionsByUserId(user.getId()).stream()
+        .collect(
+            Collectors.toMap(
+                PermissionRepository.TargetPermissionProjection::getTargetId,
+                PermissionRepository.TargetPermissionProjection::getPermissionType));
+  }
+
+  @Override
+  public Map<UUID, PermissionType> getRoomPermissionsForUser(final User user) {
+    return permissionRepository.findRoomPermissionsByUserId(user.getId()).stream()
+        .collect(
+            Collectors.toMap(
+                PermissionRepository.TargetPermissionProjection::getTargetId,
+                PermissionRepository.TargetPermissionProjection::getPermissionType));
+  }
+
+  @Override
   public Collection<UUID> getPermittedUserIds(final Permissible<?> target) {
     return target.getPermissions().stream().map(Permission::getUser).map(User::getId).toList();
   }
@@ -199,7 +219,7 @@ public class PermissionServiceImpl implements PermissionService {
       final PermissionAddRequestDto addRequestDto,
       final Destination topicDestination,
       final Runnable saveTarget,
-      final Supplier<EventDto<?>> nowAvailableEvent) {
+      final Function<PermissionType, EventDto<?>> nowAvailableEventForPermission) {
     ensurePermissionModificationAllowed(
         actor, target, addRequestDto.userId(), addRequestDto.permissionType());
 
@@ -217,9 +237,8 @@ public class PermissionServiceImpl implements PermissionService {
         new PermissionAddedEvent(userMapper.toDto(targetUser), addRequestDto.permissionType())
             .asDto());
 
-    if (!target.isDiscoverable()) {
-      messagingService.sendToUser(targetUser.getId(), nowAvailableEvent.get());
-    }
+    messagingService.sendToUser(
+        targetUser.getId(), nowAvailableEventForPermission.apply(addRequestDto.permissionType()));
   }
 
   @Override
@@ -228,7 +247,8 @@ public class PermissionServiceImpl implements PermissionService {
       final T target,
       final PermissionUpdateRequestDto updateRequestDto,
       final Destination topicDestination,
-      final Runnable saveTarget) {
+      final Runnable saveTarget,
+      final Function<PermissionType, EventDto<?>> userPermissionUpdatedEvent) {
     ensurePermissionModificationAllowed(
         actor, target, updateRequestDto.userId(), updateRequestDto.permissionType());
 
@@ -243,6 +263,10 @@ public class PermissionServiceImpl implements PermissionService {
         topicDestination,
         new PermissionUpdatedEvent(updateRequestDto.userId(), updateRequestDto.permissionType())
             .asDto());
+
+    messagingService.sendToUser(
+        updateRequestDto.userId(),
+        userPermissionUpdatedEvent.apply(updateRequestDto.permissionType()));
   }
 
   @Override
@@ -252,7 +276,8 @@ public class PermissionServiceImpl implements PermissionService {
       final PermissionRemoveRequestDto removeRequestDto,
       final Destination topicDestination,
       final Runnable saveTarget,
-      final Supplier<EventDto<?>> nowUnavailableEvent) {
+      final Supplier<EventDto<?>> nowUnavailableEvent,
+      final Supplier<EventDto<?>> userPermissionClearedEvent) {
     ensurePermissionModificationAllowed(
         actor, target, removeRequestDto.userId(), PermissionType.READER);
 
@@ -266,17 +291,21 @@ public class PermissionServiceImpl implements PermissionService {
 
     if (!target.isDiscoverable()) {
       messagingService.sendToUser(removeRequestDto.userId(), nowUnavailableEvent.get());
+    } else {
+      messagingService.sendToUser(removeRequestDto.userId(), userPermissionClearedEvent.get());
     }
   }
 
   @Override
   public void notifyCreated(
-      final Permissible<?> target, final UUID creatorId, final EventDto<?> nowAvailableEvent) {
+      final Permissible<?> target,
+      final UUID creatorId,
+      final EventDto<?> publicNowAvailableEvent,
+      final EventDto<?> creatorNowAvailableEvent) {
     if (target.isDiscoverable()) {
-      messagingService.send(Destinations.topicGeneral(), nowAvailableEvent);
-    } else {
-      messagingService.sendToUser(creatorId, nowAvailableEvent);
+      messagingService.send(Destinations.topicGeneral(), publicNowAvailableEvent);
     }
+    messagingService.sendToUser(creatorId, creatorNowAvailableEvent);
   }
 
   @Override
@@ -298,15 +327,20 @@ public class PermissionServiceImpl implements PermissionService {
   public void notifyMetadataUpdated(
       final Permissible<?> target,
       final boolean wasDiscoverable,
-      final EventDto<?> nowAvailableEvent,
+      final EventDto<?> publicNowAvailableEvent,
+      final Function<PermissionType, EventDto<?>> permittedUserNowAvailableEvent,
       final EventDto<?> metadataUpdatedEvent,
       final EventDto<?> nowUnavailableEvent) {
     boolean isNowDiscoverable = target.isDiscoverable();
     if (wasDiscoverable && !isNowDiscoverable) {
       messagingService.send(Destinations.topicGeneral(), nowUnavailableEvent);
-      messagingService.sendToUsers(getPermittedUserIds(target), nowAvailableEvent);
+      for (Permission permission : target.getPermissions()) {
+        messagingService.sendToUser(
+            permission.getUser().getId(),
+            permittedUserNowAvailableEvent.apply(permission.getPermissionType()));
+      }
     } else if (!wasDiscoverable && isNowDiscoverable) {
-      messagingService.send(Destinations.topicGeneral(), nowAvailableEvent);
+      messagingService.send(Destinations.topicGeneral(), publicNowAvailableEvent);
       messagingService.sendToUsers(getPermittedUserIds(target), metadataUpdatedEvent);
     } else if (isNowDiscoverable) {
       messagingService.send(Destinations.topicGeneral(), metadataUpdatedEvent);

@@ -58,8 +58,10 @@ Messages sent to topics are sent in JSON and have the following format:
 #### Topic: General
 
 List-availability events on `/topic/general` are only broadcast for **discoverable** resources
-(`isPublic = true && isDiscoverable = true`). For non-discoverable resources (private or public-unlisted), list events
-are sent only to explicitly permitted users via `/user/queue/notifications`.
+(`isPublic = true && isDiscoverable = true`) and remain strictly user-agnostic (`userPermissionType` is omitted/`null`).
+For non-discoverable resources (private or public-unlisted), list events are sent only to explicitly permitted users via
+`/user/queue/notifications`. Per-user `piece-now-available` and `room-now-available` events sent via
+`/user/queue/notifications` populate `userPermissionType` for that recipient.
 
 - `type`: `piece-now-available`
     - Description: A piece became discoverable. Clients should add it to their lists.
@@ -311,7 +313,28 @@ relevant for a specific user, such as error messages or notifications about acti
         "message": "Human-readable error message",
       }
       ```
-- Plus all message types from the general topic.
+- `type`: `piece-user-permission-updated`
+    - Description: The current user's direct permission for a piece was updated, or removed on a discoverable piece
+      (`userPermissionType: null`).
+    - Payload:
+      ```json5
+      {
+        "pieceId": "uuid",
+        "userPermissionType": "<PermissionType> | null"
+      }
+      ```
+- `type`: `room-user-permission-updated`
+    - Description: The current user's direct permission for a room was updated, or removed on a discoverable room
+      (`userPermissionType: null`).
+    - Payload:
+      ```json5
+      {
+        "roomId": "uuid",
+        "userPermissionType": "<PermissionType> | null"
+      }
+      ```
+- Plus all message types from the general topic (with `userPermissionType` populated on `piece-now-available` and
+  `room-now-available`).
 
 ### Application destinations
 
