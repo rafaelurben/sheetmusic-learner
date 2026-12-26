@@ -165,6 +165,29 @@ class UserServiceTest extends BaseSpringBootTest {
   }
 
   @Test
+  void testGetCurrentUserDtoTrimsClaimWhitespace() {
+    UUID userId = UUID.randomUUID();
+    Jwt jwt =
+        Jwt.withTokenValue("test-token-%s".formatted(userId))
+            .header("alg", "none")
+            .claim(StandardClaimNames.SUB, userId.toString())
+            .claim(StandardClaimNames.GIVEN_NAME, "  Rafael  ")
+            .claim(StandardClaimNames.FAMILY_NAME, " Urben ")
+            .claim(StandardClaimNames.EMAIL, " %s@example.test ".formatted(userId))
+            .claim(StandardClaimNames.PICTURE, " https://example.test/avatar/%s ".formatted(userId))
+            .build();
+    setCurrentJwt(jwt);
+
+    UserDto userResult = userService.getCurrentUserDto(true);
+    assertEquals(userId, userResult.getId());
+    assertEquals("Rafael", userResult.getFirstName());
+    assertEquals("Urben", userResult.getLastName());
+    assertEquals("%s@example.test".formatted(userId), userResult.getEmail());
+    assertEquals(
+        "https://example.test/avatar/%s".formatted(userId), userResult.getAvatarUrl().toString());
+  }
+
+  @Test
   void testGetUserDtoByEmailExists() {
     UUID user1Id = UUID.randomUUID();
     User user1 = TestUsers.createUser(user1Id);
