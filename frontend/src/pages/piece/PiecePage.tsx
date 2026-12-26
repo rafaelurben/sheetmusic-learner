@@ -7,6 +7,7 @@ import PieceHistory from "@/pages/piece/history/PieceHistory.tsx";
 import PieceMetadataCard from "@/pages/piece/PieceMetadataCard.tsx";
 import PieceScoreSheetsCard from "@/pages/piece/scoresheets/PieceScoreSheetsCard.tsx";
 import PieceStructureInspector from "@/pages/piece/structure/PieceStructureInspector.tsx";
+import PieceTimelineStrip from "@/pages/piece/structure/PieceTimelineStrip.tsx";
 import {
   canEditWithPermission,
   getCurrentUserPermission,
@@ -194,6 +195,11 @@ export default function PiecePage() {
               openEditDialog={() => {
                 setIsEditingPiece(true);
               }}
+            />
+            <PieceTimelineStrip
+              pieceId={piece.id}
+              structure={piece.structure}
+              canEdit={canEditPiece}
             />
             <PieceScoreSheetsCard
               scoreSheets={sortedScoreSheets}
