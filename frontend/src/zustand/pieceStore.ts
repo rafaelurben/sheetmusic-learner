@@ -2,18 +2,11 @@
  * (C) 2026. - Rafael Urben
  */
 import { create } from "zustand";
-import type { PieceDto, SectionDto } from "@/api/generated/openapi";
+import type { PieceDto } from "@/api/generated/openapi";
 import type { PieceEventDto } from "@/interfaces/async/EventDto.ts";
 import { applyPermissionEvent } from "@/service/permissionUtils.ts";
 import type { SectionFormState } from "@/pages/piece/sections/PieceSectionFormUtils.ts";
 import type { SetStateAction } from "react";
-
-function normalizePositions(sections: SectionDto[]): SectionDto[] {
-  return sections.map((section, index) => ({
-    ...section,
-    position: index,
-  }));
-}
 
 interface PieceStoreState {
   piece: PieceDto;
@@ -83,55 +76,22 @@ export const usePieceStore = create<PieceStoreState>((set) => ({
           },
         }));
         return;
-      case "section-added":
-        set((state) => ({
-          piece: {
-            ...state.piece,
-            sections: normalizePositions(
-              state.piece.sections.toSpliced(
-                event.payload.section.position,
-                0,
-                event.payload.section,
-              ),
-            ),
-          },
-        }));
-        return;
-      case "section-updated":
-        set((state) => ({
-          piece: {
-            ...state.piece,
-            sections: normalizePositions(
-              state.piece.sections
-                .filter((section) => section.id !== event.payload.sectionId)
-                .toSpliced(
-                  event.payload.section.position,
-                  0,
-                  event.payload.section,
-                ),
-            ),
-          },
-        }));
-        return;
-      case "section-removed":
-        set((state) => ({
-          editingSectionId:
-            state.editingSectionId === event.payload.sectionId
-              ? null
-              : state.editingSectionId,
-          sectionForm:
-            state.editingSectionId === event.payload.sectionId
-              ? null
-              : state.sectionForm,
-          piece: {
-            ...state.piece,
-            sections: normalizePositions(
-              state.piece.sections.filter(
-                (section) => section.id !== event.payload.sectionId,
-              ),
-            ),
-          },
-        }));
+      case "structure-updated":
+        set((state) => {
+          const stillExists =
+            state.editingSectionId !== null &&
+            event.payload.structure.sections.some(
+              (s) => s.id === state.editingSectionId,
+            );
+          return {
+            editingSectionId: stillExists ? state.editingSectionId : null,
+            sectionForm: stillExists ? state.sectionForm : null,
+            piece: {
+              ...state.piece,
+              structure: event.payload.structure,
+            },
+          };
+        });
         return;
       case "score-sheet-added":
         set((state) => ({
@@ -162,11 +122,14 @@ export const usePieceStore = create<PieceStoreState>((set) => ({
         set((state) => ({
           piece: {
             ...state.piece,
-            sections: state.piece.sections.map((section) =>
-              section.scoreSheetId === event.payload.scoreSheetId
-                ? { ...section, scoreSheetId: null }
-                : section,
-            ),
+            structure: {
+              ...state.piece.structure,
+              sections: state.piece.structure.sections.map((section) =>
+                section.scoreSheetId === event.payload.scoreSheetId
+                  ? { ...section, scoreSheetId: null }
+                  : section,
+              ),
+            },
             scoreSheets: state.piece.scoreSheets
               .filter(
                 (scoreSheet) => scoreSheet.id !== event.payload.scoreSheetId,

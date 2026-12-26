@@ -13,8 +13,6 @@ import { Button } from "@/shadcn/components/ui/button.tsx";
 import { Switch } from "@/shadcn/components/ui/switch.tsx";
 import { Label } from "@/shadcn/components/ui/label.tsx";
 import type { SectionDto } from "@/api/generated/openapi";
-import type PieceSectionAddRequestDto from "@/interfaces/async/request/piece/PieceSectionAddRequestDto.ts";
-import type PieceSectionUpdateRequestDto from "@/interfaces/async/request/piece/PieceSectionUpdateRequestDto.ts";
 import { SquarePlusIcon } from "lucide-react";
 import type { DragEvent } from "react";
 import { useState } from "react";
@@ -40,9 +38,7 @@ export default function PieceSectionsCard({
   const [isEditMode, setIsEditMode] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const [draggedSectionId, setDraggedSectionId] = useState<string | null>(null);
-  const [dropTarget, setDropTarget] = useState<{
-    sectionId: string;
-  } | null>(null);
+  const [dropTargetId, setDropTargetId] = useState<string | null>(null);
   const piece = usePieceStore((state) => state.piece);
   const editingSectionId = usePieceStore((state) => state.editingSectionId);
   const setEditingSectionId = usePieceStore(
@@ -51,25 +47,22 @@ export default function PieceSectionsCard({
   const sectionForm = usePieceStore((state) => state.sectionForm);
   const setSectionForm = usePieceStore((state) => state.setSectionForm);
 
+  const structureVersion = piece.structure.version;
   const sortedSections = [...sections].sort(
     (left, right) => left.position - right.position,
   );
   const canReorder = canEdit && isEditMode && sectionForm === null;
   const showAddButton = canEdit && (isEditMode || sections.length === 0);
-  const maxPosition = Math.max(
-    -1,
-    ...sections.map((section) => section.position),
-  );
+  const nextStartBar =
+    sortedSections.length > 0
+      ? Math.max(...sortedSections.map((s) => s.endBar)) + 1
+      : 1;
 
   const createDefaultForm = (): SectionFormState => ({
-    position: maxPosition + 1,
-    name: "Section",
-    timeSignatureNumerator: 4,
-    timeSignatureDenominator: 4,
-    barCount: null,
-    bpm: null,
-    repeatCount: 1,
-    pauseAfterSection: false,
+    position: sortedSections.length,
+    name: `Line ${sortedSections.length + 1}`,
+    startBar: nextStartBar,
+    endBar: nextStartBar + 3,
     scoreSheetId: UNASSIGNED_SCORE_SHEET_VALUE,
     posX1: 0,
     posY1: 0,
@@ -77,25 +70,33 @@ export default function PieceSectionsCard({
     posY2: 1,
   });
 
-  const publishSectionAdd = (payload: PieceSectionAddRequestDto) => {
-    stompPublishingService.pieceSectionAdd(piece.id, payload);
+  const handleStartCreate = () => {
+    setEditingSectionId(null);
+    setIsCreating(true);
+    setSectionForm(createDefaultForm());
   };
 
-  const handleDuplicateSection = (section: SectionDto) => {
-    setEditingSectionId(null);
-    setSectionForm(null);
+  const handleSaveCreate = (form: SectionFormState) => {
+    const payload = buildSectionPayloadFromForm(form);
+    if (!payload) return;
+    stompPublishingService.pieceStructureCommand(piece.id, {
+      expectedVersion: structureVersion,
+      commandType: "UPSERT_SECTION",
+      payload: { ...payload },
+    });
     setIsCreating(false);
+    setSectionForm(null);
+  };
 
-    publishSectionAdd({
-      position: section.position + 1,
-      name: `${section.name} copy`,
-      timeSignatureNumerator: section.timeSignatureNumerator,
-      timeSignatureDenominator: section.timeSignatureDenominator,
-      barCount: section.barCount,
-      bpm: section.bpm,
-      repeatCount: section.repeatCount,
-      pauseAfterSection: section.pauseAfterSection,
-      scoreSheetId: section.scoreSheetId ?? null,
+  const handleStartEdit = (section: SectionDto) => {
+    setIsCreating(false);
+    setEditingSectionId(section.id);
+    setSectionForm({
+      position: section.position,
+      name: section.name,
+      startBar: section.startBar,
+      endBar: section.endBar,
+      scoreSheetId: section.scoreSheetId ?? UNASSIGNED_SCORE_SHEET_VALUE,
       posX1: section.posX1,
       posY1: section.posY1,
       posX2: section.posX2,
@@ -103,111 +104,69 @@ export default function PieceSectionsCard({
     });
   };
 
-  const publishSectionUpdate = (
-    section: SectionDto,
-    position: number,
-  ): void => {
-    const payload: PieceSectionUpdateRequestDto = {
-      sectionId: section.id,
-      ...section,
-      position,
-    };
-
-    stompPublishingService.pieceSectionUpdate(piece.id, payload);
-  };
-
-  const clearDragState = () => {
-    setDraggedSectionId(null);
-    setDropTarget(null);
-  };
-
-  const handleDragStart = (section: SectionDto) => {
-    if (!canReorder) return;
-
-    setDraggedSectionId(section.id);
-    setDropTarget(null);
-  };
-
-  const handleDragOver = (
-    section: SectionDto,
-    event: DragEvent<HTMLDivElement>,
-  ) => {
-    if (!canReorder || !draggedSectionId || draggedSectionId === section.id) {
-      return;
-    }
-
-    event.preventDefault();
-    setDropTarget({ sectionId: section.id });
+  const handleDuplicate = (section: SectionDto) => {
+    const span = Math.max(1, section.endBar - section.startBar + 1);
+    const dupStart = nextStartBar;
+    stompPublishingService.pieceStructureCommand(piece.id, {
+      expectedVersion: structureVersion,
+      commandType: "UPSERT_SECTION",
+      payload: {
+        position: section.position + 1,
+        name: `${section.name} copy`.slice(0, 25),
+        startBar: dupStart,
+        endBar: dupStart + span - 1,
+        scoreSheetId: section.scoreSheetId ?? null,
+        posX1: section.posX1,
+        posY1: section.posY1,
+        posX2: section.posX2,
+        posY2: section.posY2,
+      },
+    });
   };
 
   const handleDrop = (
-    section: SectionDto,
     event: DragEvent<HTMLDivElement>,
+    targetSectionId: string,
   ) => {
     event.preventDefault();
-
-    if (!canReorder || !draggedSectionId || draggedSectionId === section.id) {
-      clearDragState();
+    if (!draggedSectionId || draggedSectionId === targetSectionId) {
+      setDraggedSectionId(null);
+      setDropTargetId(null);
       return;
     }
 
-    const draggedIndex = sortedSections.findIndex(
-      (currentSection) => currentSection.id === draggedSectionId,
-    );
-    const targetIndex = sortedSections.findIndex(
-      (currentSection) => currentSection.id === section.id,
-    );
+    const ids = sortedSections.map((s) => s.id);
+    const fromIndex = ids.indexOf(draggedSectionId);
+    const toIndex = ids.indexOf(targetSectionId);
+    if (fromIndex < 0 || toIndex < 0) return;
 
-    if (draggedIndex < 0 || targetIndex < 0) {
-      clearDragState();
-      return;
-    }
+    ids.splice(fromIndex, 1);
+    ids.splice(toIndex, 0, draggedSectionId);
 
-    publishSectionUpdate(sortedSections[draggedIndex], targetIndex);
-    clearDragState();
+    stompPublishingService.pieceStructureCommand(piece.id, {
+      expectedVersion: structureVersion,
+      commandType: "REORDER_SECTIONS",
+      payload: { sectionIds: ids },
+    });
+    setDraggedSectionId(null);
+    setDropTargetId(null);
   };
 
-  const handleSaveNewSection = () => {
-    if (!sectionForm) return;
-
-    const sectionPayload = buildSectionPayloadFromForm(sectionForm);
-    if (!sectionPayload) return;
-
-    publishSectionAdd(sectionPayload);
-    setSectionForm(null);
-    setIsCreating(false);
+  const draftNewSection: SectionDto = {
+    id: "__new__",
+    position: sortedSections.length,
+    name: sectionForm?.name ?? "",
+    startBar: sectionForm?.startBar ?? nextStartBar,
+    endBar: sectionForm?.endBar ?? nextStartBar + 3,
+    scoreSheetId: null,
+    posX1: 0,
+    posY1: 0,
+    posX2: 1,
+    posY2: 1,
   };
-
-  const startCreating = () => {
-    setIsCreating(true);
-    setEditingSectionId(null);
-    setSectionForm(createDefaultForm());
-  };
-
-  const newSectionDraft: SectionDto | null = sectionForm
-    ? {
-        id: "__new__",
-        position: sectionForm.position,
-        name: sectionForm.name,
-        timeSignatureNumerator: sectionForm.timeSignatureNumerator ?? 4,
-        timeSignatureDenominator: sectionForm.timeSignatureDenominator ?? 4,
-        barCount: sectionForm.barCount ?? 0,
-        bpm: sectionForm.bpm ?? 120,
-        repeatCount: sectionForm.repeatCount ?? 1,
-        pauseAfterSection: sectionForm.pauseAfterSection,
-        scoreSheetId:
-          sectionForm.scoreSheetId === UNASSIGNED_SCORE_SHEET_VALUE
-            ? ""
-            : sectionForm.scoreSheetId,
-        posX1: sectionForm.posX1,
-        posY1: sectionForm.posY1,
-        posX2: sectionForm.posX2,
-        posY2: sectionForm.posY2,
-      }
-    : null;
 
   return (
-    <Card className="gap-2">
+    <Card className="flex min-h-0 flex-1 flex-col gap-2">
       <CardHeader>
         <CardTitle>Sections</CardTitle>
         {canEdit && sections.length > 0 && (
@@ -222,12 +181,12 @@ export default function PieceSectionsCard({
               <Switch
                 id="piece-sections-edit-mode"
                 checked={isEditMode}
-                onCheckedChange={(nextEditMode) => {
-                  setIsEditMode(nextEditMode);
-                  if (!nextEditMode) {
+                onCheckedChange={(checked) => {
+                  setIsEditMode(checked);
+                  if (!checked) {
                     setEditingSectionId(null);
-                    setSectionForm(null);
                     setIsCreating(false);
+                    setSectionForm(null);
                   }
                 }}
               />
@@ -235,29 +194,15 @@ export default function PieceSectionsCard({
           </CardAction>
         )}
       </CardHeader>
-      <CardContent className="px-3">
-        <ScrollArea
-          className={
-            showAddButton
-              ? "h-fit lg:h-[calc(100vh-18.5rem)]"
-              : "h-fit lg:h-[calc(100vh-15rem)]"
-          }
-        >
-          <div className="flex flex-col gap-1.5">
-            {sections.length === 0 && (
-              <div className="flex h-full min-h-60 flex-col items-center justify-center gap-4 rounded-md border-2 border-dashed text-sm text-muted-foreground">
-                <span>No sections available.</span>
-                {showAddButton && (
-                  <Button
-                    className="gap-2"
-                    onClick={startCreating}
-                    disabled={sectionForm !== null}
-                  >
-                    <SquarePlusIcon className="size-4" />
-                    Add section
-                  </Button>
-                )}
-              </div>
+
+      <CardContent className="min-h-0 flex-1 overflow-hidden">
+        <ScrollArea className="h-full pr-2">
+          <div className="space-y-2">
+            {sortedSections.length === 0 && !isCreating && (
+              <p className="text-sm text-muted-foreground">
+                No sections yet. Add your first section to define bars and score
+                highlights.
+              </p>
             )}
 
             {sortedSections.map((section) => (
@@ -268,84 +213,66 @@ export default function PieceSectionsCard({
                 isEditMode={isEditMode}
                 isEditing={editingSectionId === section.id}
                 sectionForm={sectionForm}
+                scoreSheets={piece.scoreSheets}
+                setSectionForm={setSectionForm}
                 isDraggable={canReorder}
                 isDragging={draggedSectionId === section.id}
-                isDropTarget={dropTarget?.sectionId === section.id}
+                isDropTarget={dropTargetId === section.id}
                 onDragStart={() => {
-                  handleDragStart(section);
+                  setDraggedSectionId(section.id);
                 }}
                 onDragEnd={() => {
-                  globalThis.setTimeout(clearDragState, 0);
+                  setDraggedSectionId(null);
+                  setDropTargetId(null);
                 }}
                 onDragOver={(event) => {
-                  handleDragOver(section, event);
+                  if (!canReorder) return;
+                  event.preventDefault();
+                  setDropTargetId(section.id);
                 }}
                 onDrop={(event) => {
-                  handleDrop(section, event);
+                  handleDrop(event, section.id);
                 }}
-                scoreSheets={piece.scoreSheets
-                  .slice()
-                  .sort((left, right) => left.position - right.position)}
-                setSectionForm={setSectionForm}
                 onStartEdit={() => {
-                  setIsCreating(false);
-                  setEditingSectionId(section.id);
-                  setSectionForm({
-                    position: section.position,
-                    name: section.name,
-                    timeSignatureNumerator: section.timeSignatureNumerator,
-                    timeSignatureDenominator: section.timeSignatureDenominator,
-                    barCount: section.barCount,
-                    bpm: section.bpm,
-                    repeatCount: section.repeatCount,
-                    pauseAfterSection: section.pauseAfterSection,
-                    scoreSheetId:
-                      section.scoreSheetId ?? UNASSIGNED_SCORE_SHEET_VALUE,
-                    posX1: section.posX1,
-                    posY1: section.posY1,
-                    posX2: section.posX2,
-                    posY2: section.posY2,
-                  });
+                  handleStartEdit(section);
+                }}
+                onDuplicate={() => {
+                  handleDuplicate(section);
                 }}
                 onCancelEdit={() => {
                   setEditingSectionId(null);
                   setSectionForm(null);
-                  setIsCreating(false);
-                }}
-                onDuplicate={() => {
-                  handleDuplicateSection(section);
                 }}
               />
             ))}
 
-            {isCreating && sectionForm && newSectionDraft && (
+            {isCreating && sectionForm && (
               <PieceSectionItem
-                section={newSectionDraft}
+                section={draftNewSection}
                 canEdit={canEdit}
-                isEditMode={isEditMode}
-                isEditing
-                isNewSection
+                isEditMode={true}
+                isEditing={true}
+                isNewSection={true}
                 sectionForm={sectionForm}
-                scoreSheets={piece.scoreSheets
-                  .slice()
-                  .sort((left, right) => left.position - right.position)}
+                scoreSheets={piece.scoreSheets}
                 setSectionForm={setSectionForm}
-                onSaveCreate={handleSaveNewSection}
+                onSaveCreate={handleSaveCreate}
                 onCancelEdit={() => {
-                  setSectionForm(null);
                   setIsCreating(false);
+                  setSectionForm(null);
                 }}
               />
             )}
           </div>
         </ScrollArea>
       </CardContent>
-      {showAddButton && (
+
+      {showAddButton && !isCreating && (
         <CardFooter>
           <Button
-            className="w-full gap-2 mt-3"
-            disabled={sectionForm !== null}
-            onClick={startCreating}
+            className="w-full gap-2"
+            variant="outline"
+            onClick={handleStartCreate}
           >
             <SquarePlusIcon className="size-4" />
             Add section

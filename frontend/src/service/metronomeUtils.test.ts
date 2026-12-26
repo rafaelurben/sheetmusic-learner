@@ -1,312 +1,194 @@
 /*
  * (C) 2026. - Rafael Urben
  */
-import type { SectionDto } from "@/api/generated/openapi";
-import { describe, expect, it } from "vitest";
-import {
-  calculateCountInDurationMs,
-  calculateSectionTimings,
-  convertSectionToMetronomePlaylist,
-  createCountInMetronomePlaylist,
-  getPlaybackSections,
-} from "@/service/metronomeUtils";
 
-function createSection(overrides: Partial<SectionDto> = {}): SectionDto {
+import { describe, expect, it } from "vitest";
+import type { PieceStructureDto } from "@/api/generated/openapi";
+import {
+  applyTempoCurve,
+  compilePlaybackTimeline,
+  createRampPreviewPlaylist,
+  evaluateBpmAt,
+  unrollPlaybackBars,
+} from "@/service/metronomeUtils.ts";
+
+function createBaseStructure(
+  overrides: Partial<PieceStructureDto> = {},
+): PieceStructureDto {
   return {
-    id: "section-1",
-    position: 1,
-    name: "Intro",
-    timeSignatureNumerator: 4,
-    timeSignatureDenominator: 4,
-    barCount: 2,
-    bpm: 120,
-    repeatCount: 1,
-    pauseAfterSection: false,
-    scoreSheetId: null,
-    posX1: 0,
-    posY1: 0,
-    posX2: 100,
-    posY2: 100,
+    schemaVersion: 1,
+    version: 0,
+    totalBars: 8,
+    meterChanges: [{ id: "m1", startBar: 1, numerator: 4, denominator: 4 }],
+    tempoEvents: [
+      {
+        id: "t1",
+        type: "SET",
+        startBar: 1,
+        startBeat: 1,
+        targetBpm: 120,
+      },
+    ],
+    repeatRules: [],
+    pauseRules: [],
+    sections: [
+      {
+        id: "s1",
+        position: 0,
+        name: "Line 1",
+        startBar: 1,
+        endBar: 4,
+        scoreSheetId: null,
+        posX1: 0,
+        posY1: 0,
+        posX2: 1,
+        posY2: 0.5,
+      },
+      {
+        id: "s2",
+        position: 1,
+        name: "Line 2",
+        startBar: 5,
+        endBar: 8,
+        scoreSheetId: null,
+        posX1: 0,
+        posY1: 0.5,
+        posX2: 1,
+        posY2: 1,
+      },
+    ],
     ...overrides,
   };
 }
 
-describe("convertSectionToMetronomePlaylist", () => {
-  it("creates one accent beat and remaining regular beats per bar", () => {
-    const playlist = convertSectionToMetronomePlaylist(createSection());
-
-    expect(playlist).toHaveLength(8);
-    for (const i of [0, 4]) {
-      expect(playlist[i]).toEqual({
-        sound: "metronome",
-        gain: 2,
-        duration: 0.5,
-      });
-    }
-    for (const i of [1, 2, 3, 5, 6, 7]) {
-      expect(playlist[i]).toEqual({
-        sound: "metronome",
-        gain: 0.5,
-        duration: 0.5,
-      });
-    }
-  });
-
-  it("applies tempo multiplier to beat durations", () => {
-    const playlist = convertSectionToMetronomePlaylist(
-      createSection({ bpm: 60 }),
-      2,
+describe("metronomeUtils", () => {
+  it("evaluates all 5 tempo curve templates accurately", () => {
+    expect(applyTempoCurve("LINEAR", 100, 200, 0.5)).toBeCloseTo(150);
+    expect(applyTempoCurve("EASE_IN", 100, 200, 0.5)).toBeCloseTo(125);
+    expect(applyTempoCurve("EASE_OUT", 100, 200, 0.5)).toBeCloseTo(175);
+    expect(applyTempoCurve("EASE_IN_OUT", 100, 200, 0.5)).toBeCloseTo(150);
+    expect(applyTempoCurve("EASE_IN_OUT", 100, 200, 0.25)).toBeCloseTo(115.625);
+    expect(applyTempoCurve("EXPONENTIAL", 100, 200, 0.5)).toBeCloseTo(
+      Math.SQRT2 * 100,
     );
-
-    expect(playlist[0]?.duration).toBe(0.5);
   });
-});
 
-describe("createCountInMetronomePlaylist", () => {
-  it("creates exactly 1 bar of metronome beats matching time signature", () => {
-    const playlist = createCountInMetronomePlaylist(
-      createSection({ bpm: 120, timeSignatureNumerator: 4 }),
+  it("unrolls multi-section and nested repeats and respects pause rules", () => {
+    const structure = createBaseStructure({
+      totalBars: 6,
+      repeatRules: [
+        { id: "r-outer", startBar: 1, endBar: 4, repeatCount: 2, voltas: [] },
+        { id: "r-inner", startBar: 2, endBar: 3, repeatCount: 2, voltas: [] },
+      ],
+      pauseRules: [{ id: "p1", afterBar: 4, onPass: 2 }],
+    });
+
+    const { bars, stoppedAfterBar } = unrollPlaybackBars(structure, 1);
+    expect(bars.map((b) => b.bar)).toEqual([
+      1, 2, 3, 2, 3, 4, 1, 2, 3, 2, 3, 4,
+    ]);
+    expect(stoppedAfterBar).toBe(4);
+  });
+
+  it("throws NOT_IMPLEMENTED when a repeat rule contains voltas", () => {
+    const structure = createBaseStructure({
+      repeatRules: [
+        {
+          id: "r1",
+          startBar: 1,
+          endBar: 4,
+          repeatCount: 2,
+          voltas: [{ id: "v1", passes: [1], startBar: 4, endBar: 4 }],
+        },
+      ],
+    });
+
+    expect(() => unrollPlaybackBars(structure, 1)).toThrow(/NOT_IMPLEMENTED/);
+  });
+
+  it("evaluates sub-bar non-linear accelerandi and inherits current BPM", () => {
+    const structure = createBaseStructure({
+      totalBars: 4,
+      tempoEvents: [
+        { id: "t1", type: "SET", startBar: 1, startBeat: 1, targetBpm: 100 },
+        {
+          id: "t2",
+          type: "RAMP",
+          startBar: 2,
+          startBeat: 3, // halfway through bar 2 (4/4)
+          endBar: 3,
+          endBeat: 3, // 4 beats total
+          targetBpm: 140,
+          curve: "EASE_IN",
+        },
+        { id: "t3", type: "SET", startBar: 4, startBeat: 1, targetBpm: 100 },
+      ],
+    });
+
+    // Before ramp
+    expect(
+      evaluateBpmAt(2, 2.5, structure.meterChanges, structure.tempoEvents),
+    ).toBe(100);
+    // Midpoint of ramp (bar 3 beat 1 = 2 beats into 4-beat ramp -> u = 0.5 -> EASE_IN = 100 + 40 * 0.25 = 110)
+    expect(
+      evaluateBpmAt(3, 1.0, structure.meterChanges, structure.tempoEvents),
+    ).toBeCloseTo(110);
+    // After ramp, before a tempo
+    expect(
+      evaluateBpmAt(3, 3.5, structure.meterChanges, structure.tempoEvents),
+    ).toBe(140);
+    // After a tempo
+    expect(
+      evaluateBpmAt(4, 1.5, structure.meterChanges, structure.tempoEvents),
+    ).toBe(100);
+  });
+
+  it("compiles playlist, count-in, and section timings across multi-section repeats", () => {
+    const structure = createBaseStructure({
+      repeatRules: [
+        { id: "r1", startBar: 1, endBar: 8, repeatCount: 2, voltas: [] },
+      ],
+    });
+
+    const compiled = compilePlaybackTimeline(structure, 0, 1, true);
+    // 4 count-in beats + 8 bars * 4 beats * 2 passes = 68 beats
+    expect(compiled.playlist).toHaveLength(68);
+    expect(compiled.countInDurationMs).toBeCloseTo(2000);
+    // 4 section passes: Line 1 (pass 0), Line 2 (pass 0), Line 1 (pass 1), Line 2 (pass 1)
+    expect(compiled.sectionTimings).toHaveLength(4);
+    expect(compiled.sectionTimings[0].sectionId).toBe("s1");
+    expect(compiled.sectionTimings[1].sectionId).toBe("s2");
+    expect(compiled.sectionTimings[2].sectionId).toBe("s1");
+    expect(compiled.sectionTimings[2].repeatIndex).toBe(1);
+    expect(compiled.sectionTimings[3].willRepeat).toBe(false);
+  });
+
+  it("builds a ramp preview playlist with 1-bar count-in and trailing bar", () => {
+    const structure = createBaseStructure({
+      totalBars: 6,
+      tempoEvents: [
+        { id: "t1", type: "SET", startBar: 1, startBeat: 1, targetBpm: 120 },
+        {
+          id: "t2",
+          type: "RAMP",
+          startBar: 2,
+          startBeat: 1,
+          endBar: 3,
+          endBeat: 1,
+          targetBpm: 160,
+          curve: "LINEAR",
+        },
+      ],
+    });
+
+    const preview = createRampPreviewPlaylist(
+      structure,
+      structure.tempoEvents[1],
+      1,
     );
-
-    expect(playlist).toHaveLength(4);
-    expect(playlist[0]).toEqual({
-      sound: "metronome",
-      gain: 2,
-      duration: 0.5,
-    });
-    for (const i of [1, 2, 3]) {
-      expect(playlist[i]).toEqual({
-        sound: "metronome",
-        gain: 0.5,
-        duration: 0.5,
-      });
-    }
-  });
-
-  it("applies tempo multiplier to count-in beat durations", () => {
-    const playlist = createCountInMetronomePlaylist(
-      createSection({ bpm: 60, timeSignatureNumerator: 3 }),
-      2,
-    );
-
-    expect(playlist).toHaveLength(3);
-    expect(playlist[0]?.duration).toBe(0.5);
-  });
-});
-
-describe("calculateCountInDurationMs", () => {
-  it("calculates exactly 1 bar duration in milliseconds", () => {
-    const duration = calculateCountInDurationMs(
-      createSection({ bpm: 120, timeSignatureNumerator: 4 }),
-    );
-
-    expect(duration).toBe(2000);
-  });
-
-  it("scales duration with tempo multiplier", () => {
-    const duration = calculateCountInDurationMs(
-      createSection({ bpm: 60, timeSignatureNumerator: 3 }),
-      1.5,
-    );
-
-    // 3 * (60_000 / 60 / 1.5) = 3 * (1000 / 1.5) = 2000
-    expect(duration).toBe(2000);
-  });
-});
-
-describe("calculateSectionTimings", () => {
-  it("calculates cumulative section offsets in milliseconds", () => {
-    const sections: SectionDto[] = [
-      createSection({
-        id: "a",
-        position: 1,
-        barCount: 1,
-        bpm: 120,
-        timeSignatureNumerator: 4,
-        timeSignatureDenominator: 4,
-      }),
-      createSection({
-        id: "b",
-        position: 2,
-        barCount: 4,
-        bpm: 60,
-        timeSignatureNumerator: 6,
-        timeSignatureDenominator: 8,
-      }),
-      createSection({
-        id: "c",
-        position: 3,
-        barCount: 2,
-        bpm: 60,
-        timeSignatureNumerator: 3,
-        timeSignatureDenominator: 4,
-      }),
-    ];
-
-    const DURATION_1 = 500 * 4;
-    const DURATION_2 = 1000 * 6 * 4;
-    const DURATION_3 = 1000 * 3 * 2;
-
-    const timings = calculateSectionTimings(sections);
-
-    expect(timings).toHaveLength(3);
-    expect(timings[0]).toEqual({
-      sectionId: "a",
-      sectionPosition: 1,
-      offsetMs: 0,
-      durationMs: DURATION_1,
-      repeatIndex: 0,
-      repeatCount: 1,
-      willRepeat: false,
-    });
-    expect(timings[1]).toEqual({
-      sectionId: "b",
-      sectionPosition: 2,
-      offsetMs: DURATION_1,
-      durationMs: DURATION_2,
-      repeatIndex: 0,
-      repeatCount: 1,
-      willRepeat: false,
-    });
-    expect(timings[2]).toEqual({
-      sectionId: "c",
-      sectionPosition: 3,
-      offsetMs: DURATION_1 + DURATION_2,
-      durationMs: DURATION_3,
-      repeatIndex: 0,
-      repeatCount: 1,
-      willRepeat: false,
-    });
-  });
-
-  it("repeats sections according to repeatCount and tracks willRepeat", () => {
-    const sections: SectionDto[] = [
-      createSection({
-        id: "repeat-sec",
-        position: 0,
-        barCount: 2,
-        bpm: 120,
-        timeSignatureNumerator: 4,
-        timeSignatureDenominator: 4,
-        repeatCount: 2,
-      }),
-      createSection({
-        id: "single-sec",
-        position: 1,
-        barCount: 1,
-        bpm: 120,
-        timeSignatureNumerator: 4,
-        timeSignatureDenominator: 4,
-        repeatCount: 1,
-      }),
-    ];
-
-    const timings = calculateSectionTimings(sections);
-    expect(timings).toHaveLength(3);
-    expect(timings[0]).toEqual({
-      sectionId: "repeat-sec",
-      sectionPosition: 0,
-      offsetMs: 0,
-      durationMs: 4000,
-      repeatIndex: 0,
-      repeatCount: 2,
-      willRepeat: true,
-    });
-    expect(timings[1]).toEqual({
-      sectionId: "repeat-sec",
-      sectionPosition: 0,
-      offsetMs: 4000,
-      durationMs: 4000,
-      repeatIndex: 1,
-      repeatCount: 2,
-      willRepeat: false,
-    });
-    expect(timings[2]).toEqual({
-      sectionId: "single-sec",
-      sectionPosition: 1,
-      offsetMs: 8000,
-      durationMs: 2000,
-      repeatIndex: 0,
-      repeatCount: 1,
-      willRepeat: false,
-    });
-  });
-
-  it("applies tempo multiplier to beat durations", () => {
-    const timings = calculateSectionTimings([createSection({ bpm: 30 })], 2);
-
-    expect(timings[0]?.durationMs).toBe(8000);
-  });
-});
-
-describe("getPlaybackSections", () => {
-  it("returns empty array and undefined for empty sections list", () => {
-    const result = getPlaybackSections([]);
-    expect(result.playbackSections).toEqual([]);
-    expect(result.nextSectionPosition).toBeUndefined();
-  });
-
-  it("returns all sections when no fermate is set", () => {
-    const sections = [
-      createSection({ id: "sec-0", position: 0 }),
-      createSection({ id: "sec-1", position: 1 }),
-    ];
-    const result = getPlaybackSections(sections, 0);
-
-    expect(result.playbackSections).toHaveLength(2);
-    expect(result.playbackSections[0]?.id).toBe("sec-0");
-    expect(result.playbackSections[1]?.id).toBe("sec-1");
-    expect(result.nextSectionPosition).toBeUndefined();
-  });
-
-  it("slices from lastPlaySectionPosition when starting mid-piece", () => {
-    const sections = [
-      createSection({ id: "sec-0", position: 0 }),
-      createSection({ id: "sec-1", position: 1 }),
-      createSection({ id: "sec-2", position: 2 }),
-    ];
-    const result = getPlaybackSections(sections, 1);
-
-    expect(result.playbackSections).toHaveLength(2);
-    expect(result.playbackSections[0]?.id).toBe("sec-1");
-    expect(result.playbackSections[1]?.id).toBe("sec-2");
-    expect(result.nextSectionPosition).toBeUndefined();
-  });
-
-  it("stops at section with pauseAfterSection and returns next section position", () => {
-    const sections = [
-      createSection({ id: "sec-0", position: 0 }),
-      createSection({ id: "sec-1", position: 1, pauseAfterSection: true }),
-      createSection({ id: "sec-2", position: 2 }),
-    ];
-    const result = getPlaybackSections(sections, 0);
-
-    expect(result.playbackSections).toHaveLength(2);
-    expect(result.playbackSections[0]?.id).toBe("sec-0");
-    expect(result.playbackSections[1]?.id).toBe("sec-1");
-    expect(result.nextSectionPosition).toBe(2);
-  });
-
-  it("returns nextSectionPosition undefined when fermate is on the last section", () => {
-    const sections = [
-      createSection({ id: "sec-0", position: 0 }),
-      createSection({ id: "sec-1", position: 1, pauseAfterSection: true }),
-    ];
-    const result = getPlaybackSections(sections, 0);
-
-    expect(result.playbackSections).toHaveLength(2);
-    expect(result.nextSectionPosition).toBeUndefined();
-  });
-
-  it("handles non-consecutive section positions properly", () => {
-    const sections = [
-      createSection({ id: "sec-0", position: 10, pauseAfterSection: true }),
-      createSection({ id: "sec-1", position: 25 }),
-    ];
-    const result = getPlaybackSections(sections, 10);
-
-    expect(result.playbackSections).toHaveLength(1);
-    expect(result.playbackSections[0]?.id).toBe("sec-0");
-    expect(result.nextSectionPosition).toBe(25);
+    // 1 bar count-in (4) + bars 2, 3, 4 (12) = 16 beats
+    expect(preview).toHaveLength(16);
+    // Beats should accelerate (durations decrease)
+    expect(preview[4].duration).toBeGreaterThan(preview[7].duration);
   });
 });

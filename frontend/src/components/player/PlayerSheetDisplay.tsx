@@ -21,7 +21,7 @@ export default function PlayerSheetDisplay({
   currentSectionId,
   sectionPlaybackState,
 }: Readonly<PlayerSheetDisplayProps>) {
-  const sortedSections = useSorted(piece.sections);
+  const sortedSections = useSorted(piece.structure.sections);
   const sortedScoreSheets = useSorted(piece.scoreSheets);
 
   const currentSection = sortedSections.find(

@@ -203,7 +203,7 @@ export default function PiecePage() {
 
           <div className="flex w-full shrink-0 flex-col gap-4 lg:w-md">
             <PieceSectionsCard
-              sections={piece.sections}
+              sections={piece.structure.sections}
               canEdit={canEditPiece}
             />
           </div>

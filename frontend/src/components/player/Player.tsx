@@ -45,7 +45,7 @@ export default function Player({
     useState<PlayerSectionState | null>(null);
   const [isFullScreen, setIsFullScreen] = useState(false);
 
-  const sortedSections = useSorted(piece.sections);
+  const sortedSections = useSorted(piece.structure.sections);
   const currentSectionPosition =
     sectionStateOverride?.sectionPosition ??
     playbackState.lastPlaySectionPosition ??
@@ -111,7 +111,7 @@ export default function Player({
           lastPlaySectionPosition={playbackState.lastPlaySectionPosition}
           tempoMultiplier={playbackState.tempoMultiplier}
           countIn={playbackState.countIn}
-          sortedSections={sortedSections}
+          structure={piece.structure}
           onSectionStateChange={setSectionStateOverride}
           onPlaybackEnded={onPause}
         />
