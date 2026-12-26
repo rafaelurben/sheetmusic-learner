@@ -18,6 +18,7 @@ import {
   useSidebar,
 } from "@/shadcn/components/ui/sidebar";
 import { useAuth } from "react-oidc-context";
+import { startLogout } from "@/service/authUtils.ts";
 
 export function NavUser({
   user,
@@ -59,7 +60,7 @@ export function NavUser({
           >
             <DropdownMenuItem
               variant="destructive"
-              onClick={() => void auth.signoutRedirect()}
+              onClick={() => void startLogout(auth)}
             >
               <LogOutIcon />
               Log out

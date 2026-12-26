@@ -24,10 +24,9 @@ class TestUsersTest extends BaseSpringBootTest {
     User firstUser = TestUsers.createUser(UUID.randomUUID());
     User secondUser = TestUsers.createUser(UUID.randomUUID());
 
-    User resolvedFirstUser =
-        TestUsers.runAs(firstUser, () -> userService.getCurrentUserEntity(true));
+    User resolvedFirstUser = TestUsers.runAs(firstUser, () -> userService.syncCurrentUserEntity());
     User resolvedSecondUser =
-        TestUsers.runAs(secondUser, () -> userService.getCurrentUserEntity(true));
+        TestUsers.runAs(secondUser, () -> userService.syncCurrentUserEntity());
 
     assertEquals(firstUser.getId(), resolvedFirstUser.getId());
     assertEquals(secondUser.getId(), resolvedSecondUser.getId());

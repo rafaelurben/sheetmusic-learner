@@ -5,6 +5,7 @@ import ch.rafaelurben.sheetmusiclearner.backend.exceptions.BadRequestException;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.InsufficientPermissionException;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.NotImplementedException;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.ObjectNotFoundException;
+import ch.rafaelurben.sheetmusiclearner.backend.exceptions.UserNotInitializedException;
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.EventDto;
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.UserErrorEvent;
 import ch.rafaelurben.sheetmusiclearner.backend.utils.Destinations;
@@ -55,6 +56,14 @@ public class GlobalMessagingExceptionHandler {
   public EventDto<UserErrorEvent> handleObjectNotFoundException(ObjectNotFoundException ex) {
     log.debug("Handling Object Not Found Exception", ex);
     return new UserErrorEvent("Object not found", ex.getMessage()).asDto();
+  }
+
+  @MessageExceptionHandler(UserNotInitializedException.class)
+  @SendToUser(Destinations.USER_QUEUE_NOTIFICATIONS)
+  public EventDto<UserErrorEvent> handleUserNotInitializedException(
+      UserNotInitializedException ex) {
+    log.debug("Handling User Not Initialized Exception", ex);
+    return new UserErrorEvent("User not initialized", ex.getMessage()).asDto();
   }
 
   @MessageExceptionHandler(NotImplementedException.class)

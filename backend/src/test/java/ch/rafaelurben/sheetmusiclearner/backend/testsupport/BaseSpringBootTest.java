@@ -3,6 +3,7 @@ package ch.rafaelurben.sheetmusiclearner.backend.testsupport;
 
 import ch.rafaelurben.sheetmusiclearner.backend.model.User;
 import ch.rafaelurben.sheetmusiclearner.backend.service.MessagingService;
+import ch.rafaelurben.sheetmusiclearner.backend.service.UserService;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -11,6 +12,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
@@ -22,6 +24,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 @ExtendWith(MockitoExtension.class)
 public abstract class BaseSpringBootTest {
   @MockitoBean private MessagingService messagingService;
+
+  @Autowired private UserService baseUserService;
 
   @Getter private static User defaultUser;
 
@@ -38,6 +42,7 @@ public abstract class BaseSpringBootTest {
   @BeforeEach
   void beforeEach() {
     TestUsers.setCurrentUser(defaultUser);
+    baseUserService.syncCurrentUserEntity();
     messageAsserter = new MessageAsserter(messagingService);
   }
 

@@ -2,6 +2,7 @@ import {
   Client,
   ReconnectionTimeMode,
   StompConfig,
+  StompHeaders,
   type StompSubscription,
 } from "@stomp/stompjs";
 import type { EventDto } from "@/interfaces/async/EventDto.ts";
@@ -11,6 +12,15 @@ import type { RequestDto } from "@/interfaces/async/RequestDto.ts";
 import { toast } from "sonner";
 
 type handlerType = (message: EventDto) => void;
+type TokenProvider = string | (() => string | undefined);
+
+function buildConnectHeaders(token: string | undefined): StompHeaders {
+  const headers = new StompHeaders();
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  return headers;
+}
 
 class StompService {
   private client: Client | null = null;
@@ -23,7 +33,7 @@ class StompService {
   >();
   private handlerIdCounter = 0;
 
-  connect(token: string, config?: Partial<StompConfig>) {
+  connect(tokenOrProvider: TokenProvider, config?: Partial<StompConfig>) {
     if (this.client?.connected) {
       console.warn(
         "Connecting even though a connection already exists. Deactivating old connection!",
@@ -31,9 +41,15 @@ class StompService {
       void this.client.deactivate();
     }
 
+    const getToken =
+      typeof tokenOrProvider === "function"
+        ? tokenOrProvider
+        : () => tokenOrProvider;
+    const initialToken = getToken();
+
     console.log(
       "StompService: Connecting with token:",
-      token.substring(0, 20) + "...",
+      initialToken ? initialToken.substring(0, 20) + "..." : "(none)",
     );
     // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment
     this.client = new Client({
@@ -41,9 +57,12 @@ class StompService {
         (globalThis.location.protocol === "https:" ? "wss://" : "ws://") +
         globalThis.location.host +
         "/ws",
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment
-      connectHeaders: {
-        Authorization: `Bearer ${token}`,
+
+      connectHeaders: buildConnectHeaders(initialToken),
+      beforeConnect: () => {
+        if (this.client) {
+          this.client.connectHeaders = buildConnectHeaders(getToken());
+        }
       },
       // Reconnection
       reconnectDelay: 1000,

@@ -42,6 +42,22 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
+  /api/v1/users/me/sync:
+    post:
+      summary: Create or update the current user from the JWT
+      operationId: syncCurrentUser
+      tags:
+        - users
+      responses:
+        '200':
+          description: Synchronized current user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserDto'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
   /api/v1/users/by-email:
     get:
       summary: Get a user by email address

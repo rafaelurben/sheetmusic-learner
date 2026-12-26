@@ -3,12 +3,18 @@
 ## Authentication
 
 The application uses OAuth2/OIDC for authentication. The authentication flow is handled entirely by the frontend using
-the _react-oidc-context_ library. The frontend redirects the user to the external IdP for authentication and
-receives an ID token and access token upon successful authentication.
+the _react-oidc-context_ library (with `offline_access` enabled for refresh-token-based silent session renewal). The
+frontend redirects the user to the external IdP for authentication and receives an ID token, access token, and refresh
+token upon successful authentication.
 
 The access token (JWT) is then included in the Authorization header of all REST API requests to the backend.
 The JWT is also included in the initial STOMP CONNECT message to authenticate the WebSocket connection.
 The backend validates the JWT for both REST API requests and WebSocket connections.
+
+After signing in, the frontend calls `POST /api/v1/users/me/sync` before loading application data or opening the STOMP
+connection. This endpoint is the only place that creates or updates the local `users` record from the JWT claims; all
+other REST and STOMP endpoints perform a read-only user lookup and return `412 Precondition Failed` (or a STOMP error
+event) if the user has not been initialized yet.
 
 ## Authorization
 

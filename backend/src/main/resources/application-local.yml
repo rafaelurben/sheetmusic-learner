@@ -8,7 +8,7 @@ app:
   oidc:
     client-id: sheetmusic-learner
     issuer: http://localhost:4011
-    scope: openid profile email api
+    scope: openid profile email api offline_access
   s3:
     endpoint-override: http://localhost:9000
     public-base-url: http://localhost:9000/sheetmusic-learner-scores

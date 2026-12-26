@@ -2,19 +2,19 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
 import App from "./App.tsx";
-import { AuthProvider, type AuthProviderProps } from "react-oidc-context";
 import { BrowserRouter } from "react-router-dom";
 import { loadConfig } from "@/config";
+import type { AppConfig } from "@/config/schema";
 import { TooltipProvider } from "@/shadcn/components/ui/tooltip.tsx";
-import { WebStorageStateStore } from "oidc-client-ts";
 import ErrorPage from "@/pages/error/ErrorPage.tsx";
 import { Toaster } from "sonner";
 import { CloudAlertIcon, RefreshCcwIcon } from "lucide-react";
+import { RouterAuthProvider } from "@/components/auth/RouterAuthProvider.tsx";
 
 async function bootstrap() {
   console.info(`Frontend version: ${__APP_VERSION__}`);
 
-  let appConfig: Awaited<ReturnType<typeof loadConfig>>;
+  let appConfig: AppConfig;
   try {
     appConfig = await loadConfig();
   } catch (error) {
@@ -37,27 +37,16 @@ async function bootstrap() {
     return;
   }
 
-  const oidcConfig: AuthProviderProps = {
-    authority: appConfig.oidc.issuer,
-    client_id: appConfig.oidc.clientId,
-    scope: appConfig.oidc.scope,
-    redirect_uri: globalThis.location.origin,
-    onSigninCallback: () => {
-      globalThis.history.replaceState({}, document.title, "/");
-    },
-    userStore: new WebStorageStateStore({ store: globalThis.localStorage }),
-  };
-
   // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
   createRoot(document.getElementById("root")!).render(
     <StrictMode>
-      <AuthProvider {...oidcConfig}>
-        <TooltipProvider>
-          <BrowserRouter>
+      <BrowserRouter>
+        <RouterAuthProvider appConfig={appConfig}>
+          <TooltipProvider>
             <App />
-          </BrowserRouter>
-        </TooltipProvider>
-      </AuthProvider>
+          </TooltipProvider>
+        </RouterAuthProvider>
+      </BrowserRouter>
       <Toaster position="top-right" closeButton={true} richColors={true} />
     </StrictMode>,
   );

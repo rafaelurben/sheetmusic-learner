@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import ch.rafaelurben.sheetmusiclearner.backend.api.dto.UserDto;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.BadRequestException;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.ObjectNotFoundException;
+import ch.rafaelurben.sheetmusiclearner.backend.exceptions.UserNotInitializedException;
 import ch.rafaelurben.sheetmusiclearner.backend.model.User;
 import ch.rafaelurben.sheetmusiclearner.backend.repository.UserRepository;
 import ch.rafaelurben.sheetmusiclearner.backend.testsupport.BaseSpringBootTest;
@@ -33,31 +34,29 @@ class UserServiceTest extends BaseSpringBootTest {
   }
 
   @Test
-  void testGetCurrentUserDtoNewUserUpdateFalse() {
+  void testGetCurrentUserDtoUninitializedUserThrows() {
     UUID user1Id = UUID.randomUUID();
     User user1a = TestUsers.createUser(user1Id);
     TestUsers.setCurrentUser(user1a);
 
-    UserDto userResult = userService.getCurrentUserDto(false);
+    assertThrows(UserNotInitializedException.class, () -> userService.getCurrentUserDto());
+    assertThrows(UserNotInitializedException.class, () -> userService.getCurrentUserEntity());
+  }
+
+  @Test
+  void testSyncCurrentUserDtoNewUser() {
+    UUID user1Id = UUID.randomUUID();
+    User user1a = TestUsers.createUser(user1Id);
+    TestUsers.setCurrentUser(user1a);
+
+    UserDto userResult = userService.syncCurrentUserDto();
     assertEquals(user1a.getId(), userResult.getId());
     assertEquals(user1a.getFirstName(), userResult.getFirstName());
     assertEquals(user1a.getLastName(), userResult.getLastName());
   }
 
   @Test
-  void testGetCurrentUserDtoNewUserUpdateTrue() {
-    UUID user1Id = UUID.randomUUID();
-    User user1a = TestUsers.createUser(user1Id);
-    TestUsers.setCurrentUser(user1a);
-
-    UserDto userResult = userService.getCurrentUserDto(true);
-    assertEquals(user1a.getId(), userResult.getId());
-    assertEquals(user1a.getFirstName(), userResult.getFirstName());
-    assertEquals(user1a.getLastName(), userResult.getLastName());
-  }
-
-  @Test
-  void testGetCurrentUserDtoExistingUserUpdateFalse() {
+  void testGetCurrentUserDtoExistingUserDoesNotUpdate() {
     UUID user1Id = UUID.randomUUID();
     User user1a = TestUsers.createUser(user1Id);
     User user1b = TestUsers.createUser(user1Id);
@@ -66,14 +65,14 @@ class UserServiceTest extends BaseSpringBootTest {
 
     TestUsers.setCurrentUser(user1b);
 
-    UserDto userResult = userService.getCurrentUserDto(false);
+    UserDto userResult = userService.getCurrentUserDto();
     assertEquals(user1a.getId(), userResult.getId());
     assertEquals(user1a.getFirstName(), userResult.getFirstName());
     assertEquals(user1a.getLastName(), userResult.getLastName());
   }
 
   @Test
-  void testGetCurrentUserDtoExistingUserUpdateTrue() {
+  void testSyncCurrentUserDtoExistingUserUpdates() {
     UUID user1Id = UUID.randomUUID();
     User user1a = TestUsers.createUser(user1Id);
     User user1b = TestUsers.createUser(user1Id);
@@ -82,14 +81,14 @@ class UserServiceTest extends BaseSpringBootTest {
 
     TestUsers.setCurrentUser(user1b);
 
-    UserDto userResult = userService.getCurrentUserDto(true);
+    UserDto userResult = userService.syncCurrentUserDto();
     assertEquals(user1b.getId(), userResult.getId());
     assertEquals(user1b.getFirstName(), userResult.getFirstName());
     assertEquals(user1b.getLastName(), userResult.getLastName());
   }
 
   @Test
-  void testGetCurrentUserDtoNameOnlyClaim() {
+  void testSyncCurrentUserDtoNameOnlyClaim() {
     UUID userId = UUID.randomUUID();
     String email = "%s@example.test".formatted(userId);
     String picture = "https://example.test/avatar/%s".formatted(userId);
@@ -103,7 +102,7 @@ class UserServiceTest extends BaseSpringBootTest {
             .build();
     setCurrentJwt(jwt);
 
-    UserDto userResult = userService.getCurrentUserDto(true);
+    UserDto userResult = userService.syncCurrentUserDto();
     assertEquals(userId, userResult.getId());
     assertEquals("Rafael", userResult.getFirstName());
     assertEquals("Urben", userResult.getLastName());
@@ -112,7 +111,7 @@ class UserServiceTest extends BaseSpringBootTest {
   }
 
   @Test
-  void testGetCurrentUserDtoSingleWordNameClaim() {
+  void testSyncCurrentUserDtoSingleWordNameClaim() {
     UUID userId = UUID.randomUUID();
     Jwt jwt =
         Jwt.withTokenValue("test-token-%s".formatted(userId))
@@ -122,14 +121,14 @@ class UserServiceTest extends BaseSpringBootTest {
             .build();
     setCurrentJwt(jwt);
 
-    UserDto userResult = userService.getCurrentUserDto(true);
+    UserDto userResult = userService.syncCurrentUserDto();
     assertEquals(userId, userResult.getId());
     assertEquals("Madonna", userResult.getFirstName());
     assertNull(userResult.getLastName());
   }
 
   @Test
-  void testGetCurrentUserDtoGivenNameEqualsFullNameClaim() {
+  void testSyncCurrentUserDtoGivenNameEqualsFullNameClaim() {
     UUID userId = UUID.randomUUID();
     Jwt jwt =
         Jwt.withTokenValue("test-token-%s".formatted(userId))
@@ -140,14 +139,14 @@ class UserServiceTest extends BaseSpringBootTest {
             .build();
     setCurrentJwt(jwt);
 
-    UserDto userResult = userService.getCurrentUserDto(true);
+    UserDto userResult = userService.syncCurrentUserDto();
     assertEquals(userId, userResult.getId());
     assertEquals("Rafael", userResult.getFirstName());
     assertEquals("Urben", userResult.getLastName());
   }
 
   @Test
-  void testGetCurrentUserDtoMissingProfileClaims() {
+  void testSyncCurrentUserDtoMissingProfileClaims() {
     UUID userId = UUID.randomUUID();
     Jwt jwt =
         Jwt.withTokenValue("test-token-%s".formatted(userId))
@@ -156,7 +155,7 @@ class UserServiceTest extends BaseSpringBootTest {
             .build();
     setCurrentJwt(jwt);
 
-    UserDto userResult = userService.getCurrentUserDto(true);
+    UserDto userResult = userService.syncCurrentUserDto();
     assertEquals(userId, userResult.getId());
     assertNull(userResult.getFirstName());
     assertNull(userResult.getLastName());
@@ -165,7 +164,7 @@ class UserServiceTest extends BaseSpringBootTest {
   }
 
   @Test
-  void testGetCurrentUserDtoTrimsClaimWhitespace() {
+  void testSyncCurrentUserDtoTrimsClaimWhitespace() {
     UUID userId = UUID.randomUUID();
     Jwt jwt =
         Jwt.withTokenValue("test-token-%s".formatted(userId))
@@ -178,7 +177,7 @@ class UserServiceTest extends BaseSpringBootTest {
             .build();
     setCurrentJwt(jwt);
 
-    UserDto userResult = userService.getCurrentUserDto(true);
+    UserDto userResult = userService.syncCurrentUserDto();
     assertEquals(userId, userResult.getId());
     assertEquals("Rafael", userResult.getFirstName());
     assertEquals("Urben", userResult.getLastName());
