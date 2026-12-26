@@ -15,7 +15,12 @@ public class UsersController implements UsersApi {
 
   @Override
   public UserDto getCurrentUser() {
-    return userService.getCurrentUserDto(true);
+    return userService.getCurrentUserDto();
+  }
+
+  @Override
+  public UserDto syncCurrentUser() {
+    return userService.syncCurrentUserDto();
   }
 
   @Override

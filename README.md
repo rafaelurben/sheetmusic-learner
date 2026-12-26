@@ -27,9 +27,6 @@ cd frontend && npm run dev
 
 The frontend should be available on http://localhost:5173. You can log in using one of the mock users below.
 
-**Known bug**: The application will show internal server errors after the first login. This is caused by a race
-condition in the backend. It will not impact the functionality.
-
 ### Dependencies
 
 - Docker including Docker Compose

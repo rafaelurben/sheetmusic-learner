@@ -7,28 +7,31 @@ import static ch.rafaelurben.sheetmusiclearner.backend.utils.JwtUtils.getJwtPrin
 import ch.rafaelurben.sheetmusiclearner.backend.api.dto.UserDto;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.BadRequestException;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.ObjectNotFoundException;
+import ch.rafaelurben.sheetmusiclearner.backend.exceptions.UserNotInitializedException;
 import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.UserMapper;
 import ch.rafaelurben.sheetmusiclearner.backend.model.User;
 import ch.rafaelurben.sheetmusiclearner.backend.repository.UserRepository;
-import java.sql.SQLException;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
-import org.springframework.resilience.annotation.Retryable;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.core.oidc.StandardClaimNames;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class UserServiceImpl implements UserService {
+
+  private static final int MAX_SYNC_ATTEMPTS = 3;
 
   private final UserMapper userMapper;
   private final UserRepository userRepository;
@@ -87,24 +90,16 @@ public class UserServiceImpl implements UserService {
   }
 
   /**
-   * Get or create a user entity from the given token.
+   * Create or update a user entity from the given JWT claims in an isolated transaction.
    *
-   * @param principal the token that is used as a source for the user data
-   * @param update enforce updating the data even if the user already exists.
-   * @return the user
+   * @param principal the JWT containing the user's claims
+   * @return the persisted user entity
    */
-  @Transactional(isolation = Isolation.READ_COMMITTED)
-  @Retryable(
-      includes = {SQLException.class},
-      maxRetries = 3)
-  protected User getOrCreateUserEntity(Jwt principal, boolean update) {
+  @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED)
+  protected User upsertUserEntity(Jwt principal) {
     UUID uuid = extractUserId(principal);
 
     Optional<User> userOptional = userRepository.findById(uuid);
-    if (!update && userOptional.isPresent()) {
-      return userOptional.get();
-    }
-
     User user = userOptional.orElseGet(() -> User.builder().id(uuid).build());
 
     ResolvedName resolvedName = resolveName(principal);
@@ -117,21 +112,55 @@ public class UserServiceImpl implements UserService {
   }
 
   @Override
-  public User getUserEntity(Authentication authentication, boolean update) {
-    Jwt principal = getJwtPrincipal(authentication);
-    return thisProxy.getOrCreateUserEntity(principal, update);
-  }
-
-  @Override
-  public User getCurrentUserEntity(boolean update) {
+  public User syncCurrentUserEntity() {
     Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-    return getUserEntity(authentication, update);
+    Jwt principal = getJwtPrincipal(authentication);
+
+    DataIntegrityViolationException lastException = null;
+    for (int attempt = 1; attempt <= MAX_SYNC_ATTEMPTS; attempt++) {
+      try {
+        return thisProxy.upsertUserEntity(principal);
+      } catch (DataIntegrityViolationException ex) {
+        log.warn(
+            "Concurrent user sync conflict for subject {} (attempt {}/{})",
+            principal.getSubject(),
+            attempt,
+            MAX_SYNC_ATTEMPTS);
+        lastException = ex;
+      }
+    }
+    throw lastException;
   }
 
   @Override
-  @Transactional
-  public UserDto getCurrentUserDto(boolean update) {
-    return userMapper.toDto(getCurrentUserEntity(update));
+  public UserDto syncCurrentUserDto() {
+    return userMapper.toDto(syncCurrentUserEntity());
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public User getUserEntity(Authentication authentication) {
+    Jwt principal = getJwtPrincipal(authentication);
+    UUID uuid = extractUserId(principal);
+    return userRepository
+        .findById(uuid)
+        .orElseThrow(
+            () ->
+                new UserNotInitializedException(
+                    "User profile is not initialized. Call POST /api/v1/users/me/sync first."));
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public User getCurrentUserEntity() {
+    Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+    return getUserEntity(authentication);
+  }
+
+  @Override
+  @Transactional(readOnly = true)
+  public UserDto getCurrentUserDto() {
+    return userMapper.toDto(getCurrentUserEntity());
   }
 
   @Override

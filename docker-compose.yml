@@ -210,6 +210,7 @@ services:
             "Description": "Client for sheetmusic-learner",
             "AllowedGrantTypes": ["authorization_code"],
             "AllowAccessTokensViaBrowser": true,
+            "AllowOfflineAccess": true,
             "RedirectUris": ["http://localhost:5173", "https://vite.local"],
             "PostLogoutRedirectUris": ["http://localhost:5173", "https://vite.local"],
             "AllowedScopes": ["openid", "profile", "email", "api"],

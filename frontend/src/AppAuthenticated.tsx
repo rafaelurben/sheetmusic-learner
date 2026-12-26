@@ -8,7 +8,8 @@ import {
 } from "@/shadcn/components/ui/sidebar.tsx";
 import { Separator } from "@/shadcn/components/ui/separator.tsx";
 import { AppSidebar } from "@/components/sidebar/AppSidebar.tsx";
-import React, { useEffect } from "react";
+import type { CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
 import PiecePageContainer from "@/pages/piece/PiecePageContainer.tsx";
 import PiecesOverviewPage from "@/pages/overview/PiecesOverviewPage.tsx";
 import RoomsOverviewPage from "@/pages/overview/RoomsOverviewPage.tsx";
@@ -28,6 +29,9 @@ import type {
   UserEventDto,
 } from "@/interfaces/async/EventDto.ts";
 import NotFoundPage from "./pages/error/NotFoundPage.tsx";
+import ErrorPage from "./pages/error/ErrorPage.tsx";
+import { Spinner } from "@/shadcn/components/ui/spinner.tsx";
+import { CloudAlertIcon, RefreshCcwIcon } from "lucide-react";
 
 const STOMP_CONNECTED_TOAST_ID = "stomp-connected";
 const STOMP_DISCONNECTED_TOAST_ID = "stomp-disconnected";
@@ -49,9 +53,60 @@ export default function AppAuthenticated() {
   const piecesApi = usePiecesApi();
   const roomsApi = useRoomsApi();
   const auth = useAuth();
+  const authRef = useRef(auth);
 
-  // Initialize store from API
   useEffect(() => {
+    authRef.current = auth;
+  }, [auth]);
+
+  const userSubject = auth.user?.profile.sub;
+  const [syncedSubject, setSyncedSubject] = useState<string | null>(null);
+  const [failedSubject, setFailedSubject] = useState<string | null>(null);
+  const [syncAttempt, setSyncAttempt] = useState(0);
+
+  const syncState: "syncing" | "synced" | "error" =
+    userSubject && syncedSubject === userSubject
+      ? "synced"
+      : userSubject && failedSubject === userSubject
+        ? "error"
+        : "syncing";
+
+  // Synchronize user in backend before firing any other REST or STOMP calls
+  useEffect(() => {
+    if (!userSubject) {
+      return;
+    }
+
+    let cancelled = false;
+
+    usersApi
+      .syncCurrentUser()
+      .then((user) => {
+        if (!cancelled) {
+          setCurrentUser(user);
+          setFailedSubject(null);
+          setSyncedSubject(userSubject);
+        }
+      })
+      .catch((error: unknown) => {
+        console.error("Failed to sync current user:", error);
+        if (!cancelled) {
+          setSyncedSubject(null);
+          setFailedSubject(userSubject);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [userSubject, syncAttempt, usersApi, setCurrentUser]);
+
+  // Initialize store from API once user is synced
+  useEffect(() => {
+    if (syncState !== "synced") {
+      return;
+    }
+
     piecesApi
       .getPieces()
       .then((pieces) => {
@@ -72,6 +127,7 @@ export default function AppAuthenticated() {
         markRoomsLoaded();
       });
   }, [
+    syncState,
     setPieces,
     setRooms,
     markPiecesLoaded,
@@ -83,6 +139,10 @@ export default function AppAuthenticated() {
 
   // Global subscriptions
   useEffect(() => {
+    if (syncState !== "synced") {
+      return;
+    }
+
     const generalHandlerId = stompService.addSubscription(
       "/topic/general",
       (event) => {
@@ -126,49 +186,39 @@ export default function AppAuthenticated() {
         userNotificationHandlerId,
       );
     };
-  }, [applyGeneralEvent, applyUserPermissionEvent]);
+  }, [syncState, applyGeneralEvent, applyUserPermissionEvent]);
 
-  // Connect to WebSocket when authenticated
+  // Connect to WebSocket once user is synced (reads latest token dynamically on reconnect)
   useEffect(() => {
-    if (auth.isAuthenticated && auth.user?.access_token) {
-      console.log("Setting up WebSocket connection...");
-      stompService.connect(auth.user.access_token, {
-        onConnect: () => {
-          setConnected(true);
-        },
-        onDisconnect: () => {
-          setConnected(false);
-        },
-        onWebSocketError: () => {
-          setConnected(false);
-        },
-        onWebSocketClose: () => {
-          setConnected(false);
-        },
-        onStompError: () => {
-          setConnected(false);
-        },
-      });
-
-      // Cleanup function
-      return () => {
-        console.log("Cleaning up WebSocket connection...");
-        void stompService.disconnect();
-      };
+    if (syncState !== "synced" || !auth.isAuthenticated) {
+      return;
     }
-  }, [auth.isAuthenticated, auth.user?.access_token, setConnected]);
 
-  // Call users API when authenticated (to ensure user exists in database)
-  useEffect(() => {
-    if (auth.isAuthenticated && auth.user?.access_token) {
-      usersApi
-        .getCurrentUser()
-        .then(setCurrentUser)
-        .catch((error: unknown) => {
-          console.error("Failed to fetch current user:", error);
-        });
-    }
-  }, [auth.isAuthenticated, auth.user?.access_token, usersApi, setCurrentUser]);
+    console.log("Setting up WebSocket connection...");
+    stompService.connect(() => authRef.current.user?.access_token, {
+      onConnect: () => {
+        setConnected(true);
+      },
+      onDisconnect: () => {
+        setConnected(false);
+      },
+      onWebSocketError: () => {
+        setConnected(false);
+      },
+      onWebSocketClose: () => {
+        setConnected(false);
+      },
+      onStompError: () => {
+        setConnected(false);
+      },
+    });
+
+    // Cleanup function
+    return () => {
+      console.log("Cleaning up WebSocket connection...");
+      void stompService.disconnect();
+    };
+  }, [syncState, auth.isAuthenticated, setConnected]);
 
   // Show toast on connection state changes
   useEffect(() => {
@@ -187,6 +237,33 @@ export default function AppAuthenticated() {
     }
   }, [connected]);
 
+  if (syncState === "syncing") {
+    return (
+      <div className="bg-background flex min-h-svh w-full flex-col items-center justify-center gap-3 p-6">
+        <Spinner className="size-6" />
+        <p className="text-sm text-muted-foreground">
+          Initializing your session...
+        </p>
+      </div>
+    );
+  }
+
+  if (syncState === "error") {
+    return (
+      <ErrorPage
+        title="Failed to initialize user"
+        description="Could not synchronize your user profile with the backend. Please try again."
+        icon={<CloudAlertIcon />}
+        action={() => {
+          setFailedSubject(null);
+          setSyncAttempt((attempt) => attempt + 1);
+        }}
+        actionLabel="Retry"
+        actionIcon={<RefreshCcwIcon />}
+      />
+    );
+  }
+
   return (
     <div className="bg-background flex min-h-svh flex-col items-center justify-center gap-6">
       <SidebarProvider
@@ -194,7 +271,7 @@ export default function AppAuthenticated() {
         style={
           {
             "--sidebar-width": "19rem",
-          } as React.CSSProperties
+          } as CSSProperties
         }
       >
         <AppSidebar />

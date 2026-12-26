@@ -3,6 +3,10 @@ import { Configuration, PublicApi } from "@/api/generated/openapi";
 
 let config: AppConfig | null = null;
 
+export function getConfig(): AppConfig | null {
+  return config;
+}
+
 export async function loadConfig(): Promise<AppConfig> {
   if (config) return config;
 

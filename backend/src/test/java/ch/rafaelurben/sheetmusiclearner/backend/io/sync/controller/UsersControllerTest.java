@@ -3,8 +3,10 @@ package ch.rafaelurben.sheetmusiclearner.backend.io.sync.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import ch.rafaelurben.sheetmusiclearner.backend.api.dto.UserDto;
+import ch.rafaelurben.sheetmusiclearner.backend.exceptions.UserNotInitializedException;
 import ch.rafaelurben.sheetmusiclearner.backend.model.User;
 import ch.rafaelurben.sheetmusiclearner.backend.repository.UserRepository;
 import ch.rafaelurben.sheetmusiclearner.backend.testsupport.BaseSpringBootTest;
@@ -31,7 +33,7 @@ class UsersControllerTest extends BaseSpringBootTest {
   }
 
   @Test
-  void testGetCurrentUserWithMissingProfileClaims() {
+  void testGetCurrentUserUninitializedThrows() {
     UUID userId = UUID.randomUUID();
     Jwt jwt =
         Jwt.withTokenValue("test-token-%s".formatted(userId))
@@ -40,17 +42,33 @@ class UsersControllerTest extends BaseSpringBootTest {
             .build();
     setCurrentJwt(jwt);
 
-    UserDto result = usersController.getCurrentUser();
+    assertThrows(UserNotInitializedException.class, () -> usersController.getCurrentUser());
+  }
+
+  @Test
+  void testSyncCurrentUserWithMissingProfileClaims() {
+    UUID userId = UUID.randomUUID();
+    Jwt jwt =
+        Jwt.withTokenValue("test-token-%s".formatted(userId))
+            .header("alg", "none")
+            .claim(StandardClaimNames.SUB, userId.toString())
+            .build();
+    setCurrentJwt(jwt);
+
+    UserDto result = usersController.syncCurrentUser();
 
     assertEquals(userId, result.getId());
     assertNull(result.getFirstName());
     assertNull(result.getLastName());
     assertNull(result.getEmail());
     assertNull(result.getAvatarUrl());
+
+    UserDto fetched = usersController.getCurrentUser();
+    assertEquals(userId, fetched.getId());
   }
 
   @Test
-  void testGetCurrentUserWithNameOnlyClaim() {
+  void testSyncCurrentUserWithNameOnlyClaim() {
     UUID userId = UUID.randomUUID();
     String email = "%s@example.test".formatted(userId);
     String picture = "https://example.test/avatar/%s".formatted(userId);
@@ -64,7 +82,7 @@ class UsersControllerTest extends BaseSpringBootTest {
             .build();
     setCurrentJwt(jwt);
 
-    UserDto result = usersController.getCurrentUser();
+    UserDto result = usersController.syncCurrentUser();
 
     assertEquals(userId, result.getId());
     assertEquals("Rafael", result.getFirstName());

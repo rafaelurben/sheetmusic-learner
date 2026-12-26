@@ -9,46 +9,39 @@ import org.springframework.security.core.Authentication;
 public interface UserService {
 
   /**
-   * Gets the current user entity. Will be created from the JWT if it does not exist yet.
+   * Creates or updates the current user entity from the JWT claims.
    *
-   * @param update Force an update of the user entity from the JWT.
+   * @return the synchronized user entity
    */
-  User getCurrentUserEntity(boolean update);
+  User syncCurrentUserEntity();
 
   /**
-   * Shorthand for {@link #getCurrentUserEntity(boolean)} with {@code update} set to {@code false}.
-   */
-  default User getCurrentUserEntity() {
-    return getCurrentUserEntity(false);
-  }
-
-  /**
-   * Gets the user entity for the specified {@link Authentication}. Will be created from the JWT if
-   * it does not exist yet.
+   * Creates or updates the current user from the JWT claims and returns the DTO.
    *
-   * @param update Force an update of the user entity from the JWT.
+   * @return the synchronized user DTO
    */
-  User getUserEntity(Authentication authentication, boolean update);
+  UserDto syncCurrentUserDto();
 
   /**
-   * Shorthand for {@link #getUserEntity(Authentication, boolean)} with {@code update} set to {@code
-   * false}.
+   * Gets the current user entity. Throws {@link
+   * ch.rafaelurben.sheetmusiclearner.backend.exceptions.UserNotInitializedException} if the user
+   * does not exist yet.
    */
-  default User getUserEntity(Authentication authentication) {
-    return getUserEntity(authentication, false);
-  }
+  User getCurrentUserEntity();
 
   /**
-   * Gets the current user DTO. Will be created from the JWT if it does not exist yet.
-   *
-   * @param update Force an update of the user entity from the JWT.
+   * Gets the user entity for the specified {@link Authentication}. Throws {@link
+   * ch.rafaelurben.sheetmusiclearner.backend.exceptions.UserNotInitializedException} if the user
+   * does not exist yet.
    */
-  UserDto getCurrentUserDto(boolean update);
+  User getUserEntity(Authentication authentication);
 
-  /** Shorthand for {@link #getCurrentUserDto(boolean)} with {@code update} set to {@code false}. */
-  default UserDto getCurrentUserDto() {
-    return getCurrentUserDto(false);
-  }
+  /**
+   * Gets the current user DTO. Throws {@link
+   * ch.rafaelurben.sheetmusiclearner.backend.exceptions.UserNotInitializedException} if the user
+   * does not exist yet.
+   */
+  UserDto getCurrentUserDto();
 
   UserDto getUserDtoByEmail(String email);
 }
