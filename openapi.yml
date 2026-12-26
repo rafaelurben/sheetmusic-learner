@@ -345,6 +345,154 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
+  /api/v1/admin/users:
+    get:
+      summary: List all users (admin)
+      operationId: adminGetUsers
+      tags:
+        - admin
+      responses:
+        '200':
+          description: List of all users
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UserDto'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/admin/pieces:
+    get:
+      summary: List all pieces (admin)
+      operationId: adminGetPieces
+      tags:
+        - admin
+      responses:
+        '200':
+          description: List of all pieces
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PieceMetadataDto'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/admin/pieces/restorable:
+    get:
+      summary: List all restorable (deleted) pieces (admin)
+      operationId: adminGetRestorablePieces
+      tags:
+        - admin
+      responses:
+        '200':
+          description: List of restorable pieces
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RestorablePieceDto'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/admin/pieces/{id}/restore:
+    post:
+      summary: Restore a deleted piece (admin)
+      operationId: adminRestorePiece
+      tags:
+        - admin
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: Restored piece
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PieceMetadataDto'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/admin/rooms:
+    get:
+      summary: List all rooms (admin)
+      operationId: adminGetRooms
+      tags:
+        - admin
+      responses:
+        '200':
+          description: List of all rooms
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RoomMetadataDto'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/admin/rooms/restorable:
+    get:
+      summary: List all restorable (deleted) rooms (admin)
+      operationId: adminGetRestorableRooms
+      tags:
+        - admin
+      responses:
+        '200':
+          description: List of restorable rooms
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RestorableRoomDto'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /api/v1/admin/rooms/{id}/restore:
+    post:
+      summary: Restore a deleted room (admin)
+      operationId: adminRestoreRoom
+      tags:
+        - admin
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: Restored room
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoomMetadataDto'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
 components:
   parameters:
     id:
@@ -683,7 +831,7 @@ components:
 
     RevisionKind:
       type: string
-      enum: [ DEFAULT, REVERT ]
+      enum: [ DEFAULT, REVERT, RESTORE ]
 
     PieceHistoryRevisionDto:
       type: object
@@ -698,6 +846,59 @@ components:
         revisionKind:
           $ref: '#/components/schemas/RevisionKind'
       required: [ revisionId, user, timestamp, revisionKind ]
+
+    RestorablePieceDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        composer:
+          type: string
+        year:
+          type: string
+        difficulty:
+          type: string
+        isPublic:
+          type: boolean
+        isDiscoverable:
+          type: boolean
+        deletedAt:
+          type: string
+          format: timestamp
+        deletedBy:
+          $ref: '#/components/schemas/UserDto'
+        revisionId:
+          type: integer
+      required: [ id, title, composer, year, difficulty, isPublic, isDiscoverable, deletedAt, revisionId ]
+
+    RestorableRoomDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        pieceId:
+          type:
+            - string
+            - 'null'
+          format: uuid
+        isPublic:
+          type: boolean
+        isDiscoverable:
+          type: boolean
+        deletedAt:
+          type: string
+          format: timestamp
+        deletedBy:
+          $ref: '#/components/schemas/UserDto'
+        revisionId:
+          type: integer
+      required: [ id, title, isPublic, isDiscoverable, deletedAt, revisionId ]
 
   securitySchemes:
     bearerAuth:

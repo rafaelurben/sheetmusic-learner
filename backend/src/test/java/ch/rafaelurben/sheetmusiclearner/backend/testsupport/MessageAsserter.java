@@ -4,6 +4,7 @@ package ch.rafaelurben.sheetmusiclearner.backend.testsupport;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 
@@ -68,7 +69,15 @@ public final class MessageAsserter {
 
   public <T> void assertSendToUser(
       final UUID expectedUserId, final Class<T> expectedType, final Consumer<T> assertions) {
-    verify(messagingService)
+    assertSendToUser(expectedUserId, 1, expectedType, assertions);
+  }
+
+  public <T> void assertSendToUser(
+      final UUID expectedUserId,
+      final int expectedTimes,
+      final Class<T> expectedType,
+      final Consumer<T> assertions) {
+    verify(messagingService, times(expectedTimes))
         .sendToUser(eq(expectedUserId), argThat(matchEventEntry(expectedType, assertions)));
   }
 

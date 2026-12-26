@@ -11,6 +11,7 @@ import ch.rafaelurben.sheetmusiclearner.backend.service.RoomService;
 import ch.rafaelurben.sheetmusiclearner.backend.service.RoomUserService;
 import ch.rafaelurben.sheetmusiclearner.backend.service.UserService;
 import ch.rafaelurben.sheetmusiclearner.backend.testsupport.TestUsers;
+import ch.rafaelurben.sheetmusiclearner.backend.utils.JwtUtils;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
@@ -33,7 +34,12 @@ class WebSocketAuthChannelInterceptorTest {
 
   private final WebSocketAuthChannelInterceptor interceptor =
       new WebSocketAuthChannelInterceptor(
-          jwtDecoder, pieceService, roomService, roomUserService, userService);
+          jwtDecoder,
+          JwtUtils.createJwtAuthenticationConverter(),
+          pieceService,
+          roomService,
+          roomUserService,
+          userService);
 
   private Message<byte[]> createSubscribeMessage(String destination, Authentication auth) {
     StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.SUBSCRIBE);

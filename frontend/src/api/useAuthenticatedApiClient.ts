@@ -5,6 +5,7 @@
 import { useEffect, useMemo } from "react";
 import { useAuth, type AuthContextProps } from "react-oidc-context";
 import {
+  AdminApi,
   BaseAPI,
   Configuration,
   PiecesApi,
@@ -118,4 +119,8 @@ export function usePiecesApi() {
 
 export function useRoomsApi() {
   return useAuthenticatedApiClient(RoomsApi);
+}
+
+export function useAdminApi() {
+  return useAuthenticatedApiClient(AdminApi);
 }

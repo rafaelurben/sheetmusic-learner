@@ -6,6 +6,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { User } from "oidc-client-ts";
 import {
   getReturnToFromUser,
+  getUserRoles,
+  isAdminUser,
   markAutoLoginAttempted,
   markManualLogout,
   markSessionActive,
@@ -89,6 +91,43 @@ describe("authUtils", () => {
       await startLogout({ signoutRedirect });
       expect(shouldAutoLogin()).toBe(false);
       expect(signoutRedirect).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("getUserRoles and isAdminUser", () => {
+    function createJwt(payload: Record<string, unknown>): string {
+      const header = btoa(JSON.stringify({ alg: "none" }));
+      const body = btoa(JSON.stringify(payload));
+      return `${header}.${body}.sig`;
+    }
+
+    it("extracts roles from profile array claim", () => {
+      const user = { profile: { roles: ["ADMIN", "USER"] } } as unknown as User;
+      expect(getUserRoles(user)).toEqual(["ADMIN", "USER"]);
+      expect(isAdminUser(user)).toBe(true);
+    });
+
+    it("extracts roles from profile string claim", () => {
+      const user = { profile: { roles: "ADMIN" } } as unknown as User;
+      expect(getUserRoles(user)).toEqual(["ADMIN"]);
+      expect(isAdminUser(user)).toBe(true);
+    });
+
+    it("falls back to access token JWT payload when profile omits roles", () => {
+      const user = {
+        profile: { sub: "123" },
+        access_token: createJwt({ sub: "123", roles: ["ADMIN"] }),
+      } as unknown as User;
+      expect(getUserRoles(user)).toEqual(["ADMIN"]);
+      expect(isAdminUser(user)).toBe(true);
+    });
+
+    it("returns false for non-admin or missing user", () => {
+      expect(isAdminUser(undefined)).toBe(false);
+      expect(isAdminUser(null)).toBe(false);
+      expect(
+        isAdminUser({ profile: { roles: ["USER"] } } as unknown as User),
+      ).toBe(false);
     });
   });
 });

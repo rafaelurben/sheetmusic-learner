@@ -22,6 +22,8 @@ const staticSegmentLabelMap: Record<string, string> = {
   rooms: "Rooms",
   pieces: "Pieces",
   debug: "Debug",
+  admin: "Admin",
+  users: "Users",
 };
 
 export default function AppBreadcrumbs() {

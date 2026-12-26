@@ -41,8 +41,7 @@ public class WebSocketAuthChannelInterceptor implements ChannelInterceptor {
   private static final String TOKEN_HEADER_PREFIX = "Bearer ";
 
   private final JwtDecoder jwtDecoder;
-  private final JwtAuthenticationConverter jwtAuthenticationConverter =
-      new JwtAuthenticationConverter();
+  private final JwtAuthenticationConverter jwtAuthenticationConverter;
 
   @Lazy private final PieceService pieceService;
   @Lazy private final RoomService roomService;

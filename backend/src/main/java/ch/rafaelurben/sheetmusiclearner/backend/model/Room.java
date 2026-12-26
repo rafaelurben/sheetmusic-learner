@@ -23,9 +23,7 @@ import org.hibernate.envers.NotAudited;
 @Builder
 public non-sealed class Room extends BaseEntity implements Permissible<RoomPermission> {
 
-  @Id
-  @GeneratedValue(strategy = GenerationType.UUID)
-  private UUID id;
+  @Id @AssignedOrGeneratedUuid private UUID id;
 
   // Metadata
 

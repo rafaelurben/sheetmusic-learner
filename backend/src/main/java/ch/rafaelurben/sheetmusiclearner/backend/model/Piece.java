@@ -21,9 +21,7 @@ import org.hibernate.envers.NotAudited;
 @Builder
 public non-sealed class Piece extends BaseEntity implements Permissible<PiecePermission> {
 
-  @Id
-  @GeneratedValue(strategy = GenerationType.UUID)
-  private UUID id;
+  @Id @AssignedOrGeneratedUuid private UUID id;
 
   // Metadata
 

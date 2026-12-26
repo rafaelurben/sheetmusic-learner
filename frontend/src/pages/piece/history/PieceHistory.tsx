@@ -166,6 +166,15 @@ export default function PieceHistory({ isOpen, pieceId }: Readonly<Props>) {
                     Revert
                   </Badge>
                 )}
+                {revision.revisionKind === "RESTORE" && (
+                  <Badge
+                    className="ms-1"
+                    variant="secondary"
+                    title="This revision was created by restoring a deleted piece."
+                  >
+                    Restore
+                  </Badge>
+                )}
               </div>
               <div className="text-sm text-muted-foreground">
                 {revision.user.firstName} {revision.user.lastName}
