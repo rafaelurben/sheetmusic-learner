@@ -65,7 +65,15 @@ services:
               "given_name",
               "family_name",
               "email",
-              "picture"
+              "picture",
+              "roles"
+            ]
+          },
+          {
+            "Name": "roles",
+            "DisplayName": "User roles",
+            "UserClaims": [
+              "roles"
             ]
           }
         ]
@@ -102,6 +110,11 @@ services:
                 "Type": "picture",
                 "Value": "https://gravatar.com/avatar/90e29427623a42a3fa5ad85e60959c8d?s=128&d=initials&initials=RU",
                 "ValueType": "string"
+              },
+              {
+                "Type": "roles",
+                "Value": "[\"ADMIN\"]",
+                "ValueType": "json"
               }
             ]
           },
@@ -213,7 +226,7 @@ services:
             "AllowOfflineAccess": true,
             "RedirectUris": ["http://localhost:5173", "https://vite.local"],
             "PostLogoutRedirectUris": ["http://localhost:5173", "https://vite.local"],
-            "AllowedScopes": ["openid", "profile", "email", "api"],
+            "AllowedScopes": ["openid", "profile", "email", "roles", "api"],
             "AlwaysIncludeUserClaimsInIdToken": true,
             "AlwaysSendClientClaims": true,
             "RequirePkce": true,

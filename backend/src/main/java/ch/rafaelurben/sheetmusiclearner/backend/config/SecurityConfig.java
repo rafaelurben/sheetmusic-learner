@@ -1,8 +1,7 @@
 /* (C) 2026 - Rafael Urben */
 package ch.rafaelurben.sheetmusiclearner.backend.config;
 
-import static org.springframework.security.config.Customizer.withDefaults;
-
+import ch.rafaelurben.sheetmusiclearner.backend.utils.JwtUtils;
 import java.time.Duration;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -10,10 +9,12 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.client.RestOperations;
 import org.springframework.web.client.RestTemplate;
@@ -21,15 +22,23 @@ import org.springframework.web.client.RestTemplate;
 /** Security config for REST endpoints. */
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 @Slf4j
 public class SecurityConfig {
   @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}")
   private String issuerUri;
 
   @Bean
-  public SecurityFilterChain filterChain(HttpSecurity http) {
+  public JwtAuthenticationConverter jwtAuthenticationConverter() {
+    return JwtUtils.createJwtAuthenticationConverter();
+  }
+
+  @Bean
+  public SecurityFilterChain filterChain(
+      HttpSecurity http, JwtAuthenticationConverter jwtAuthenticationConverter) {
     http.csrf(csrf -> csrf.ignoringRequestMatchers("/ws"))
-        .oauth2ResourceServer(oauth2 -> oauth2.jwt(withDefaults()))
+        .oauth2ResourceServer(
+            oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)))
         .authorizeHttpRequests(
             auth ->
                 auth.requestMatchers("/api/v1/public/frontend-config")
@@ -38,6 +47,8 @@ public class SecurityConfig {
                     .permitAll()
                     .requestMatchers("/ws") // HTTP upgrade allowed, JWT validated in STOMP CONNECT
                     .permitAll()
+                    .requestMatchers("/api/v1/admin/**")
+                    .hasRole(JwtUtils.ROLE_ADMIN)
                     .anyRequest()
                     .authenticated());
     return http.build();

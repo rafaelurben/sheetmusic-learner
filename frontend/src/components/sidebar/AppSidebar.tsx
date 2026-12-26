@@ -1,4 +1,4 @@
-import { MoreHorizontal, Music2Icon, PlusIcon } from "lucide-react";
+import { MoreHorizontal, Music2Icon, PlusIcon, ShieldIcon } from "lucide-react";
 
 import {
   Sidebar,
@@ -19,6 +19,7 @@ import { CreateRoomDialog } from "@/components/dialogs/CreateRoomDialog.tsx";
 import { CreatePieceDialog } from "@/components/dialogs/CreatePieceDialog.tsx";
 
 import { useMainStore } from "@/zustand/mainStore.ts";
+import { useIsAdmin } from "@/service/hooks.ts";
 import { type ComponentProps, useMemo, useState } from "react";
 
 const MAX_SIDEBAR_ITEMS = 5;
@@ -29,6 +30,7 @@ function sort<T extends { title: string }>(objects: T[]): T[] {
 
 export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
   const auth = useAuth();
+  const isAdmin = useIsAdmin();
   const piecesRecord = useMainStore((state) => state.pieces);
   const roomsRecord = useMainStore((state) => state.rooms);
   const isConnected = useMainStore((state) => state.connected);
@@ -170,6 +172,21 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
             ) : null}
           </SidebarMenu>
         </SidebarGroup>
+        {isAdmin ? (
+          <SidebarGroup>
+            <SidebarGroupLabel>Administration</SidebarGroupLabel>
+            <SidebarMenu className="gap-2">
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild>
+                  <NavLink to="/admin" className="font-medium">
+                    <ShieldIcon className="size-4" />
+                    <span>Admin</span>
+                  </NavLink>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroup>
+        ) : null}
       </SidebarContent>
       <SidebarFooter>
         <NavUser

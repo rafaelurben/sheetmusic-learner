@@ -15,7 +15,7 @@ app:
   oidc:
     client-id: test-client
     issuer: http://localhost/test-issuer
-    scope: openid profile email api
+    scope: openid profile email roles api
   s3:
     endpoint-override: http://localhost:9000
     public-base-url: http://localhost:9000/test-bucket

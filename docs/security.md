@@ -18,7 +18,21 @@ event) if the user has not been initialized yet.
 
 ## Authorization
 
-There is no global authorization like e.g. admin or user roles.
+### Global Admin Role
+
+The application supports an `ADMIN` role obtained exclusively from the OIDC `roles` claim (`"roles": ["ADMIN"]`,
+requested via the `roles` scope). The admin role is **never persisted in the database**.
+
+- **Backend**: `JwtUtils.createJwtAuthenticationConverter()` maps entries from the JWT `roles` claim to
+  `ROLE_<role>` Spring Security authorities (e.g. `ROLE_ADMIN`). All `/api/v1/admin/**` endpoints require `ROLE_ADMIN`
+  at both the HTTP security filter chain (`SecurityConfig`) and method level (`@PreAuthorize("hasRole('ADMIN')")`).
+- **Scope**: Admin privileges are scoped strictly to `/api/v1/admin/**` (listing all users/pieces/rooms and listing or
+  restoring deleted pieces/rooms). Regular piece and room endpoints continue to enforce per-resource ACLs.
+- **Frontend**: Admin routes (`/admin/*`) are lazily loaded and guarded by the `ADMIN` claim; the Admin sidebar link
+  is only shown when the current user holds the `ADMIN` role.
+
+### Resource Permissions (ACL)
+
 Every user can create pieces and rooms.
 Both pieces and rooms share a generic ACL (access control list) backed by `Permission` (`TABLE_PER_CLASS`:
 `piece_permissions` and `room_permissions`) defining which users have access and what role they hold (`OWNER`, `EDITOR`,

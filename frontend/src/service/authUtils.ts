@@ -8,6 +8,62 @@ import type { AuthContextProps } from "react-oidc-context";
 const SESSION_STATE_KEY = "sml_session_state";
 const AUTO_LOGIN_ATTEMPTED_KEY = "sml_auto_login_attempted";
 
+export const ADMIN_ROLE = "ADMIN";
+
+function extractRolesFromRecord(
+  record: Record<string, unknown> | undefined,
+): string[] {
+  const rawRoles = record?.roles;
+  if (Array.isArray(rawRoles)) {
+    return rawRoles
+      .filter((role): role is string => typeof role === "string")
+      .map((role) => role.trim())
+      .filter((role) => role.length > 0);
+  }
+  if (typeof rawRoles === "string") {
+    const trimmed = rawRoles.trim();
+    return trimmed.length > 0 ? [trimmed] : [];
+  }
+  return [];
+}
+
+function decodeJwtPayload(token?: string): Record<string, unknown> | undefined {
+  if (!token) {
+    return undefined;
+  }
+  const parts = token.split(".");
+  if (parts.length < 2) {
+    return undefined;
+  }
+  try {
+    const base64 = parts[1].replaceAll("-", "+").replaceAll("_", "/");
+    const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
+    const json = globalThis.atob(padded);
+    const parsed: unknown = JSON.parse(json);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
+    }
+  } catch {
+    // Ignore malformed or opaque access tokens
+  }
+  return undefined;
+}
+
+export function getUserRoles(user?: User | null): string[] {
+  if (!user) {
+    return [];
+  }
+  const profileRoles = extractRolesFromRecord(user.profile);
+  if (profileRoles.length > 0) {
+    return profileRoles;
+  }
+  return extractRolesFromRecord(decodeJwtPayload(user.access_token));
+}
+
+export function isAdminUser(user?: User | null): boolean {
+  return getUserRoles(user).includes(ADMIN_ROLE);
+}
+
 export interface AuthRedirectState {
   returnTo?: string;
 }
