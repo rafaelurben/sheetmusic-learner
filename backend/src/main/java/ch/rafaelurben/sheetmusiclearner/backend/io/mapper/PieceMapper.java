@@ -40,7 +40,6 @@ public interface PieceMapper {
   @Mapping(target = "isDiscoverable", ignore = true)
   @Mapping(target = "scoreSheets", ignore = true)
   @Mapping(target = "structure", ignore = true)
-  @Mapping(target = "sections", ignore = true)
   @Mapping(target = "permissions", ignore = true)
   @Mapping(target = "timestampCreated", ignore = true)
   @Mapping(target = "timestampUpdated", ignore = true)

@@ -6,12 +6,10 @@ import ch.rafaelurben.sheetmusiclearner.backend.config.auditing.AuditRevisionLis
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.PieceHistoryRevertedEvent;
 import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.PieceMapper;
 import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.ScoreSheetMapper;
-import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.SectionMapper;
 import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.UserMapper;
 import ch.rafaelurben.sheetmusiclearner.backend.model.Piece;
 import ch.rafaelurben.sheetmusiclearner.backend.model.PieceStructure;
 import ch.rafaelurben.sheetmusiclearner.backend.model.ScoreSheet;
-import ch.rafaelurben.sheetmusiclearner.backend.model.Section;
 import ch.rafaelurben.sheetmusiclearner.backend.model.User;
 import ch.rafaelurben.sheetmusiclearner.backend.model.auditing.AuditRevisionEntry;
 import ch.rafaelurben.sheetmusiclearner.backend.model.structure.PieceStructureDocument;
@@ -43,7 +41,6 @@ public class PieceHistoryServiceImpl implements PieceHistoryService {
   private final MessagingService messagingService;
   private final PieceService pieceService;
   private final ScoreSheetMapper scoreSheetMapper;
-  private final SectionMapper sectionMapper;
 
   private List<PieceHistoryRevisionDto> loadHistoryRevisions(final UUID pieceId) {
     AuditReader auditReader = AuditReaderFactory.get(entityManager);
@@ -128,9 +125,8 @@ public class PieceHistoryServiceImpl implements PieceHistoryService {
     }
 
     try {
-      // Clear sections and scoresheets
+      // Clear scoresheets
       currentPiece.getScoreSheets().clear();
-      currentPiece.getSections().clear();
 
       // Restore scoresheets
       Map<UUID, ScoreSheet> restoredScoreSheetByHistoricalId = new HashMap<>();
@@ -140,19 +136,6 @@ public class PieceHistoryServiceImpl implements PieceHistoryService {
         newScoreSheet.setPiece(currentPiece);
         currentPiece.getScoreSheets().add(newScoreSheet);
         restoredScoreSheetByHistoricalId.put(historicalScoreSheet.getId(), newScoreSheet);
-      }
-
-      // Restore sections (legacy)
-      for (Section historicalSection : historicalPiece.getSections()) {
-        Section newSection = new Section();
-        sectionMapper.updateFromHistoricalVersion(newSection, historicalSection);
-        newSection.setPiece(currentPiece);
-        if (historicalSection.getScoreSheet() != null) {
-          ScoreSheet restoredScoreSheet =
-              restoredScoreSheetByHistoricalId.get(historicalSection.getScoreSheet().getId());
-          newSection.setScoreSheet(restoredScoreSheet);
-        }
-        currentPiece.getSections().add(newSection);
       }
 
       // Finish metadata update and flush so restored score sheets receive generated IDs

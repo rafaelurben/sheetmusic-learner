@@ -27,3 +27,5 @@ databaseChangeLog:
       file: db/changelog/2026-12-25-01-generic-permissions-and-discoverable.yaml
   - include:
       file: db/changelog/2026-12-26-01-piece-structures.yaml
+  - include:
+      file: db/changelog/2026-12-26-02-drop-legacy-sections.yaml

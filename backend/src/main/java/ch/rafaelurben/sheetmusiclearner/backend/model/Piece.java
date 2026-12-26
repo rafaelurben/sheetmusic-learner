@@ -66,10 +66,6 @@ public non-sealed class Piece extends BaseEntity implements Permissible<PiecePer
       fetch = FetchType.LAZY)
   private PieceStructure structure;
 
-  @OneToMany(mappedBy = Section.Fields.piece, cascade = CascadeType.ALL, orphanRemoval = true)
-  @OrderBy("position ASC")
-  private List<Section> sections;
-
   @NotAudited
   @OneToMany(
       mappedBy = PiecePermission.Fields.piece,

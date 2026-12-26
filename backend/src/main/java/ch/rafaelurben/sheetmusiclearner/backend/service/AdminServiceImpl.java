@@ -16,7 +16,6 @@ import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.GeneralRoomNo
 import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.PieceMapper;
 import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.RoomMapper;
 import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.ScoreSheetMapper;
-import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.SectionMapper;
 import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.UserMapper;
 import ch.rafaelurben.sheetmusiclearner.backend.model.Piece;
 import ch.rafaelurben.sheetmusiclearner.backend.model.PiecePermission;
@@ -24,7 +23,6 @@ import ch.rafaelurben.sheetmusiclearner.backend.model.PieceStructure;
 import ch.rafaelurben.sheetmusiclearner.backend.model.Room;
 import ch.rafaelurben.sheetmusiclearner.backend.model.RoomPermission;
 import ch.rafaelurben.sheetmusiclearner.backend.model.ScoreSheet;
-import ch.rafaelurben.sheetmusiclearner.backend.model.Section;
 import ch.rafaelurben.sheetmusiclearner.backend.model.User;
 import ch.rafaelurben.sheetmusiclearner.backend.model.auditing.AuditRevisionEntry;
 import ch.rafaelurben.sheetmusiclearner.backend.model.structure.PieceStructureDocument;
@@ -66,7 +64,6 @@ public class AdminServiceImpl implements AdminService {
   private final PieceMapper pieceMapper;
   private final RoomMapper roomMapper;
   private final ScoreSheetMapper scoreSheetMapper;
-  private final SectionMapper sectionMapper;
   private final MessagingService messagingService;
   private final EntityManager entityManager;
 
@@ -252,7 +249,6 @@ public class AdminServiceImpl implements AdminService {
               .isPublic(historicalPiece.isPublic())
               .isDiscoverable(historicalPiece.isDiscoverable())
               .scoreSheets(new ArrayList<>())
-              .sections(new ArrayList<>())
               .permissions(new ArrayList<>())
               .build();
 
@@ -265,20 +261,6 @@ public class AdminServiceImpl implements AdminService {
           newSheet.setPiece(restoredPiece);
           restoredPiece.getScoreSheets().add(newSheet);
           restoredScoreSheetsByOldId.put(historicalSheet.getId(), newSheet);
-        }
-      }
-
-      // Restore sections
-      if (historicalPiece.getSections() != null) {
-        for (Section historicalSection : historicalPiece.getSections()) {
-          Section newSection = new Section();
-          sectionMapper.updateFromHistoricalVersion(newSection, historicalSection);
-          newSection.setPiece(restoredPiece);
-          if (historicalSection.getScoreSheet() != null) {
-            newSection.setScoreSheet(
-                restoredScoreSheetsByOldId.get(historicalSection.getScoreSheet().getId()));
-          }
-          restoredPiece.getSections().add(newSection);
         }
       }
 
