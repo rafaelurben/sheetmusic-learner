@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { PlusIcon } from "lucide-react";
+import { Link } from "react-router-dom";
+import { ArrowRightIcon, PlusIcon } from "lucide-react";
 import { usePageTitle } from "@/zustand/pageTitleStore.ts";
 import { useMainStore } from "@/zustand/mainStore.ts";
 import SearchableObjectList from "@/components/home/SearchableObjectList.tsx";
@@ -54,17 +55,25 @@ export default function Home() {
         ]}
         toPath={(piece) => `/pieces/${piece.id}`}
         headerAction={
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-6"
-            onClick={() => {
-              setIsCreatingPiece(true);
-            }}
-            aria-label="Create piece"
-          >
-            <PlusIcon className="size-4" />
-          </Button>
+          <div className="flex items-center gap-1">
+            <Button variant="ghost" size="sm" asChild>
+              <Link to="/pieces">
+                View all
+                <ArrowRightIcon className="size-3.5" />
+              </Link>
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-6"
+              onClick={() => {
+                setIsCreatingPiece(true);
+              }}
+              aria-label="Create piece"
+            >
+              <PlusIcon className="size-4" />
+            </Button>
+          </div>
         }
       />
 
@@ -77,17 +86,25 @@ export default function Home() {
         searchKeys={[]}
         toPath={(room) => `/rooms/${room.id}`}
         headerAction={
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-6"
-            onClick={() => {
-              setIsCreatingRoom(true);
-            }}
-            aria-label="Create room"
-          >
-            <PlusIcon className="size-4" />
-          </Button>
+          <div className="flex items-center gap-1">
+            <Button variant="ghost" size="sm" asChild>
+              <Link to="/rooms">
+                View all
+                <ArrowRightIcon className="size-3.5" />
+              </Link>
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-6"
+              onClick={() => {
+                setIsCreatingRoom(true);
+              }}
+              aria-label="Create room"
+            >
+              <PlusIcon className="size-4" />
+            </Button>
+          </div>
         }
       />
 

@@ -1,6 +1,7 @@
 /* (C) 2026 - Rafael Urben */
 package ch.rafaelurben.sheetmusiclearner.backend.io.mapper;
 
+import ch.rafaelurben.sheetmusiclearner.backend.api.dto.PermissionType;
 import ch.rafaelurben.sheetmusiclearner.backend.api.dto.PieceCreateRequestDto;
 import ch.rafaelurben.sheetmusiclearner.backend.api.dto.PieceDto;
 import ch.rafaelurben.sheetmusiclearner.backend.api.dto.PieceMetadataDto;
@@ -18,7 +19,14 @@ public interface PieceMapper {
 
   PieceDto toDto(Piece piece);
 
+  @Mapping(target = "userPermissionType", ignore = true)
   PieceMetadataDto toMetadataDto(Piece piece);
+
+  default PieceMetadataDto toMetadataDto(Piece piece, PermissionType userPermissionType) {
+    PieceMetadataDto dto = toMetadataDto(piece);
+    dto.setUserPermissionType(userPermissionType);
+    return dto;
+  }
 
   List<PieceMetadataDto> toMetadataDtoList(List<Piece> pieces);
 

@@ -5,6 +5,7 @@ import ch.rafaelurben.sheetmusiclearner.backend.api.dto.PermissionType;
 import ch.rafaelurben.sheetmusiclearner.backend.model.Permission;
 import ch.rafaelurben.sheetmusiclearner.backend.model.PiecePermission;
 import ch.rafaelurben.sheetmusiclearner.backend.model.RoomPermission;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -15,6 +16,22 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface PermissionRepository extends JpaRepository<Permission, UUID> {
+
+  interface TargetPermissionProjection {
+    UUID getTargetId();
+
+    PermissionType getPermissionType();
+  }
+
+  @Query(
+      "SELECT pp.piece.id AS targetId, pp.permissionType AS permissionType"
+          + " FROM PiecePermission pp WHERE pp.user.id = :userId")
+  List<TargetPermissionProjection> findPiecePermissionsByUserId(@Param("userId") UUID userId);
+
+  @Query(
+      "SELECT rp.room.id AS targetId, rp.permissionType AS permissionType"
+          + " FROM RoomPermission rp WHERE rp.user.id = :userId")
+  List<TargetPermissionProjection> findRoomPermissionsByUserId(@Param("userId") UUID userId);
 
   @Query(
       "SELECT CASE WHEN COUNT(pp) > 0 THEN true ELSE false END FROM PiecePermission pp"

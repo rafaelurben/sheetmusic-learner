@@ -25,6 +25,8 @@ import type PlaybackStateChangedPayload from "@/interfaces/async/payload/room/Pl
 import type UserJoinedPayload from "@/interfaces/async/payload/room/UserJoinedPayload.ts";
 import type UserLeftPayload from "@/interfaces/async/payload/room/UserLeftPayload.ts";
 import type ErrorPayload from "@/interfaces/async/payload/user/ErrorPayload.ts";
+import type PieceUserPermissionUpdatedPayload from "@/interfaces/async/payload/user/PieceUserPermissionUpdatedPayload.ts";
+import type RoomUserPermissionUpdatedPayload from "@/interfaces/async/payload/user/RoomUserPermissionUpdatedPayload.ts";
 import type PieceHistoryRevertedPayload from "./payload/piece/PieceHistoryRevertedPayload";
 
 export type PermissionEventDto =
@@ -135,11 +137,22 @@ export type RoomEventDto =
       type: "room-deleted";
     };
 
+export type UserPermissionEventDto =
+  | {
+      type: "piece-user-permission-updated";
+      payload: PieceUserPermissionUpdatedPayload;
+    }
+  | {
+      type: "room-user-permission-updated";
+      payload: RoomUserPermissionUpdatedPayload;
+    };
+
 export type UserEventDto =
   | {
       type: "error";
       payload: ErrorPayload;
     }
+  | UserPermissionEventDto
   | GeneralEventDto;
 
 export type EventDto =

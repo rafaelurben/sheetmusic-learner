@@ -84,7 +84,12 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupLabel className="flex items-center justify-between">
-            <span>Pieces</span>
+            <Link
+              to="/pieces"
+              className="transition-colors hover:text-sidebar-foreground"
+            >
+              Pieces
+            </Link>
             <Button
               variant="ghost"
               size="icon"
@@ -112,7 +117,7 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
                   asChild
                   className="text-sidebar-foreground/70"
                 >
-                  <Link to="/">
+                  <Link to="/pieces">
                     <MoreHorizontal className="size-4" />
                     <span>More</span>
                   </Link>
@@ -123,7 +128,12 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
         </SidebarGroup>
         <SidebarGroup>
           <SidebarGroupLabel className="flex items-center justify-between">
-            <span>Rooms</span>
+            <Link
+              to="/rooms"
+              className="transition-colors hover:text-sidebar-foreground"
+            >
+              Rooms
+            </Link>
             <Button
               variant="ghost"
               size="icon"
@@ -151,7 +161,7 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
                   asChild
                   className="text-sidebar-foreground/70"
                 >
-                  <Link to="/">
+                  <Link to="/rooms">
                     <MoreHorizontal className="size-4" />
                     <span>More</span>
                   </Link>

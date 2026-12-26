@@ -11,8 +11,10 @@ import ch.rafaelurben.sheetmusiclearner.backend.model.Permission;
 import ch.rafaelurben.sheetmusiclearner.backend.model.User;
 import ch.rafaelurben.sheetmusiclearner.backend.utils.Destination;
 import java.util.Collection;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /** Generic service for managing visibility and ACL permissions on pieces and rooms. */
@@ -36,6 +38,10 @@ public interface PermissionService {
   <T extends Permissible<P>, P extends Permission> void initializeOwnerPermission(
       T target, User owner);
 
+  Map<UUID, PermissionType> getPiecePermissionsForUser(User user);
+
+  Map<UUID, PermissionType> getRoomPermissionsForUser(User user);
+
   Collection<UUID> getPermittedUserIds(Permissible<?> target);
 
   <T extends Permissible<P>, P extends Permission> void addPermission(
@@ -44,14 +50,15 @@ public interface PermissionService {
       PermissionAddRequestDto addRequestDto,
       Destination topicDestination,
       Runnable saveTarget,
-      Supplier<EventDto<?>> nowAvailableEvent);
+      Function<PermissionType, EventDto<?>> nowAvailableEventForPermission);
 
   <T extends Permissible<P>, P extends Permission> void updatePermission(
       User actor,
       T target,
       PermissionUpdateRequestDto updateRequestDto,
       Destination topicDestination,
-      Runnable saveTarget);
+      Runnable saveTarget,
+      Function<PermissionType, EventDto<?>> userPermissionUpdatedEvent);
 
   <T extends Permissible<P>, P extends Permission> void removePermission(
       User actor,
@@ -59,9 +66,14 @@ public interface PermissionService {
       PermissionRemoveRequestDto removeRequestDto,
       Destination topicDestination,
       Runnable saveTarget,
-      Supplier<EventDto<?>> nowUnavailableEvent);
+      Supplier<EventDto<?>> nowUnavailableEvent,
+      Supplier<EventDto<?>> userPermissionClearedEvent);
 
-  void notifyCreated(Permissible<?> target, UUID creatorId, EventDto<?> nowAvailableEvent);
+  void notifyCreated(
+      Permissible<?> target,
+      UUID creatorId,
+      EventDto<?> publicNowAvailableEvent,
+      EventDto<?> creatorNowAvailableEvent);
 
   void notifyDeleted(
       boolean wasDiscoverable,
@@ -73,7 +85,8 @@ public interface PermissionService {
   void notifyMetadataUpdated(
       Permissible<?> target,
       boolean wasDiscoverable,
-      EventDto<?> nowAvailableEvent,
+      EventDto<?> publicNowAvailableEvent,
+      Function<PermissionType, EventDto<?>> permittedUserNowAvailableEvent,
       EventDto<?> metadataUpdatedEvent,
       EventDto<?> nowUnavailableEvent);
 
