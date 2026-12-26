@@ -20,12 +20,14 @@ import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.SectionMapper;
 import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.UserMapper;
 import ch.rafaelurben.sheetmusiclearner.backend.model.Piece;
 import ch.rafaelurben.sheetmusiclearner.backend.model.PiecePermission;
+import ch.rafaelurben.sheetmusiclearner.backend.model.PieceStructure;
 import ch.rafaelurben.sheetmusiclearner.backend.model.Room;
 import ch.rafaelurben.sheetmusiclearner.backend.model.RoomPermission;
 import ch.rafaelurben.sheetmusiclearner.backend.model.ScoreSheet;
 import ch.rafaelurben.sheetmusiclearner.backend.model.Section;
 import ch.rafaelurben.sheetmusiclearner.backend.model.User;
 import ch.rafaelurben.sheetmusiclearner.backend.model.auditing.AuditRevisionEntry;
+import ch.rafaelurben.sheetmusiclearner.backend.model.structure.PieceStructureDocument;
 import ch.rafaelurben.sheetmusiclearner.backend.repository.PieceRepository;
 import ch.rafaelurben.sheetmusiclearner.backend.repository.RoomRepository;
 import ch.rafaelurben.sheetmusiclearner.backend.repository.UserRepository;
@@ -280,6 +282,20 @@ public class AdminServiceImpl implements AdminService {
         }
       }
 
+      // Restore PieceStructure JSONB snapshot from right before deletion
+      int preDeleteRev = deletedInfo.deleteRevision().getId() - 1;
+      PieceStructure historicalStructure =
+          preDeleteRev > 0
+              ? auditReader.find(PieceStructure.class, pieceId, preDeleteRev)
+              : historicalPiece.getStructure();
+      PieceStructureDocument restoredDoc =
+          historicalStructure != null && historicalStructure.getStructure() != null
+              ? historicalStructure.getStructure().copy()
+              : PieceStructureDocument.empty();
+      PieceStructure restoredStructure = PieceStructure.emptyFor(restoredPiece);
+      restoredStructure.setStructure(restoredDoc);
+      restoredPiece.setStructure(restoredStructure);
+
       // Restore permissions from pre-deletion revision
       boolean hasOwner = false;
       for (PiecePermission historicalPerm : historicalPermissions) {
@@ -305,6 +321,17 @@ public class AdminServiceImpl implements AdminService {
 
       entityManager.persist(restoredPiece);
       entityManager.flush();
+
+      if (!restoredScoreSheetsByOldId.isEmpty()) {
+        Map<UUID, UUID> scoreSheetIdMap = new HashMap<>();
+        for (Map.Entry<UUID, ScoreSheet> entry : restoredScoreSheetsByOldId.entrySet()) {
+          scoreSheetIdMap.put(entry.getKey(), entry.getValue().getId());
+        }
+        PieceStructureDocument remappedDoc = restoredPiece.getStructure().getStructure().copy();
+        remappedDoc.remapScoreSheetIds(scoreSheetIdMap);
+        restoredPiece.getStructure().setStructure(remappedDoc);
+        entityManager.flush();
+      }
     } finally {
       clearRevisionKindIfNoSync();
     }

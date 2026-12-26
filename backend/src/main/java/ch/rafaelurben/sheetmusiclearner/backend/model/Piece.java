@@ -59,6 +59,13 @@ public non-sealed class Piece extends BaseEntity implements Permissible<PiecePer
   @OrderBy("position ASC")
   private List<ScoreSheet> scoreSheets;
 
+  @OneToOne(
+      mappedBy = PieceStructure.Fields.piece,
+      cascade = CascadeType.ALL,
+      orphanRemoval = true,
+      fetch = FetchType.LAZY)
+  private PieceStructure structure;
+
   @OneToMany(mappedBy = Section.Fields.piece, cascade = CascadeType.ALL, orphanRemoval = true)
   @OrderBy("position ASC")
   private List<Section> sections;

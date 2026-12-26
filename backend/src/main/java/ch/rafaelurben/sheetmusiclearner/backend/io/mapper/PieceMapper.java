@@ -14,7 +14,7 @@ import org.mapstruct.*;
     componentModel = MappingConstants.ComponentModel.SPRING,
     nullValueMappingStrategy = NullValueMappingStrategy.RETURN_DEFAULT,
     unmappedTargetPolicy = ReportingPolicy.IGNORE,
-    uses = {ScoreSheetMapper.class, SectionMapper.class, PermissionMapper.class})
+    uses = {ScoreSheetMapper.class, PieceStructureMapper.class, PermissionMapper.class})
 public interface PieceMapper {
 
   PieceDto toDto(Piece piece);
@@ -39,6 +39,7 @@ public interface PieceMapper {
   @Mapping(target = "isPublic", ignore = true)
   @Mapping(target = "isDiscoverable", ignore = true)
   @Mapping(target = "scoreSheets", ignore = true)
+  @Mapping(target = "structure", ignore = true)
   @Mapping(target = "sections", ignore = true)
   @Mapping(target = "permissions", ignore = true)
   @Mapping(target = "timestampCreated", ignore = true)

@@ -13,6 +13,7 @@ import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.PieceMapper;
 import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.ScoreSheetMapper;
 import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.SectionMapper;
 import ch.rafaelurben.sheetmusiclearner.backend.model.Piece;
+import ch.rafaelurben.sheetmusiclearner.backend.model.PieceStructure;
 import ch.rafaelurben.sheetmusiclearner.backend.model.ScoreSheet;
 import ch.rafaelurben.sheetmusiclearner.backend.model.Section;
 import ch.rafaelurben.sheetmusiclearner.backend.model.User;
@@ -143,6 +144,7 @@ public class PieceServiceImpl implements PieceService {
         createRequestDto.getIsPublic(), createRequestDto.getIsDiscoverable());
 
     Piece piece = pieceMapper.toEntityFromCreateRequest(createRequestDto);
+    piece.setStructure(PieceStructure.emptyFor(piece));
     permissionService.initializeOwnerPermission(piece, user);
     piece = pieceRepository.save(piece);
 
