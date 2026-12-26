@@ -29,11 +29,13 @@ import { ScrollArea } from "@/shadcn/components/ui/scroll-area.tsx";
 interface PieceSectionsCardProps {
   sections: SectionDto[];
   canEdit: boolean;
+  embedded?: boolean;
 }
 
 export default function PieceSectionsCard({
   sections,
   canEdit,
+  embedded = false,
 }: Readonly<PieceSectionsCardProps>) {
   const [isEditMode, setIsEditMode] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
@@ -165,37 +167,32 @@ export default function PieceSectionsCard({
     posY2: 1,
   };
 
-  return (
-    <Card className="flex min-h-0 flex-1 flex-col gap-2">
-      <CardHeader>
-        <CardTitle>Sections</CardTitle>
-        {canEdit && sections.length > 0 && (
-          <CardAction>
-            <div className="flex items-center gap-2">
-              <Label
-                className="text-sm text-muted-foreground"
-                htmlFor="piece-sections-edit-mode"
-              >
-                Edit
-              </Label>
-              <Switch
-                id="piece-sections-edit-mode"
-                checked={isEditMode}
-                onCheckedChange={(checked) => {
-                  setIsEditMode(checked);
-                  if (!checked) {
-                    setEditingSectionId(null);
-                    setIsCreating(false);
-                    setSectionForm(null);
-                  }
-                }}
-              />
-            </div>
-          </CardAction>
-        )}
-      </CardHeader>
+  const bodyContent = (
+    <>
+      {embedded && canEdit && sections.length > 0 && (
+        <div className="mb-2 flex items-center justify-end gap-2">
+          <Label
+            className="text-xs text-muted-foreground"
+            htmlFor="piece-sections-edit-mode"
+          >
+            Edit
+          </Label>
+          <Switch
+            id="piece-sections-edit-mode"
+            checked={isEditMode}
+            onCheckedChange={(checked) => {
+              setIsEditMode(checked);
+              if (!checked) {
+                setEditingSectionId(null);
+                setIsCreating(false);
+                setSectionForm(null);
+              }
+            }}
+          />
+        </div>
+      )}
 
-      <CardContent className="min-h-0 flex-1 overflow-hidden">
+      <div className="min-h-0 flex-1 overflow-hidden">
         <ScrollArea className="h-full pr-2">
           <div className="space-y-2">
             {sortedSections.length === 0 && !isCreating && (
@@ -265,20 +262,62 @@ export default function PieceSectionsCard({
             )}
           </div>
         </ScrollArea>
-      </CardContent>
+      </div>
 
       {showAddButton && !isCreating && (
-        <CardFooter>
+        <div className={embedded ? "pt-2" : ""}>
           <Button
             className="w-full gap-2"
             variant="outline"
+            size={embedded ? "sm" : "default"}
             onClick={handleStartCreate}
           >
             <SquarePlusIcon className="size-4" />
             Add section
           </Button>
-        </CardFooter>
+        </div>
       )}
+    </>
+  );
+
+  if (embedded) {
+    return <div className="flex min-h-0 flex-1 flex-col">{bodyContent}</div>;
+  }
+
+  return (
+    <Card className="flex min-h-0 flex-1 flex-col gap-2">
+      <CardHeader>
+        <CardTitle>Sections</CardTitle>
+        {canEdit && sections.length > 0 && (
+          <CardAction>
+            <div className="flex items-center gap-2">
+              <Label
+                className="text-sm text-muted-foreground"
+                htmlFor="piece-sections-edit-mode"
+              >
+                Edit
+              </Label>
+              <Switch
+                id="piece-sections-edit-mode"
+                checked={isEditMode}
+                onCheckedChange={(checked) => {
+                  setIsEditMode(checked);
+                  if (!checked) {
+                    setEditingSectionId(null);
+                    setIsCreating(false);
+                    setSectionForm(null);
+                  }
+                }}
+              />
+            </div>
+          </CardAction>
+        )}
+      </CardHeader>
+
+      <CardContent className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        {bodyContent}
+      </CardContent>
+      <CardFooter className="hidden" />
     </Card>
   );
 }

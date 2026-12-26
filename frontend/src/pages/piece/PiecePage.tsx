@@ -6,7 +6,7 @@ import PermissionsPanel from "@/components/permissions/PermissionsPanel.tsx";
 import PieceHistory from "@/pages/piece/history/PieceHistory.tsx";
 import PieceMetadataCard from "@/pages/piece/PieceMetadataCard.tsx";
 import PieceScoreSheetsCard from "@/pages/piece/scoresheets/PieceScoreSheetsCard.tsx";
-import PieceSectionsCard from "@/pages/piece/sections/PieceSectionsCard.tsx";
+import PieceStructureInspector from "@/pages/piece/structure/PieceStructureInspector.tsx";
 import {
   canEditWithPermission,
   getCurrentUserPermission,
@@ -202,8 +202,9 @@ export default function PiecePage() {
           </div>
 
           <div className="flex w-full shrink-0 flex-col gap-4 lg:w-md">
-            <PieceSectionsCard
-              sections={piece.structure.sections}
+            <PieceStructureInspector
+              pieceId={piece.id}
+              structure={piece.structure}
               canEdit={canEditPiece}
             />
           </div>

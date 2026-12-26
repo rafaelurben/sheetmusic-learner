@@ -1,0 +1,250 @@
+/*
+ * (C) 2026. - Rafael Urben
+ */
+import { useState } from "react";
+import type { MeterChangeDto } from "@/api/generated/openapi";
+import { Button } from "@/shadcn/components/ui/button.tsx";
+import { Card, CardContent } from "@/shadcn/components/ui/card.tsx";
+import { Input } from "@/shadcn/components/ui/input.tsx";
+import { Label } from "@/shadcn/components/ui/label.tsx";
+import PieceSectionTimeSelector from "@/pages/piece/sections/PieceSectionTimeSelector.tsx";
+import { parseNullableNumberFromInput } from "@/service/utils.ts";
+import { stompPublishingService } from "@/service/stompPublishingService.ts";
+import {
+  CheckIcon,
+  PencilIcon,
+  PlusIcon,
+  Trash2Icon,
+  XIcon,
+} from "lucide-react";
+import { toast } from "sonner";
+
+interface PieceMeterTabProps {
+  pieceId: string;
+  structureVersion: number;
+  totalBars: number;
+  meterChanges: MeterChangeDto[];
+  canEdit: boolean;
+}
+
+export default function PieceMeterTab({
+  pieceId,
+  structureVersion,
+  totalBars,
+  meterChanges,
+  canEdit,
+}: Readonly<PieceMeterTabProps>) {
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [isAdding, setIsAdding] = useState(false);
+  const [startBar, setStartBar] = useState<number | null>(1);
+  const [numerator, setNumerator] = useState<number | null>(4);
+  const [denominator, setDenominator] = useState<number | null>(4);
+
+  const sorted = [...meterChanges].sort((a, b) => a.startBar - b.startBar);
+
+  const resetForm = () => {
+    setEditingId(null);
+    setIsAdding(false);
+  };
+
+  const handleStartAdd = () => {
+    setEditingId(null);
+    setIsAdding(true);
+    setStartBar(
+      sorted.length === 0
+        ? 1
+        : Math.min(totalBars + 1, (sorted.at(-1)?.startBar ?? 1) + 4),
+    );
+    setNumerator(4);
+    setDenominator(4);
+  };
+
+  const handleStartEdit = (mc: MeterChangeDto) => {
+    setIsAdding(false);
+    setEditingId(mc.id);
+    setStartBar(mc.startBar);
+    setNumerator(mc.numerator);
+    setDenominator(mc.denominator);
+  };
+
+  const handleSave = () => {
+    if (
+      !startBar ||
+      !numerator ||
+      !denominator ||
+      startBar < 1 ||
+      numerator < 1 ||
+      denominator < 1
+    ) {
+      toast.error("Valid bar number and time signature are required.");
+      return;
+    }
+    stompPublishingService.pieceStructureCommand(pieceId, {
+      expectedVersion: structureVersion,
+      commandType: "UPSERT_METER_CHANGE",
+      payload: {
+        ...(editingId ? { id: editingId } : {}),
+        startBar,
+        numerator,
+        denominator,
+      },
+    });
+    resetForm();
+  };
+
+  const handleRemove = (id: string) => {
+    stompPublishingService.pieceStructureCommand(pieceId, {
+      expectedVersion: structureVersion,
+      commandType: "REMOVE_METER_CHANGE",
+      payload: { id },
+    });
+  };
+
+  return (
+    <div className="space-y-2">
+      {sorted.length === 0 && !isAdding && (
+        <p className="text-sm text-muted-foreground">
+          No meter defined yet. Adding a section or meter change will initialize
+          bar 1.
+        </p>
+      )}
+
+      {sorted.map((mc) =>
+        editingId === mc.id ? (
+          <Card key={mc.id} className="py-3 border-primary/50">
+            <CardContent className="space-y-3 px-3">
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <Label className="text-xs text-muted-foreground">
+                    Start bar
+                  </Label>
+                  <Input
+                    className="mt-1"
+                    type="number"
+                    min={1}
+                    disabled={mc.startBar === 1}
+                    value={startBar ?? ""}
+                    onChange={(e) => {
+                      setStartBar(parseNullableNumberFromInput(e.target.value));
+                    }}
+                  />
+                </div>
+                <PieceSectionTimeSelector
+                  numerator={numerator}
+                  denominator={denominator}
+                  onSignatureChange={(val) => {
+                    if (val.numerator !== undefined)
+                      setNumerator(val.numerator);
+                    if (val.denominator !== undefined)
+                      setDenominator(val.denominator);
+                  }}
+                />
+              </div>
+              <div className="flex justify-end gap-1">
+                <Button size="sm" variant="outline" onClick={resetForm}>
+                  <XIcon className="size-3.5" />
+                </Button>
+                <Button size="sm" onClick={handleSave}>
+                  <CheckIcon className="size-3.5" />
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        ) : (
+          <Card key={mc.id} className="py-2">
+            <CardContent className="flex items-center justify-between px-3">
+              <div>
+                <div className="text-sm font-medium">
+                  {mc.numerator}/{mc.denominator}
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  {mc.startBar === 1
+                    ? "Initial meter (from bar 1)"
+                    : `From bar ${mc.startBar}`}
+                </div>
+              </div>
+              {canEdit && (
+                <div className="flex items-center gap-1">
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={`Edit meter at bar ${mc.startBar}`}
+                    onClick={() => {
+                      handleStartEdit(mc);
+                    }}
+                  >
+                    <PencilIcon className="size-3.5" />
+                  </Button>
+                  {mc.startBar > 1 && (
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      aria-label={`Delete meter at bar ${mc.startBar}`}
+                      onClick={() => {
+                        handleRemove(mc.id);
+                      }}
+                    >
+                      <Trash2Icon className="size-3.5" />
+                    </Button>
+                  )}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        ),
+      )}
+
+      {isAdding && (
+        <Card className="py-3 border-primary/50">
+          <CardContent className="space-y-3 px-3">
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <Label className="text-xs text-muted-foreground">
+                  Start bar
+                </Label>
+                <Input
+                  className="mt-1"
+                  type="number"
+                  min={1}
+                  value={startBar ?? ""}
+                  onChange={(e) => {
+                    setStartBar(parseNullableNumberFromInput(e.target.value));
+                  }}
+                />
+              </div>
+              <PieceSectionTimeSelector
+                numerator={numerator}
+                denominator={denominator}
+                onSignatureChange={(val) => {
+                  if (val.numerator !== undefined) setNumerator(val.numerator);
+                  if (val.denominator !== undefined)
+                    setDenominator(val.denominator);
+                }}
+              />
+            </div>
+            <div className="flex justify-end gap-1">
+              <Button size="sm" variant="outline" onClick={resetForm}>
+                Cancel
+              </Button>
+              <Button size="sm" onClick={handleSave}>
+                Add meter
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {canEdit && !isAdding && (
+        <Button
+          className="w-full gap-2"
+          variant="outline"
+          size="sm"
+          onClick={handleStartAdd}
+        >
+          <PlusIcon className="size-4" />
+          Add meter change
+        </Button>
+      )}
+    </div>
+  );
+}
