@@ -15,6 +15,7 @@ import { Badge } from "@/shadcn/components/ui/badge.tsx";
 import { ScrollArea } from "@/shadcn/components/ui/scroll-area.tsx";
 import PieceSectionsCard from "@/pages/piece/sections/PieceSectionsCard.tsx";
 import PieceMeterTab from "@/pages/piece/structure/PieceMeterTab.tsx";
+import PieceRepeatsTab from "@/pages/piece/structure/PieceRepeatsTab.tsx";
 import BarShiftDialog from "@/pages/piece/structure/BarShiftDialog.tsx";
 import { ArrowLeftRightIcon } from "lucide-react";
 
@@ -121,10 +122,14 @@ export default function PieceStructureInspector({
               </p>
             )}
             {activeTab === "repeats" && (
-              <p className="text-sm text-muted-foreground">
-                {structure.repeatRules.length} repeat rule(s) and{" "}
-                {structure.pauseRules.length} pause rule(s) configured.
-              </p>
+              <PieceRepeatsTab
+                pieceId={pieceId}
+                structureVersion={structure.version}
+                totalBars={structure.totalBars}
+                repeatRules={structure.repeatRules}
+                pauseRules={structure.pauseRules}
+                canEdit={canEdit}
+              />
             )}
           </ScrollArea>
         )}

@@ -155,4 +155,56 @@ describe("PieceStructureInspector", () => {
       payload: { atBar: 1, count: 1 },
     });
   });
+
+  it("creates repeat and pause rules from the Repeats tab", () => {
+    const spy = vi
+      .spyOn(stompPublishingService, "pieceStructureCommand")
+      .mockImplementation(() => undefined);
+
+    const piece = createTestPiece();
+    act(() => {
+      root.render(
+        <PieceStructureInspector
+          pieceId={piece.id}
+          structure={piece.structure}
+          canEdit={true}
+        />,
+      );
+    });
+
+    const repeatsTab = findButtonByText(container, /Repeats/i);
+    act(() => {
+      repeatsTab?.click();
+    });
+
+    const addRepeatRangeBtn = findButtonByText(container, /Add repeat range/i);
+    act(() => {
+      addRepeatRangeBtn?.click();
+    });
+    const saveRepeatBtn = findButtonByText(container, /Add repeat$/i);
+    act(() => {
+      saveRepeatBtn?.click();
+    });
+
+    expect(spy).toHaveBeenCalledWith("piece-1", {
+      expectedVersion: 2,
+      commandType: "UPSERT_REPEAT_RULE",
+      payload: { startBar: 1, endBar: 8, repeatCount: 2, voltas: [] },
+    });
+
+    const addPausePointBtn = findButtonByText(container, /Add pause point/i);
+    act(() => {
+      addPausePointBtn?.click();
+    });
+    const savePauseBtn = findButtonByText(container, /Add pause$/i);
+    act(() => {
+      savePauseBtn?.click();
+    });
+
+    expect(spy).toHaveBeenCalledWith("piece-1", {
+      expectedVersion: 2,
+      commandType: "UPSERT_PAUSE_RULE",
+      payload: { afterBar: 8, onPass: null },
+    });
+  });
 });

@@ -13,7 +13,7 @@ import { Button } from "@/shadcn/components/ui/button.tsx";
 import { Switch } from "@/shadcn/components/ui/switch.tsx";
 import { Label } from "@/shadcn/components/ui/label.tsx";
 import type { SectionDto } from "@/api/generated/openapi";
-import { SquarePlusIcon } from "lucide-react";
+import { RepeatIcon, SquarePlusIcon } from "lucide-react";
 import type { DragEvent } from "react";
 import { useState } from "react";
 import PieceSectionItem from "@/pages/piece/sections/PieceSectionItem.tsx";
@@ -41,6 +41,7 @@ export default function PieceSectionsCard({
   const [isCreating, setIsCreating] = useState(false);
   const [draggedSectionId, setDraggedSectionId] = useState<string | null>(null);
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
+  const [selectedSectionIds, setSelectedSectionIds] = useState<string[]>([]);
   const piece = usePieceStore((state) => state.piece);
   const editingSectionId = usePieceStore((state) => state.editingSectionId);
   const setEditingSectionId = usePieceStore(
@@ -154,6 +155,34 @@ export default function PieceSectionsCard({
     setDropTargetId(null);
   };
 
+  const toggleSectionSelected = (sectionId: string) => {
+    setSelectedSectionIds((prev) =>
+      prev.includes(sectionId)
+        ? prev.filter((id) => id !== sectionId)
+        : [...prev, sectionId],
+    );
+  };
+
+  const handleRepeatSelected = () => {
+    const selected = sortedSections.filter((s) =>
+      selectedSectionIds.includes(s.id),
+    );
+    if (selected.length === 0) return;
+    const startBar = Math.min(...selected.map((s) => s.startBar));
+    const endBar = Math.max(...selected.map((s) => s.endBar));
+    stompPublishingService.pieceStructureCommand(piece.id, {
+      expectedVersion: structureVersion,
+      commandType: "UPSERT_REPEAT_RULE",
+      payload: {
+        startBar,
+        endBar,
+        repeatCount: 2,
+        voltas: [],
+      },
+    });
+    setSelectedSectionIds([]);
+  };
+
   const draftNewSection: SectionDto = {
     id: "__new__",
     position: sortedSections.length,
@@ -170,25 +199,41 @@ export default function PieceSectionsCard({
   const bodyContent = (
     <>
       {embedded && canEdit && sections.length > 0 && (
-        <div className="mb-2 flex items-center justify-end gap-2">
-          <Label
-            className="text-xs text-muted-foreground"
-            htmlFor="piece-sections-edit-mode"
-          >
-            Edit
-          </Label>
-          <Switch
-            id="piece-sections-edit-mode"
-            checked={isEditMode}
-            onCheckedChange={(checked) => {
-              setIsEditMode(checked);
-              if (!checked) {
-                setEditingSectionId(null);
-                setIsCreating(false);
-                setSectionForm(null);
-              }
-            }}
-          />
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <div>
+            {isEditMode && selectedSectionIds.length > 0 && (
+              <Button
+                size="sm"
+                variant="secondary"
+                className="h-7 gap-1.5 text-xs"
+                onClick={handleRepeatSelected}
+              >
+                <RepeatIcon className="size-3.5" />
+                Repeat selected ({selectedSectionIds.length}) 2×
+              </Button>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <Label
+              className="text-xs text-muted-foreground"
+              htmlFor="piece-sections-edit-mode"
+            >
+              Edit
+            </Label>
+            <Switch
+              id="piece-sections-edit-mode"
+              checked={isEditMode}
+              onCheckedChange={(checked) => {
+                setIsEditMode(checked);
+                if (!checked) {
+                  setEditingSectionId(null);
+                  setIsCreating(false);
+                  setSectionForm(null);
+                  setSelectedSectionIds([]);
+                }
+              }}
+            />
+          </div>
         </div>
       )}
 
@@ -215,6 +260,14 @@ export default function PieceSectionsCard({
                 isDraggable={canReorder}
                 isDragging={draggedSectionId === section.id}
                 isDropTarget={dropTargetId === section.id}
+                isSelected={selectedSectionIds.includes(section.id)}
+                onToggleSelect={
+                  canEdit && isEditMode && sectionForm === null
+                    ? () => {
+                        toggleSectionSelected(section.id);
+                      }
+                    : undefined
+                }
                 onDragStart={() => {
                   setDraggedSectionId(section.id);
                 }}
