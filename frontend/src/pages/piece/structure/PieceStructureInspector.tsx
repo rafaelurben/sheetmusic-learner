@@ -16,6 +16,7 @@ import { ScrollArea } from "@/shadcn/components/ui/scroll-area.tsx";
 import PieceSectionsCard from "@/pages/piece/sections/PieceSectionsCard.tsx";
 import PieceMeterTab from "@/pages/piece/structure/PieceMeterTab.tsx";
 import PieceRepeatsTab from "@/pages/piece/structure/PieceRepeatsTab.tsx";
+import PieceTempoTab from "@/pages/piece/structure/PieceTempoTab.tsx";
 import BarShiftDialog from "@/pages/piece/structure/BarShiftDialog.tsx";
 import { ArrowLeftRightIcon } from "lucide-react";
 
@@ -117,9 +118,11 @@ export default function PieceStructureInspector({
               />
             )}
             {activeTab === "tempo" && (
-              <p className="text-sm text-muted-foreground">
-                {structure.tempoEvents.length} tempo event(s) configured.
-              </p>
+              <PieceTempoTab
+                pieceId={pieceId}
+                structure={structure}
+                canEdit={canEdit}
+              />
             )}
             {activeTab === "repeats" && (
               <PieceRepeatsTab

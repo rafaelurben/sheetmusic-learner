@@ -9,6 +9,13 @@ import { stompPublishingService } from "@/service/stompPublishingService.ts";
 import { usePieceStore } from "@/zustand/pieceStore.ts";
 import type { PieceDto } from "@/api/generated/openapi";
 
+vi.mock("@/service/metronomeService.ts", () => ({
+  metronomeService: {
+    initializeAudioContext: vi.fn().mockResolvedValue(undefined),
+    playMetronomePlaylist: vi.fn().mockReturnValue(() => undefined),
+  },
+}));
+
 function createTestPiece(): PieceDto {
   return {
     id: "piece-1",
@@ -206,5 +213,55 @@ describe("PieceStructureInspector", () => {
       commandType: "UPSERT_PAUSE_RULE",
       payload: { afterBar: 8, onPass: null },
     });
+  });
+
+  it("creates a non-linear tempo ramp with selected curve template", () => {
+    const spy = vi
+      .spyOn(stompPublishingService, "pieceStructureCommand")
+      .mockImplementation(() => undefined);
+
+    const piece = createTestPiece();
+    act(() => {
+      root.render(
+        <PieceStructureInspector
+          pieceId={piece.id}
+          structure={piece.structure}
+          canEdit={true}
+        />,
+      );
+    });
+
+    const tempoTab = findButtonByText(container, /Tempo/i);
+    act(() => {
+      tempoTab?.click();
+    });
+
+    const addRampBtn = findButtonByText(container, /Accel\. \/ Rit\./i);
+    act(() => {
+      addRampBtn?.click();
+    });
+
+    const easeInBtn = findButtonByText(container, /^Ease In$/i);
+    expect(easeInBtn).toBeDefined();
+    act(() => {
+      easeInBtn?.click();
+    });
+
+    const saveTempoBtn = findButtonByText(container, /Add tempo$/i);
+    act(() => {
+      saveTempoBtn?.click();
+    });
+
+    expect(spy).toHaveBeenCalledWith(
+      "piece-1",
+      expect.objectContaining({
+        expectedVersion: 2,
+        commandType: "UPSERT_TEMPO_EVENT",
+        payload: expect.objectContaining({
+          type: "RAMP",
+          curve: "EASE_IN",
+        }) as Record<string, unknown>,
+      }),
+    );
   });
 });
