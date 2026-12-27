@@ -2,7 +2,101 @@
 
 Structured data is stored in a PostgreSQL database. The general structure is included in the following diagram.
 
-![Data structure diagram](./assets/diagrams/database-diagram.svg)
+```mermaid
+erDiagram
+    USER {
+        uuid id PK
+        varchar first_name
+        varchar last_name
+        varchar email
+        varchar avatar_url
+        datetime timestamp_created
+        datetime timestamp_updated
+    }
+
+    PIECE {
+        uuid id PK
+        varchar title
+        varchar composer
+        varchar year
+        varchar description
+        varchar difficulty
+        varchar bpm_range
+        boolean is_public
+        boolean is_discoverable
+        datetime timestamp_created
+        datetime timestamp_updated
+    }
+
+    PIECE_STRUCTURE {
+        uuid piece_id PK, FK
+        int version
+        jsonb structure "meterChanges, tempoEvents, repeatRules, pauseRules, sections"
+        datetime timestamp_created
+        datetime timestamp_updated
+    }
+
+    SCORE_SHEET {
+        uuid id PK
+        uuid piece_id FK
+        int position
+        varchar title
+        varchar s3_key
+        varchar image_url
+        datetime timestamp_created
+        datetime timestamp_updated
+    }
+
+    PIECE_PERMISSION {
+        uuid id PK
+        uuid piece_id FK "UK(piece_id, user_id)"
+        uuid user_id FK "UK(piece_id, user_id)"
+        varchar permission_type "OWNER | EDITOR | READER"
+        datetime timestamp_created
+        datetime timestamp_updated
+    }
+
+    ROOM {
+        uuid id PK
+        uuid piece_id FK
+        varchar title
+        boolean is_public
+        boolean is_discoverable
+        boolean playing
+        int last_play_section_position
+        datetime last_play_timestamp
+        float tempo_multiplier
+        boolean count_in
+        datetime timestamp_created
+        datetime timestamp_updated
+    }
+
+    ROOM_PERMISSION {
+        uuid id PK
+        uuid room_id FK "UK(room_id, user_id)"
+        uuid user_id FK "UK(room_id, user_id)"
+        varchar permission_type "OWNER | EDITOR | READER"
+        datetime timestamp_created
+        datetime timestamp_updated
+    }
+
+    ROOM_USER {
+        uuid room_id PK, FK
+        uuid user_id PK, FK
+        datetime timestamp_created
+        datetime timestamp_updated
+    }
+
+    PIECE ||--|| PIECE_STRUCTURE : "has timeline"
+    PIECE ||--o{ SCORE_SHEET : "has pages"
+    USER ||--o{ PIECE_PERMISSION : "has"
+    PIECE ||--|{ PIECE_PERMISSION : "grants"
+    PIECE ||--o{ ROOM : "practiced in"
+    USER ||--o{ ROOM_PERMISSION : "has"
+    ROOM ||--|{ ROOM_PERMISSION : "grants"
+    ROOM ||--o{ ROOM_USER : "online"
+    USER ||--o{ ROOM_USER : "present in"
+```
 
 A `piece` (Stück) is the main entity, representing a piece of music. It contains multiple `scoresheet` entries, each of
 which represents a single page of the piece (ordered by `position`), and a 1-to-1 `piece_structure` row storing the

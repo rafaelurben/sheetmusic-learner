@@ -2,7 +2,29 @@
 
 The following diagram illustrates the architecture of the application:
 
-![Architecture Diagram](./assets/diagrams/architecture-diagram.svg)
+```mermaid
+flowchart LR
+    Browser(["User Browser"])
+    IdP["External IdP (OIDC)"]
+    S3[("External S3 (Cloud Storage)")]
+
+    subgraph Server["Server Infrastructure"]
+        subgraph Docker["Docker Containers"]
+            Frontend["Frontend (React)"]
+            Backend["Backend (Spring Boot)"]
+            Database[("Database (PostgreSQL)")]
+        end
+    end
+
+    Browser -->|OIDC auth| IdP
+    IdP -->|auth tokens| Browser
+    Browser -->|HTTP / STOMP Requests| Frontend
+    Frontend -->|"Proxied requests (/api/*, /ws)"| Backend
+    Backend -->|SQL Queries| Database
+    Backend -->|Upload / manage files| S3
+    Backend -->|Fetch JWK| IdP
+    Browser -->|Download files| S3
+```
 
 The application consists of a separate backend and frontend.
 The backend needs a postgreSQL database, an S3 compatible object storage, and an OpenID Connect compliant identity
