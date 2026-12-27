@@ -6,7 +6,8 @@ import PermissionsPanel from "@/components/permissions/PermissionsPanel.tsx";
 import PieceHistory from "@/pages/piece/history/PieceHistory.tsx";
 import PieceMetadataCard from "@/pages/piece/PieceMetadataCard.tsx";
 import PieceScoreSheetsCard from "@/pages/piece/scoresheets/PieceScoreSheetsCard.tsx";
-import PieceSectionsCard from "@/pages/piece/sections/PieceSectionsCard.tsx";
+import PieceStructureInspector from "@/pages/piece/structure/PieceStructureInspector.tsx";
+import PieceTimelineStrip from "@/pages/piece/structure/PieceTimelineStrip.tsx";
 import {
   canEditWithPermission,
   getCurrentUserPermission,
@@ -137,8 +138,8 @@ export default function PiecePage() {
   usePageTitle(piece.title);
 
   return (
-    <div className="flex h-full w-full">
-      <div className="flex min-h-0 flex-1 flex-col gap-4 p-2 pt-0">
+    <div className="flex w-full min-w-0 lg:h-[calc(100svh-5.5rem)] lg:overflow-hidden">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 p-2 pt-0">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h1 className="text-xl font-bold sm:text-2xl">
             Piece: {piece.title}
@@ -186,8 +187,8 @@ export default function PiecePage() {
           </div>
         </div>
 
-        <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row">
-          <div className="flex min-h-0 flex-1 flex-col gap-4">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 lg:flex-row">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4">
             <PieceMetadataCard
               piece={piece}
               canEdit={canEditPiece}
@@ -201,13 +202,20 @@ export default function PiecePage() {
             />
           </div>
 
-          <div className="flex w-full shrink-0 flex-col gap-4 lg:w-md">
-            <PieceSectionsCard
-              sections={piece.sections}
+          <div className="flex min-h-0 w-full shrink-0 flex-col gap-4 lg:w-md">
+            <PieceStructureInspector
+              pieceId={piece.id}
+              structure={piece.structure}
               canEdit={canEditPiece}
             />
           </div>
         </div>
+
+        <PieceTimelineStrip
+          pieceId={piece.id}
+          structure={piece.structure}
+          canEdit={canEditPiece}
+        />
       </div>
 
       <Sheet open={isPermissionsOpen} onOpenChange={setIsPermissionsOpen}>

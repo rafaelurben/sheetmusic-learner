@@ -12,9 +12,7 @@ import type PermissionAddedPayload from "@/interfaces/async/payload/permission/P
 import type PermissionRemovedPayload from "@/interfaces/async/payload/permission/PermissionRemovedPayload.ts";
 import type PermissionUpdatedPayload from "@/interfaces/async/payload/permission/PermissionUpdatedPayload.ts";
 import type MetadataUpdatedPayload from "@/interfaces/async/payload/piece/MetadataUpdatedPayload.ts";
-import type SectionAddedPayload from "@/interfaces/async/payload/piece/SectionAddedPayload.ts";
-import type SectionRemovedPayload from "@/interfaces/async/payload/piece/SectionRemovedPayload.ts";
-import type SectionUpdatedPayload from "@/interfaces/async/payload/piece/SectionUpdatedPayload.ts";
+import type StructureUpdatedPayload from "@/interfaces/async/payload/piece/StructureUpdatedPayload.ts";
 import type ScoreSheetAddedPayload from "@/interfaces/async/payload/piece/ScoreSheetAddedPayload.ts";
 import type ScoreSheetRemovedPayload from "@/interfaces/async/payload/piece/ScoreSheetRemovedPayload.ts";
 import type ScoreSheetUpdatedPayload from "@/interfaces/async/payload/piece/ScoreSheetUpdatedPayload.ts";
@@ -76,16 +74,8 @@ export type PieceEventDto =
       payload: MetadataUpdatedPayload;
     }
   | {
-      type: "section-added";
-      payload: SectionAddedPayload;
-    }
-  | {
-      type: "section-updated";
-      payload: SectionUpdatedPayload;
-    }
-  | {
-      type: "section-removed";
-      payload: SectionRemovedPayload;
+      type: "structure-updated";
+      payload: StructureUpdatedPayload;
     }
   | {
       type: "score-sheet-added";

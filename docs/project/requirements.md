@@ -3,7 +3,72 @@
 The following use-case diagram provides a general overview of the main features and interactions in the
 sheetmusic-learner application:
 
-![Use-case diagram](../assets/diagrams/usecase-diagram.svg)
+```mermaid
+flowchart LR
+    AU(["Authenticated User"])
+    PO(["Piece Owner"])
+    PE(["Piece Editor"])
+    RO(["Room Owner"])
+    RV(["Room Visitor"])
+
+    subgraph General
+        UC_GetUser["Get user (REST)"]
+    end
+
+    subgraph Pieces
+        UC_GetPieces["Get pieces (REST)"]
+        UC_GetPiece["Get piece (REST)"]
+        UC_CreatePiece["Create piece (REST)"]
+        UC_TogglePublic["Toggle public status"]
+        UC_AddUserPerm["Add user permission"]
+        UC_RemoveUserPerm["Remove user permission"]
+        UC_EditMetadata["Edit piece metadata"]
+        UC_UploadScore["Upload score (REST)"]
+        UC_EditStructure["Edit piece structure (sections, meter, tempo, repeats)"]
+    end
+
+    subgraph Rooms
+        UC_GetRooms["Get rooms (REST)"]
+        UC_GetRoom["Get room (REST)"]
+        UC_CreateRoom["Create room (REST)"]
+        UC_JoinRoom["Join room"]
+        UC_UpdateRoomMeta["Update room metadata"]
+        UC_ChangeSelected["Change selected piece"]
+        UC_Play["Play"]
+        UC_Pause["Pause"]
+        UC_ChangeCurrentPosition["Select page"]
+        UC_LeaveRoom["Leave room"]
+        UC_SendChat["Send chat message"]
+    end
+
+    AU --- UC_GetUser
+    AU --- UC_GetPieces
+    AU --- UC_GetPiece
+    AU --- UC_CreatePiece
+    AU --- UC_GetRooms
+    AU --- UC_GetRoom
+    AU --- UC_CreateRoom
+    AU --- UC_JoinRoom
+
+    PO --- UC_TogglePublic
+    PO --- UC_AddUserPerm
+    PO --- UC_RemoveUserPerm
+
+    PE --- UC_EditMetadata
+    PE --- UC_UploadScore
+    PE --- UC_EditStructure
+
+    RO --- UC_UpdateRoomMeta
+    RO --- UC_ChangeSelected
+    RO --- UC_Play
+    RO --- UC_Pause
+    RO --- UC_ChangeCurrentPosition
+    RO --- UC_LeaveRoom
+    RO --- UC_SendChat
+
+    RV --- UC_LeaveRoom
+    RV --- UC_SendChat
+```
 
 This diagram only contains the required features. The features included in the use-cases are integrated in the following
 requirements and are not listed separately to avoid redundancy.

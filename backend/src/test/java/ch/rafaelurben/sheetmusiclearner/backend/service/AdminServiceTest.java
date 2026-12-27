@@ -11,11 +11,15 @@ import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.GeneralPieceN
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.GeneralRoomNowAvailableEvent;
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.GeneralRoomNowUnavailableEvent;
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.PieceDeletedEvent;
-import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.PieceSectionAddedEvent;
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.RoomDeletedEvent;
-import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.PieceSectionAddRequestDto;
 import ch.rafaelurben.sheetmusiclearner.backend.io.sync.controller.AdminController;
+import ch.rafaelurben.sheetmusiclearner.backend.model.PieceStructure;
 import ch.rafaelurben.sheetmusiclearner.backend.model.User;
+import ch.rafaelurben.sheetmusiclearner.backend.model.structure.MeterChange;
+import ch.rafaelurben.sheetmusiclearner.backend.model.structure.PieceStructureDocument;
+import ch.rafaelurben.sheetmusiclearner.backend.model.structure.TempoEvent;
+import ch.rafaelurben.sheetmusiclearner.backend.model.structure.VisualSection;
+import ch.rafaelurben.sheetmusiclearner.backend.repository.PieceStructureRepository;
 import ch.rafaelurben.sheetmusiclearner.backend.testsupport.BaseSpringBootTest;
 import ch.rafaelurben.sheetmusiclearner.backend.testsupport.TestUsers;
 import ch.rafaelurben.sheetmusiclearner.backend.utils.Destinations;
@@ -29,6 +33,7 @@ import org.springframework.security.access.AccessDeniedException;
 class AdminServiceTest extends BaseSpringBootTest {
 
   @Autowired private AdminController adminController;
+  @Autowired private PieceStructureRepository pieceStructureRepository;
   @Autowired private AdminService adminService;
   @Autowired private PieceService pieceService;
   @Autowired private RoomService roomService;
@@ -119,18 +124,51 @@ class AdminServiceTest extends BaseSpringBootTest {
 
     TestUsers.setCurrentUser(owner);
     PieceDto created = pieceService.createPiece(owner, privatePieceRequest("Restorable Piece"));
-    pieceService.addSection(
-        owner,
-        created.getId(),
-        new PieceSectionAddRequestDto(0, "Intro", 4, 4, 8, 120, 1, false, null, 0f, 0f, 1f, 1f));
+    PieceStructure structure = pieceStructureRepository.findById(created.getId()).orElseThrow();
+    structure.setStructure(
+        PieceStructureDocument.builder()
+            .totalBars(8)
+            .meterChanges(
+                new java.util.ArrayList<>(
+                    List.of(
+                        MeterChange.builder()
+                            .id(java.util.UUID.randomUUID())
+                            .startBar(1)
+                            .numerator(4)
+                            .denominator(4)
+                            .build())))
+            .tempoEvents(
+                new java.util.ArrayList<>(
+                    List.of(
+                        TempoEvent.builder()
+                            .id(java.util.UUID.randomUUID())
+                            .type(
+                                ch.rafaelurben.sheetmusiclearner.backend.api.dto.TempoEventType.SET)
+                            .startBar(1)
+                            .startBeat(1.0)
+                            .targetBpm(120.0)
+                            .build())))
+            .sections(
+                new java.util.ArrayList<>(
+                    List.of(
+                        VisualSection.builder()
+                            .id(java.util.UUID.randomUUID())
+                            .position(0)
+                            .name("Intro")
+                            .startBar(1)
+                            .endBar(8)
+                            .posX1(0f)
+                            .posY1(0f)
+                            .posX2(1f)
+                            .posY2(1f)
+                            .build())))
+            .build());
+    pieceStructureRepository.saveAndFlush(structure);
     getMessageAsserter()
         .assertSendToUser(
             owner.getId(),
             GeneralPieceNowAvailableEvent.class,
             event -> assertEquals(created.getId(), event.piece().getId()));
-    getMessageAsserter()
-        .assertSend(
-            Destinations.topicPiece(created.getId()), PieceSectionAddedEvent.class, e -> {});
 
     pieceService.deletePiece(owner, created.getId());
     getMessageAsserter()
@@ -173,12 +211,13 @@ class AdminServiceTest extends BaseSpringBootTest {
         adminController.adminGetRestorablePieces().stream()
             .noneMatch(p -> p.getId().equals(created.getId())));
 
-    // Owner still has access and sections are preserved
+    // Owner still has access and structure/sections are preserved
     TestUsers.setCurrentUser(owner);
     PieceDto fetched = pieceService.getPieceById(owner, created.getId());
     assertEquals("Restorable Piece", fetched.getTitle());
-    assertEquals(1, fetched.getSections().size());
-    assertEquals("Intro", fetched.getSections().getFirst().getName());
+    assertEquals(8, fetched.getStructure().getTotalBars());
+    assertEquals(1, fetched.getStructure().getSections().size());
+    assertEquals("Intro", fetched.getStructure().getSections().getFirst().getName());
   }
 
   @Test

@@ -16,16 +16,16 @@ import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.GeneralRoomNo
 import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.PieceMapper;
 import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.RoomMapper;
 import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.ScoreSheetMapper;
-import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.SectionMapper;
 import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.UserMapper;
 import ch.rafaelurben.sheetmusiclearner.backend.model.Piece;
 import ch.rafaelurben.sheetmusiclearner.backend.model.PiecePermission;
+import ch.rafaelurben.sheetmusiclearner.backend.model.PieceStructure;
 import ch.rafaelurben.sheetmusiclearner.backend.model.Room;
 import ch.rafaelurben.sheetmusiclearner.backend.model.RoomPermission;
 import ch.rafaelurben.sheetmusiclearner.backend.model.ScoreSheet;
-import ch.rafaelurben.sheetmusiclearner.backend.model.Section;
 import ch.rafaelurben.sheetmusiclearner.backend.model.User;
 import ch.rafaelurben.sheetmusiclearner.backend.model.auditing.AuditRevisionEntry;
+import ch.rafaelurben.sheetmusiclearner.backend.model.structure.PieceStructureDocument;
 import ch.rafaelurben.sheetmusiclearner.backend.repository.PieceRepository;
 import ch.rafaelurben.sheetmusiclearner.backend.repository.RoomRepository;
 import ch.rafaelurben.sheetmusiclearner.backend.repository.UserRepository;
@@ -64,7 +64,6 @@ public class AdminServiceImpl implements AdminService {
   private final PieceMapper pieceMapper;
   private final RoomMapper roomMapper;
   private final ScoreSheetMapper scoreSheetMapper;
-  private final SectionMapper sectionMapper;
   private final MessagingService messagingService;
   private final EntityManager entityManager;
 
@@ -250,7 +249,6 @@ public class AdminServiceImpl implements AdminService {
               .isPublic(historicalPiece.isPublic())
               .isDiscoverable(historicalPiece.isDiscoverable())
               .scoreSheets(new ArrayList<>())
-              .sections(new ArrayList<>())
               .permissions(new ArrayList<>())
               .build();
 
@@ -266,19 +264,19 @@ public class AdminServiceImpl implements AdminService {
         }
       }
 
-      // Restore sections
-      if (historicalPiece.getSections() != null) {
-        for (Section historicalSection : historicalPiece.getSections()) {
-          Section newSection = new Section();
-          sectionMapper.updateFromHistoricalVersion(newSection, historicalSection);
-          newSection.setPiece(restoredPiece);
-          if (historicalSection.getScoreSheet() != null) {
-            newSection.setScoreSheet(
-                restoredScoreSheetsByOldId.get(historicalSection.getScoreSheet().getId()));
-          }
-          restoredPiece.getSections().add(newSection);
-        }
-      }
+      // Restore PieceStructure JSONB snapshot from right before deletion
+      int preDeleteRev = deletedInfo.deleteRevision().getId() - 1;
+      PieceStructure historicalStructure =
+          preDeleteRev > 0
+              ? auditReader.find(PieceStructure.class, pieceId, preDeleteRev)
+              : historicalPiece.getStructure();
+      PieceStructureDocument restoredDoc =
+          historicalStructure != null && historicalStructure.getStructure() != null
+              ? historicalStructure.getStructure().copy()
+              : PieceStructureDocument.empty();
+      PieceStructure restoredStructure = PieceStructure.emptyFor(restoredPiece);
+      restoredStructure.setStructure(restoredDoc);
+      restoredPiece.setStructure(restoredStructure);
 
       // Restore permissions from pre-deletion revision
       boolean hasOwner = false;
@@ -305,6 +303,17 @@ public class AdminServiceImpl implements AdminService {
 
       entityManager.persist(restoredPiece);
       entityManager.flush();
+
+      if (!restoredScoreSheetsByOldId.isEmpty()) {
+        Map<UUID, UUID> scoreSheetIdMap = new HashMap<>();
+        for (Map.Entry<UUID, ScoreSheet> entry : restoredScoreSheetsByOldId.entrySet()) {
+          scoreSheetIdMap.put(entry.getKey(), entry.getValue().getId());
+        }
+        PieceStructureDocument remappedDoc = restoredPiece.getStructure().getStructure().copy();
+        remappedDoc.remapScoreSheetIds(scoreSheetIdMap);
+        restoredPiece.getStructure().setStructure(remappedDoc);
+        entityManager.flush();
+      }
     } finally {
       clearRevisionKindIfNoSync();
     }
@@ -430,7 +439,7 @@ public class AdminServiceImpl implements AdminService {
                       : 1.0f)
               .countIn(historicalRoom.isCountIn())
               .playing(false)
-              .lastPlaySectionPosition(historicalRoom.getLastPlaySectionPosition())
+              .lastPlayBar(historicalRoom.getLastPlayBar())
               .lastPlayTimestamp(null)
               .piece(attachedPiece)
               .permissions(new ArrayList<>())

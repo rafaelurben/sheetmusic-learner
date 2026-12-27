@@ -1,0 +1,600 @@
+/*
+ * (C) 2026. - Rafael Urben
+ */
+import { useMemo, useState } from "react";
+import type {
+  MeterChangeDto,
+  PieceStructureDto,
+} from "@/api/generated/openapi";
+import { Card, CardContent } from "@/shadcn/components/ui/card.tsx";
+import { Button } from "@/shadcn/components/ui/button.tsx";
+import { Input } from "@/shadcn/components/ui/input.tsx";
+import { Label } from "@/shadcn/components/ui/label.tsx";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/shadcn/components/ui/popover.tsx";
+import TimeSignatureSelector from "@/pages/piece/structure/TimeSignatureSelector.tsx";
+import {
+  applyTempoCurve,
+  evaluateBpmAt,
+  getMeterAtBar,
+} from "@/service/metronomeUtils.ts";
+import { parseNullableNumberFromInput } from "@/service/utils.ts";
+import { stompPublishingService } from "@/service/stompPublishingService.ts";
+import {
+  GaugeIcon,
+  MusicIcon,
+  RepeatIcon,
+  TrendingUpIcon,
+  XIcon,
+} from "lucide-react";
+import { toast } from "sonner";
+
+interface PieceTimelineStripProps {
+  pieceId: string;
+  structure: PieceStructureDto;
+  canEdit: boolean;
+  activeBar?: number | null;
+  activeSectionId?: string;
+  onBarClick?: (bar: number) => void;
+  onSectionClick?: (sectionPosition: number) => void;
+}
+
+const BAR_WIDTH_PX = 28;
+const RAMP_SAMPLES = 12;
+
+function barBeatToX(
+  bar: number,
+  beat: number,
+  meterChanges: MeterChangeDto[],
+): number {
+  const meter = getMeterAtBar(bar, meterChanges);
+  const fraction = Math.max(0, Math.min(1, (beat - 1) / meter.numerator));
+  return (bar - 1 + fraction) * BAR_WIDTH_PX;
+}
+
+export default function PieceTimelineStrip({
+  pieceId,
+  structure,
+  canEdit,
+  activeBar,
+  activeSectionId,
+  onBarClick,
+  onSectionClick,
+}: Readonly<PieceTimelineStripProps>) {
+  const [dragStartBar, setDragStartBar] = useState<number | null>(null);
+  const [dragEndBar, setDragEndBar] = useState<number | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+
+  // Quick tempo popover state
+  const [tempoPopoverOpen, setTempoPopoverOpen] = useState(false);
+  const [quickBpm, setQuickBpm] = useState<number | null>(120);
+  const [quickBeat, setQuickBeat] = useState<number | null>(1);
+  const [quickTempoLabel, setQuickTempoLabel] = useState("");
+
+  // Quick meter popover state
+  const [meterPopoverOpen, setMeterPopoverOpen] = useState(false);
+  const [quickNumerator, setQuickNumerator] = useState<number | null>(4);
+  const [quickDenominator, setQuickDenominator] = useState<number | null>(4);
+
+  const totalBars = structure.totalBars;
+  const totalWidth = Math.max(totalBars * BAR_WIDTH_PX, 240);
+
+  const selectionRange =
+    dragStartBar !== null && dragEndBar !== null
+      ? {
+          start: Math.min(dragStartBar, dragEndBar),
+          end: Math.max(dragStartBar, dragEndBar),
+        }
+      : null;
+
+  const tempoSparklinePath = useMemo(() => {
+    if (totalBars <= 0) return "";
+    const endX = totalBars * BAR_WIDTH_PX;
+    const points: { x: number; bpm: number }[] = [];
+
+    let currentBpm =
+      structure.tempoEvents.length > 0
+        ? structure.tempoEvents[0].targetBpm
+        : 120;
+    let cursorX = 0;
+    points.push({ x: 0, bpm: currentBpm });
+
+    for (const event of structure.tempoEvents) {
+      const eventStartX = barBeatToX(
+        event.startBar,
+        event.startBeat,
+        structure.meterChanges,
+      );
+
+      // Hold previous BPM flat right up to eventStartX
+      if (eventStartX > cursorX) {
+        points.push({ x: eventStartX, bpm: currentBpm });
+      }
+
+      if (event.type === "SET") {
+        // Crisp vertical step at eventStartX
+        currentBpm = event.targetBpm;
+        points.push({ x: eventStartX, bpm: currentBpm });
+        cursorX = eventStartX;
+      } else {
+        const rampEndX = barBeatToX(
+          event.endBar ?? event.startBar,
+          event.endBeat ?? event.startBeat,
+          structure.meterChanges,
+        );
+        const startBpm = event.startBpm ?? currentBpm;
+        if (startBpm !== currentBpm) {
+          points.push({ x: eventStartX, bpm: startBpm });
+        }
+        const curve = event.curve ?? "LINEAR";
+        for (let i = 1; i <= RAMP_SAMPLES; i++) {
+          const u = i / RAMP_SAMPLES;
+          const sampleX = eventStartX + (rampEndX - eventStartX) * u;
+          const sampleBpm = applyTempoCurve(
+            curve,
+            startBpm,
+            event.targetBpm,
+            u,
+          );
+          points.push({ x: sampleX, bpm: sampleBpm });
+        }
+        currentBpm = event.targetBpm;
+        cursorX = rampEndX;
+      }
+    }
+
+    if (cursorX < endX) {
+      points.push({ x: endX, bpm: currentBpm });
+    }
+
+    const bpms = points.map((p) => p.bpm);
+    const minBpm = Math.min(...bpms);
+    const maxBpm = Math.max(...bpms);
+    const span = maxBpm - minBpm;
+
+    return points
+      .map((p, idx) => {
+        const y = span < 0.01 ? 12 : 20 - ((p.bpm - minBpm) / span) * 16;
+        return `${idx === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${y.toFixed(1)}`;
+      })
+      .join(" ");
+  }, [structure.meterChanges, structure.tempoEvents, totalBars]);
+
+  if (totalBars <= 0) {
+    return null;
+  }
+
+  const clearSelection = () => {
+    setDragStartBar(null);
+    setDragEndBar(null);
+    setIsDragging(false);
+    setTempoPopoverOpen(false);
+    setMeterPopoverOpen(false);
+  };
+
+  const handleQuickRepeat = () => {
+    if (!selectionRange) return;
+    stompPublishingService.pieceStructureCommand(pieceId, {
+      expectedVersion: structure.version,
+      commandType: "UPSERT_REPEAT_RULE",
+      startBar: selectionRange.start,
+      endBar: selectionRange.end,
+      repeatCount: 2,
+      voltas: [],
+    });
+    clearSelection();
+  };
+
+  const handleQuickRamp = () => {
+    if (!selectionRange) return;
+    const baseBpm = evaluateBpmAt(
+      selectionRange.start,
+      1.0,
+      structure.meterChanges,
+      structure.tempoEvents,
+    );
+    stompPublishingService.pieceStructureCommand(pieceId, {
+      expectedVersion: structure.version,
+      commandType: "UPSERT_TEMPO_EVENT",
+      type: "RAMP",
+      startBar: selectionRange.start,
+      startBeat: 1.0,
+      endBar: selectionRange.end,
+      endBeat: 1.0,
+      targetBpm: Math.round(baseBpm * 1.15),
+      curve: "LINEAR",
+      label: "accel.",
+    });
+    clearSelection();
+  };
+
+  const handleOpenTempoPopover = (open: boolean) => {
+    setTempoPopoverOpen(open);
+    if (open && selectionRange) {
+      const activeBpm = evaluateBpmAt(
+        selectionRange.start,
+        1.0,
+        structure.meterChanges,
+        structure.tempoEvents,
+      );
+      setQuickBpm(Math.round(activeBpm));
+      setQuickBeat(1);
+      setQuickTempoLabel("");
+    }
+  };
+
+  const handleQuickTempoSubmit = () => {
+    if (!selectionRange) return;
+    if (!quickBpm || quickBpm <= 0 || !quickBeat || quickBeat < 1) {
+      toast.error("Please enter a valid BPM (> 0) and beat (>= 1).");
+      return;
+    }
+    stompPublishingService.pieceStructureCommand(pieceId, {
+      expectedVersion: structure.version,
+      commandType: "UPSERT_TEMPO_EVENT",
+      type: "SET",
+      startBar: selectionRange.start,
+      startBeat: quickBeat,
+      targetBpm: quickBpm,
+      label: quickTempoLabel.trim() || null,
+    });
+    clearSelection();
+  };
+
+  const handleOpenMeterPopover = (open: boolean) => {
+    setMeterPopoverOpen(open);
+    if (open && selectionRange) {
+      const activeMeter = getMeterAtBar(
+        selectionRange.start,
+        structure.meterChanges,
+      );
+      setQuickNumerator(activeMeter.numerator);
+      setQuickDenominator(activeMeter.denominator);
+    }
+  };
+
+  const handleQuickMeterSubmit = () => {
+    if (!selectionRange) return;
+    if (
+      !quickNumerator ||
+      !quickDenominator ||
+      quickNumerator < 1 ||
+      quickDenominator < 1
+    ) {
+      toast.error("Please enter a valid time signature.");
+      return;
+    }
+    stompPublishingService.pieceStructureCommand(pieceId, {
+      expectedVersion: structure.version,
+      commandType: "UPSERT_METER_CHANGE",
+      startBar: selectionRange.start,
+      numerator: quickNumerator,
+      denominator: quickDenominator,
+    });
+    clearSelection();
+  };
+
+  return (
+    <Card className="w-full min-w-0 shrink-0 overflow-hidden py-2">
+      <CardContent className="w-full min-w-0 space-y-1.5 px-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-medium text-muted-foreground">
+            Timeline ({totalBars} bars)
+            {activeBar ? ` · Bar ${activeBar}` : ""}
+            {canEdit
+              ? " · Click or drag bars to add events"
+              : onBarClick
+                ? " · Click a bar to jump"
+                : ""}
+          </span>
+          {canEdit && selectionRange && !isDragging && (
+            <div className="flex flex-wrap items-center gap-1">
+              {selectionRange.start === selectionRange.end && (
+                <>
+                  <Popover
+                    open={tempoPopoverOpen}
+                    onOpenChange={handleOpenTempoPopover}
+                  >
+                    <PopoverTrigger asChild>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        className="h-6 gap-1 px-2 text-xs"
+                      >
+                        <GaugeIcon className="size-3" />
+                        Tempo @ {selectionRange.start}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-60 space-y-2 p-3" align="end">
+                      <div className="text-xs font-medium">
+                        Tempo change at bar {selectionRange.start}
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <Label className="text-xs text-muted-foreground">
+                            BPM
+                          </Label>
+                          <Input
+                            className="mt-1 h-8"
+                            type="number"
+                            min={1}
+                            value={quickBpm ?? ""}
+                            onChange={(e) => {
+                              setQuickBpm(
+                                parseNullableNumberFromInput(e.target.value),
+                              );
+                            }}
+                          />
+                        </div>
+                        <div>
+                          <Label className="text-xs text-muted-foreground">
+                            Beat
+                          </Label>
+                          <Input
+                            className="mt-1 h-8"
+                            type="number"
+                            min={1}
+                            step={0.25}
+                            value={quickBeat ?? ""}
+                            onChange={(e) => {
+                              setQuickBeat(
+                                parseNullableNumberFromInput(e.target.value),
+                              );
+                            }}
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <Label className="text-xs text-muted-foreground">
+                          Label (optional)
+                        </Label>
+                        <Input
+                          className="mt-1 h-8"
+                          maxLength={40}
+                          placeholder="e.g. Allegro"
+                          value={quickTempoLabel}
+                          onChange={(e) => {
+                            setQuickTempoLabel(e.target.value);
+                          }}
+                        />
+                      </div>
+                      <div className="flex justify-end">
+                        <Button size="sm" onClick={handleQuickTempoSubmit}>
+                          Add tempo
+                        </Button>
+                      </div>
+                    </PopoverContent>
+                  </Popover>
+
+                  <Popover
+                    open={meterPopoverOpen}
+                    onOpenChange={handleOpenMeterPopover}
+                  >
+                    <PopoverTrigger asChild>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        className="h-6 gap-1 px-2 text-xs"
+                      >
+                        <MusicIcon className="size-3" />
+                        Meter @ {selectionRange.start}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-52 space-y-2 p-3" align="end">
+                      <div className="text-xs font-medium">
+                        Meter change at bar {selectionRange.start}
+                      </div>
+                      <TimeSignatureSelector
+                        numerator={quickNumerator}
+                        denominator={quickDenominator}
+                        onSignatureChange={(val) => {
+                          if (val.numerator !== undefined)
+                            setQuickNumerator(val.numerator);
+                          if (val.denominator !== undefined)
+                            setQuickDenominator(val.denominator);
+                        }}
+                      />
+                      <div className="flex justify-end">
+                        <Button size="sm" onClick={handleQuickMeterSubmit}>
+                          Add meter
+                        </Button>
+                      </div>
+                    </PopoverContent>
+                  </Popover>
+                </>
+              )}
+
+              <Button
+                size="sm"
+                variant="secondary"
+                className="h-6 gap-1 px-2 text-xs"
+                onClick={handleQuickRepeat}
+              >
+                <RepeatIcon className="size-3" />
+                Repeat {selectionRange.start}–{selectionRange.end} (2×)
+              </Button>
+              {selectionRange.end > selectionRange.start && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="h-6 gap-1 px-2 text-xs"
+                  onClick={handleQuickRamp}
+                >
+                  <TrendingUpIcon className="size-3" />
+                  Accel. {selectionRange.start}–{selectionRange.end}
+                </Button>
+              )}
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                className="h-6 w-6"
+                aria-label="Clear bar selection"
+                onClick={clearSelection}
+              >
+                <XIcon className="size-3" />
+              </Button>
+            </div>
+          )}
+        </div>
+
+        <div
+          className="w-full max-w-full overflow-x-auto pb-1 select-none"
+          onMouseUp={() => {
+            setIsDragging(false);
+          }}
+          onMouseLeave={() => {
+            setIsDragging(false);
+          }}
+        >
+          <div
+            style={{ width: `${totalWidth}px` }}
+            className="relative space-y-1"
+          >
+            {activeBar != null && activeBar >= 1 && activeBar <= totalBars && (
+              <div
+                aria-hidden="true"
+                data-active-bar-indicator={activeBar}
+                style={{
+                  left: `${(activeBar - 1) * BAR_WIDTH_PX}px`,
+                  width: `${BAR_WIDTH_PX}px`,
+                }}
+                className="pointer-events-none absolute top-0 bottom-0 z-10 border-l-2 border-primary bg-primary/10"
+              />
+            )}
+
+            {/* Bar ruler */}
+            <div className="flex border-b border-border/60">
+              {Array.from({ length: totalBars }, (_, idx) => {
+                const bar = idx + 1;
+                const isSelected =
+                  selectionRange !== null &&
+                  bar >= selectionRange.start &&
+                  bar <= selectionRange.end;
+                const isActiveBar = activeBar === bar;
+                const hasPause = structure.pauseRules.some(
+                  (p) => p.afterBar === bar,
+                );
+                return (
+                  <div
+                    key={bar}
+                    style={{ width: `${BAR_WIDTH_PX}px` }}
+                    data-bar={bar}
+                    onMouseDown={() => {
+                      if (!canEdit) return;
+                      setDragStartBar(bar);
+                      setDragEndBar(bar);
+                      setIsDragging(true);
+                    }}
+                    onMouseEnter={() => {
+                      if (isDragging) {
+                        setDragEndBar(bar);
+                      }
+                    }}
+                    onClick={
+                      !canEdit && onBarClick
+                        ? () => {
+                            onBarClick(bar);
+                          }
+                        : undefined
+                    }
+                    className={`relative flex h-5 shrink-0 items-center justify-center border-r border-border/40 text-[10px] ${
+                      canEdit || onBarClick ? "cursor-pointer" : ""
+                    } ${
+                      isActiveBar
+                        ? "bg-primary font-semibold text-primary-foreground"
+                        : isSelected
+                          ? "bg-primary/20 font-semibold text-foreground"
+                          : "text-muted-foreground hover:bg-muted/60"
+                    }`}
+                  >
+                    {bar}
+                    {hasPause && (
+                      <span
+                        title={`Pause after bar ${bar}`}
+                        className="absolute right-0 top-0 bottom-0 w-0.5 bg-amber-500"
+                      />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Sections track */}
+            {structure.sections.length > 0 && (
+              <div className="relative h-5">
+                {structure.sections.map((section) => {
+                  const isActive = activeSectionId === section.id;
+                  return (
+                    <div
+                      key={section.id}
+                      style={{
+                        left: `${(section.startBar - 1) * BAR_WIDTH_PX}px`,
+                        width: `${(section.endBar - section.startBar + 1) * BAR_WIDTH_PX - 2}px`,
+                      }}
+                      title={`${section.name} (Bars ${section.startBar}–${section.endBar})`}
+                      onClick={
+                        onSectionClick
+                          ? () => {
+                              onSectionClick(section.position);
+                            }
+                          : undefined
+                      }
+                      className={`absolute top-0 bottom-0 flex items-center truncate rounded px-1 text-[10px] font-medium transition-colors ${
+                        onSectionClick ? "cursor-pointer" : ""
+                      } ${
+                        isActive
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                      }`}
+                    >
+                      {section.name}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Repeats track */}
+            {structure.repeatRules.length > 0 && (
+              <div className="relative h-4">
+                {structure.repeatRules.map((rule) => (
+                  <div
+                    key={rule.id}
+                    style={{
+                      left: `${(rule.startBar - 1) * BAR_WIDTH_PX}px`,
+                      width: `${(rule.endBar - rule.startBar + 1) * BAR_WIDTH_PX - 2}px`,
+                    }}
+                    title={`Repeat bars ${rule.startBar}–${rule.endBar} (${rule.repeatCount}×)`}
+                    className="absolute top-0 bottom-0 flex items-center justify-between rounded-sm border-x-2 border-t border-primary/70 bg-primary/10 px-1 text-[9px] font-medium text-primary"
+                  >
+                    <span>|:</span>
+                    <span>×{rule.repeatCount}</span>
+                    <span>:|</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Tempo sparkline */}
+            <svg
+              width={totalWidth}
+              height={24}
+              className="block text-primary/80"
+              aria-label="Tempo curve overview"
+            >
+              <path
+                d={tempoSparklinePath}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.75"
+              />
+            </svg>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}

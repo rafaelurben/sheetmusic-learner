@@ -1,0 +1,20 @@
+databaseChangeLog:
+  - changeSet:
+      id: 20261227-01-room-last-play-bar
+      author: Rafael Urben
+      objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
+      changes:
+        - renameColumn:
+            tableName: rooms
+            oldColumnName: last_play_section_position
+            newColumnName: last_play_bar
+            columnDataType: INT
+        - renameColumn:
+            tableName: rooms_aud
+            oldColumnName: last_play_section_position
+            newColumnName: last_play_bar
+            columnDataType: INT
+        - sql:
+            sql: UPDATE rooms SET last_play_bar = 0;
+        - sql:
+            sql: UPDATE rooms_aud SET last_play_bar = 0;

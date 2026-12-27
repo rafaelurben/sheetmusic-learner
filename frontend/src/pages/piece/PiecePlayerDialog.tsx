@@ -13,7 +13,7 @@ interface PlaybackState {
   playing: boolean;
   tempoMultiplier: number;
   lastPlayTimestamp: string | null;
-  lastPlaySectionPosition: number | null;
+  lastPlayBar: number | null;
   countIn: boolean;
 }
 
@@ -33,7 +33,7 @@ export default function PiecePlayerDialog({
     playing: false,
     tempoMultiplier: 1,
     lastPlayTimestamp: null,
-    lastPlaySectionPosition: 0,
+    lastPlayBar: 1,
     countIn: globalCountIn,
   });
 
@@ -42,16 +42,15 @@ export default function PiecePlayerDialog({
       ...currentState,
       playing: true,
       lastPlayTimestamp: new Date(Date.now() + 1000).toISOString(),
-      lastPlaySectionPosition: currentState.lastPlaySectionPosition ?? 0,
+      lastPlayBar: currentState.lastPlayBar ?? 1,
     }));
   };
 
-  const handlePause = (sectionPosition?: number) => {
+  const handlePause = (bar?: number) => {
     setPlaybackState((currentState) => ({
       ...currentState,
       playing: false,
-      lastPlaySectionPosition:
-        sectionPosition ?? currentState.lastPlaySectionPosition,
+      lastPlayBar: bar ?? currentState.lastPlayBar,
     }));
   };
 
@@ -78,11 +77,11 @@ export default function PiecePlayerDialog({
     setGlobalCountIn(countIn);
   };
 
-  const handleSectionChange = (nextSectionPosition: number) => {
+  const handleBarChange = (nextBar: number) => {
     setPlaybackState((currentState) => ({
       ...currentState,
       lastPlayTimestamp: new Date(Date.now() + 1000).toISOString(),
-      lastPlaySectionPosition: nextSectionPosition,
+      lastPlayBar: nextBar,
     }));
   };
 
@@ -92,7 +91,7 @@ export default function PiecePlayerDialog({
         <DialogHeader>
           <DialogTitle>Play: {piece.title}</DialogTitle>
         </DialogHeader>
-        <div className="flex flex-1 min-h-0">
+        <div className="flex min-h-0 min-w-0 flex-1">
           <Player
             piece={piece}
             playbackState={playbackState}
@@ -101,7 +100,7 @@ export default function PiecePlayerDialog({
             onPause={handlePause}
             onTempoMultiplierChange={handleTempoMultiplierChange}
             onCountInChange={handleCountInChange}
-            onSectionChange={handleSectionChange}
+            onBarChange={handleBarChange}
             allowFullScreen={false}
           />
         </div>

@@ -7,6 +7,8 @@ import type { PieceDto } from "@/api/generated/openapi";
 import PlayerMetronome from "@/components/player/PlayerMetronome.tsx";
 import PlayerSheetDisplay from "@/components/player/PlayerSheetDisplay.tsx";
 import PlayerPlaybackControls from "@/components/player/PlayerPlaybackControls.tsx";
+import PieceTimelineStrip from "@/pages/piece/structure/PieceTimelineStrip.tsx";
+import { useMainStore } from "@/zustand/mainStore.ts";
 import { useSorted } from "@/service/hooks.ts";
 import type { PlayerSectionState } from "@/interfaces/player/playerSectionState.ts";
 
@@ -19,15 +21,15 @@ interface PlayerProps {
     tempoMultiplier: number;
     countIn: boolean;
     lastPlayTimestamp?: string | null;
-    lastPlaySectionPosition?: number | null;
+    lastPlayBar?: number | null;
   };
   showControls: boolean;
   allowFullScreen: boolean;
   onPlay: () => void;
-  onPause: (sectionPosition?: number) => void;
+  onPause: (bar?: number) => void;
   onTempoMultiplierChange: (nextTempoMultiplier: number) => void;
   onCountInChange: (nextCountIn: boolean) => void;
-  onSectionChange: (nextSectionPosition: number) => void;
+  onBarChange: (nextBar: number) => void;
 }
 
 export default function Player({
@@ -39,23 +41,43 @@ export default function Player({
   onPause,
   onTempoMultiplierChange,
   onCountInChange,
-  onSectionChange,
+  onBarChange,
 }: Readonly<PlayerProps>) {
   const [sectionStateOverride, setSectionStateOverride] =
     useState<PlayerSectionState | null>(null);
-  const [isFullScreen, setIsFullScreen] = useState(false);
-
-  const sortedSections = useSorted(piece.sections);
-  const currentSectionPosition =
-    sectionStateOverride?.sectionPosition ??
-    playbackState.lastPlaySectionPosition ??
-    0;
-  const currentSection = sortedSections.find(
-    (section) => section.position === currentSectionPosition,
+  const [activeBarOverride, setActiveBarOverride] = useState<number | null>(
+    null,
   );
+  const [isFullScreen, setIsFullScreen] = useState(false);
+  const showTimeline = useMainStore((s) => s.showTimeline);
+
+  const sortedSections = useSorted(piece.structure.sections);
+  const baseBar =
+    playbackState.lastPlayBar && playbackState.lastPlayBar >= 1
+      ? playbackState.lastPlayBar
+      : 1;
+  const currentBar = activeBarOverride ?? baseBar;
+
+  const currentSection =
+    sectionStateOverride !== null
+      ? sortedSections.find(
+          (section) =>
+            section.position === sectionStateOverride.sectionPosition,
+        )
+      : sortedSections.find(
+          (section) =>
+            currentBar >= section.startBar && currentBar <= section.endBar,
+        );
 
   const handleManualPause = () => {
-    onPause(currentSectionPosition);
+    onPause(currentBar);
+  };
+
+  const handleSectionChange = (nextSectionPosition: number) => {
+    const targetSection = sortedSections.find(
+      (section) => section.position === nextSectionPosition,
+    );
+    onBarChange(targetSection ? targetSection.startBar : 1);
   };
 
   const handleToggleFullscreen = () => {
@@ -87,16 +109,17 @@ export default function Player({
     if (!playbackState.playing) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setSectionStateOverride(null);
+      setActiveBarOverride(null);
     }
   }, [playbackState.playing]);
 
   return (
-    <Card className="flex min-h-0 flex-1 flex-col py-3">
+    <Card className="flex min-h-0 min-w-0 flex-1 flex-col py-3">
       <CardContent
         className={
           isFullScreen
-            ? "flex flex-1 flex-col gap-4 px-3 fixed top-0 left-0 h-screen w-screen bg-background z-50 p-2"
-            : "flex min-h-0 flex-1 flex-col gap-4 px-3"
+            ? "flex min-w-0 flex-1 flex-col gap-4 px-3 fixed top-0 left-0 h-screen w-screen bg-background z-50 p-2"
+            : "flex min-h-0 min-w-0 flex-1 flex-col gap-4 px-3"
         }
       >
         <PlayerSheetDisplay
@@ -108,11 +131,12 @@ export default function Player({
         <PlayerMetronome
           playing={playbackState.playing}
           lastPlayTimestamp={playbackState.lastPlayTimestamp}
-          lastPlaySectionPosition={playbackState.lastPlaySectionPosition}
+          lastPlayBar={playbackState.lastPlayBar}
           tempoMultiplier={playbackState.tempoMultiplier}
           countIn={playbackState.countIn}
-          sortedSections={sortedSections}
+          structure={piece.structure}
           onSectionStateChange={setSectionStateOverride}
+          onActiveBarChange={setActiveBarOverride}
           onPlaybackEnded={onPause}
         />
 
@@ -127,11 +151,23 @@ export default function Player({
           onPause={handleManualPause}
           onTempoMultiplierChange={onTempoMultiplierChange}
           onCountInChange={onCountInChange}
-          onSectionChange={onSectionChange}
+          onSectionChange={handleSectionChange}
           onFullscreenToggle={handleToggleFullscreen}
           isFullScreen={isFullScreen}
           allowFullScreen={allowFullScreen}
         />
+
+        {showTimeline && (
+          <PieceTimelineStrip
+            pieceId={piece.id}
+            structure={piece.structure}
+            canEdit={false}
+            activeBar={currentBar}
+            activeSectionId={currentSection?.id}
+            onBarClick={showControls ? onBarChange : undefined}
+            onSectionClick={showControls ? handleSectionChange : undefined}
+          />
+        )}
       </CardContent>
     </Card>
   );

@@ -644,11 +644,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ScoreSheetDto'
-        sections:
-          type: array
-          items:
-            $ref: '#/components/schemas/SectionDto'
-      required: [ id, title, composer, year, description, difficulty, bpmRange, isPublic, isDiscoverable, permissions, scoreSheets, sections ]
+        structure:
+          $ref: '#/components/schemas/PieceStructureDto'
+      required: [ id, title, composer, year, description, difficulty, bpmRange, isPublic, isDiscoverable, permissions, scoreSheets, structure ]
 
     PieceCreateRequestDto:
       type: object
@@ -687,31 +685,223 @@ components:
           format: uri
       required: [ id, position, title, imageUrl ]
 
+    PieceStructureDto:
+      type: object
+      description: >
+        Decoupled musical timeline and visual section layout for a piece, stored as a versioned
+        JSONB document. All musical coordinates are 1-indexed (bar >= 1, beat >= 1.0 in the active
+        time signature's denominator beat unit).
+      properties:
+        schemaVersion:
+          type: integer
+          minimum: 1
+          default: 1
+        version:
+          type: integer
+          minimum: 0
+          default: 0
+          description: Optimistic concurrency version incremented on every structure mutation.
+        totalBars:
+          type: integer
+          minimum: 0
+          default: 0
+        meterChanges:
+          type: array
+          description: Sorted ascending by startBar. When totalBars > 0, the first entry must start at bar 1.
+          items:
+            $ref: '#/components/schemas/MeterChangeDto'
+        tempoEvents:
+          type: array
+          description: Sorted ascending by (startBar, startBeat). RAMP intervals must not overlap.
+          items:
+            $ref: '#/components/schemas/TempoEventDto'
+        repeatRules:
+          type: array
+          description: Repeat spans over [startBar, endBar]. Ranges must be disjoint or strictly nested.
+          items:
+            $ref: '#/components/schemas/RepeatRuleDto'
+        pauseRules:
+          type: array
+          description: Playback pause points placed after a given bar.
+          items:
+            $ref: '#/components/schemas/PauseRuleDto'
+        sections:
+          type: array
+          description: Visual highlight boxes and navigation markers mapped onto bar ranges.
+          items:
+            $ref: '#/components/schemas/SectionDto'
+      required: [ schemaVersion, version, totalBars, meterChanges, tempoEvents, repeatRules, pauseRules, sections ]
+
+    MeterChangeDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        startBar:
+          type: integer
+          minimum: 1
+        numerator:
+          type: integer
+          minimum: 1
+        denominator:
+          type: integer
+          minimum: 1
+      required: [ id, startBar, numerator, denominator ]
+
+    TempoEventType:
+      type: string
+      enum: [ SET, RAMP ]
+
+    TempoCurve:
+      type: string
+      description: >
+        Interpolation curve template for RAMP tempo events over normalized beat progress u in [0, 1]:
+        LINEAR (u), EASE_IN (u^2), EASE_OUT (1 - (1 - u)^2), EASE_IN_OUT (3u^2 - 2u^3),
+        EXPONENTIAL (b0 * (b1 / b0)^u).
+      enum: [ LINEAR, EASE_IN, EASE_OUT, EASE_IN_OUT, EXPONENTIAL ]
+
+    TempoEventDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/TempoEventType'
+        startBar:
+          type: integer
+          minimum: 1
+        startBeat:
+          type: number
+          format: double
+          minimum: 1.0
+        endBar:
+          type:
+            - integer
+            - 'null'
+          minimum: 1
+          description: Required when type is RAMP; null when type is SET.
+        endBeat:
+          type:
+            - number
+            - 'null'
+          format: double
+          minimum: 1.0
+          description: Required when type is RAMP; null when type is SET.
+        startBpm:
+          type:
+            - number
+            - 'null'
+          format: double
+          exclusiveMinimum: 0
+          description: Optional starting BPM for RAMP (null inherits the active BPM at start); null for SET.
+        targetBpm:
+          type: number
+          format: double
+          exclusiveMinimum: 0
+          description: 'Target BPM (for SET: immediate new BPM; for RAMP: ending BPM at endBar/endBeat).'
+        curve:
+          oneOf:
+            - $ref: '#/components/schemas/TempoCurve'
+            - type: 'null'
+          description: Required when type is RAMP; null when type is SET.
+        label:
+          type:
+            - string
+            - 'null'
+          maxLength: 40
+          description: Optional musical marking such as "Allegro", "accel.", "rit.", or "a tempo".
+      required: [ id, type, startBar, startBeat, targetBpm ]
+
+    VoltaDto:
+      type: object
+      description: >
+        Planned (currently NOT_IMPLEMENTED): A volta bracket (1st/2nd/nth ending) inside a
+        RepeatRule. Bars in [startBar, endBar] are only played on the 1-indexed passes listed in
+        `passes` and skipped on all other passes.
+      properties:
+        id:
+          type: string
+          format: uuid
+        passes:
+          type: array
+          minItems: 1
+          items:
+            type: integer
+            minimum: 1
+          description: 1-indexed pass numbers on which this ending is played (e.g. [1], [2], or [1, 2]).
+        startBar:
+          type: integer
+          minimum: 1
+        endBar:
+          type: integer
+          minimum: 1
+      required: [ id, passes, startBar, endBar ]
+
+    RepeatRuleDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        startBar:
+          type: integer
+          minimum: 1
+        endBar:
+          type: integer
+          minimum: 1
+        repeatCount:
+          type: integer
+          minimum: 2
+          default: 2
+          description: Total number of times the span [startBar, endBar] is played (e.g. 2 = play twice).
+        voltas:
+          type: array
+          default: [ ]
+          description: >
+            Optional volta brackets contained within [startBar, endBar]. Planned in the schema;
+            non-empty lists currently return NOT_IMPLEMENTED.
+          items:
+            $ref: '#/components/schemas/VoltaDto'
+      required: [ id, startBar, endBar, repeatCount ]
+
+    PauseRuleDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        afterBar:
+          type: integer
+          minimum: 1
+        onPass:
+          type:
+            - integer
+            - 'null'
+          minimum: 1
+          description: Optional 1-indexed pass number on which to pause inside a repeat (null = pause on every pass).
+      required: [ id, afterBar ]
+
     SectionDto:
       type: object
+      description: Visual score-sheet region and navigation marker anchored to a bar range [startBar, endBar].
       properties:
         id:
           type: string
           format: uuid
         position:
           type: integer
+          minimum: 0
         name:
           type: string
-        timeSignatureNumerator:
-          type: integer
-        timeSignatureDenominator:
-          type: integer
-        barCount:
-          type: integer
-        bpm:
-          type: integer
-        repeatCount:
+          maxLength: 25
+        startBar:
           type: integer
           minimum: 1
-          default: 1
-        pauseAfterSection:
-          type: boolean
-          default: false
+        endBar:
+          type: integer
+          minimum: 1
         scoreSheetId:
           type:
             - string
@@ -720,16 +910,24 @@ components:
         posX1:
           type: number
           format: float
+          minimum: 0
+          maximum: 1
         posY1:
           type: number
           format: float
+          minimum: 0
+          maximum: 1
         posX2:
           type: number
           format: float
+          minimum: 0
+          maximum: 1
         posY2:
           type: number
           format: float
-      required: [ id, position, name, timeSignatureNumerator, timeSignatureDenominator, barCount, bpm, repeatCount, pauseAfterSection, scoreSheetId, posX1, posY1, posX2, posY2 ]
+          minimum: 0
+          maximum: 1
+      required: [ id, position, name, startBar, endBar, scoreSheetId, posX1, posY1, posX2, posY2 ]
 
     PermissionDto:
       type: object
@@ -785,10 +983,11 @@ components:
         playing:
           type: boolean
           default: false
-        lastPlaySectionPosition:
+        lastPlayBar:
           type:
             - integer
             - 'null'
+          minimum: 0
         lastPlayTimestamp:
           type:
             - string

@@ -6,9 +6,7 @@ export type PublishDestinationName =
   | `/app/piece.${string}/update`
   | `/app/piece.${string}/score-sheet/update`
   | `/app/piece.${string}/score-sheet/delete`
-  | `/app/piece.${string}/section/add`
-  | `/app/piece.${string}/section/update`
-  | `/app/piece.${string}/section/remove`
+  | `/app/piece.${string}/structure/command`
   | `/app/piece.${string}/permission/add`
   | `/app/piece.${string}/permission/update`
   | `/app/piece.${string}/permission/remove`

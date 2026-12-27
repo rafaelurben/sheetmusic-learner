@@ -40,12 +40,6 @@ public interface PieceService {
 
   void removeScoreSheet(User user, UUID pieceId, PieceScoreSheetRemoveRequestDto removeRequestDto);
 
-  void addSection(User user, UUID pieceId, PieceSectionAddRequestDto addRequestDto);
-
-  void updateSection(User user, UUID pieceId, PieceSectionUpdateRequestDto updateRequestDto);
-
-  void removeSection(User user, UUID pieceId, PieceSectionRemoveRequestDto removeRequestDto);
-
   void addPermission(User user, UUID pieceId, PermissionAddRequestDto addRequestDto);
 
   void updatePermission(User user, UUID pieceId, PermissionUpdateRequestDto updateRequestDto);

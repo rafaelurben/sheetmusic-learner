@@ -1,0 +1,95 @@
+databaseChangeLog:
+  - changeSet:
+      id: 20261226-01-create-piece-structures
+      author: Rafael Urben
+      objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
+      changes:
+        - createTable:
+            tableName: piece_structures
+            columns:
+              - column:
+                  name: piece_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+                    primaryKey: true
+                    primaryKeyName: pk_piece_structures
+              - column:
+                  name: version
+                  type: INT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: structure
+                  type: JSONB
+                  constraints:
+                    nullable: false
+              - column:
+                  name: timestamp_created
+                  type: DATETIME
+                  constraints:
+                    nullable: false
+              - column:
+                  name: timestamp_updated
+                  type: DATETIME
+                  constraints:
+                    nullable: false
+        - addForeignKeyConstraint:
+            baseTableName: piece_structures
+            baseColumnNames: piece_id
+            constraintName: FK_PIECE_STRUCTURES_ON_PIECE
+            referencedTableName: pieces
+            referencedColumnNames: id
+            onDelete: CASCADE
+        - createTable:
+            tableName: piece_structures_aud
+            columns:
+              - column:
+                  name: rev
+                  type: INT
+                  constraints:
+                    nullable: false
+                    primaryKey: true
+                    primaryKeyName: pk_piece_structures_aud
+              - column:
+                  name: revtype
+                  type: SMALLINT
+              - column:
+                  name: revend
+                  type: INT
+              - column:
+                  name: revend_tstmp
+                  type: TIMESTAMP
+              - column:
+                  name: piece_id
+                  type: UUID
+                  constraints:
+                    nullable: false
+                    primaryKey: true
+                    primaryKeyName: pk_piece_structures_aud
+              - column:
+                  name: version
+                  type: INT
+              - column:
+                  name: structure
+                  type: JSONB
+        - addForeignKeyConstraint:
+            baseTableName: piece_structures_aud
+            baseColumnNames: rev
+            constraintName: FK_PIECE_STRUCTURES_AUD_ON_REV
+            referencedTableName: revinfo
+            referencedColumnNames: id
+        - addForeignKeyConstraint:
+            baseTableName: piece_structures_aud
+            baseColumnNames: revend
+            constraintName: FK_PIECE_STRUCTURES_AUD_ON_REVEND
+            referencedTableName: revinfo
+            referencedColumnNames: id
+  - changeSet:
+      id: 20261226-02-backfill-piece-structures
+      author: Rafael Urben
+      objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
+      changes:
+        - customChange:
+            class: ch.rafaelurben.sheetmusiclearner.backend.config.liquibase.PieceStructureBackfillMigration

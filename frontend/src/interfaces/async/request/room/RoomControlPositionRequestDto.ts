@@ -3,5 +3,5 @@
  */
 
 export default interface RoomControlPositionRequestDto {
-  currentSectionPosition: number;
+  bar: number;
 }

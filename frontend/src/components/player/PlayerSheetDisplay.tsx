@@ -21,7 +21,7 @@ export default function PlayerSheetDisplay({
   currentSectionId,
   sectionPlaybackState,
 }: Readonly<PlayerSheetDisplayProps>) {
-  const sortedSections = useSorted(piece.sections);
+  const sortedSections = useSorted(piece.structure.sections);
   const sortedScoreSheets = useSorted(piece.scoreSheets);
 
   const currentSection = sortedSections.find(
@@ -44,10 +44,7 @@ export default function PlayerSheetDisplay({
   const progressBarStyle: CSSProperties | undefined = sectionPlaybackState
     ? ({
         "--section-progress-duration": `${String(sectionPlaybackState.durationMs)}ms`,
-        "--section-progress-delay": `${String(
-          // eslint-disable-next-line react-hooks/purity
-          sectionPlaybackState.startTimeMs - Date.now(),
-        )}ms`,
+        "--section-progress-delay": `${String(sectionPlaybackState.initialDelayMs)}ms`,
       } as CSSProperties & Record<string, string>)
     : undefined;
 
@@ -101,7 +98,7 @@ export default function PlayerSheetDisplay({
                 <>
                   {/* NOTE: key is required to restart animation on section change and repeat. */}
                   <div
-                    key={`${currentSectionId}-${sectionPlaybackState?.repeatIndex ?? 0}`}
+                    key={`${currentSectionId}-${String(sectionPlaybackState?.startTimeMs ?? 0)}`}
                     className="overflow-hidden absolute inset-x-0 bottom-0 h-1 bg-section-highlight/30"
                   >
                     <div

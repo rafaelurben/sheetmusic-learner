@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import ch.rafaelurben.sheetmusiclearner.backend.api.dto.*;
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.PieceHistoryRevertedEvent;
 import ch.rafaelurben.sheetmusiclearner.backend.model.*;
+import ch.rafaelurben.sheetmusiclearner.backend.model.structure.*;
 import ch.rafaelurben.sheetmusiclearner.backend.repository.PermissionRepository;
 import ch.rafaelurben.sheetmusiclearner.backend.repository.PieceRepository;
 import ch.rafaelurben.sheetmusiclearner.backend.repository.UserRepository;
@@ -60,7 +61,7 @@ class PieceHistoryServiceTest extends BaseSpringBootTest {
             ignored -> {
               Piece mutatedPiece = pieceRepository.findById(pieceId).orElseThrow();
               ScoreSheet mutatedScoreSheet = mutatedPiece.getScoreSheets().getFirst();
-              Section mutatedSection = mutatedPiece.getSections().getFirst();
+              PieceStructureDocument mutatedDoc = mutatedPiece.getStructure().getStructure().copy();
 
               mutatedPiece.setTitle("Changed title");
               mutatedPiece.setComposer("Changed composer");
@@ -76,10 +77,11 @@ class PieceHistoryServiceTest extends BaseSpringBootTest {
               mutatedScoreSheet.setS3Key("changed-s3-key");
               mutatedScoreSheet.setImageUrl("https://example.test/changed-sheet.png");
 
-              mutatedSection.setName("Changed section name");
-              mutatedSection.setPosition(3);
-              mutatedSection.setBpm(96);
-              mutatedSection.setScoreSheet(mutatedScoreSheet);
+              mutatedDoc.setTotalBars(16);
+              mutatedDoc.getTempoEvents().getFirst().setTargetBpm(96.0);
+              mutatedDoc.getSections().getFirst().setName("Changed section name");
+              mutatedDoc.getSections().getFirst().setEndBar(16);
+              mutatedPiece.getStructure().setStructure(mutatedDoc);
 
               entityManager.flush();
             });
@@ -102,18 +104,18 @@ class PieceHistoryServiceTest extends BaseSpringBootTest {
             .execute(
                 ignored -> {
                   Piece piece = pieceRepository.findById(pieceId).orElseThrow();
-                  initialize(piece.getSections());
+                  initialize(piece.getStructure());
                   initialize(piece.getScoreSheets());
                   return piece;
                 });
     List<ScoreSheet> restoredScoreSheets = restoredPiece.getScoreSheets();
-    List<Section> restoredSections = restoredPiece.getSections();
+    PieceStructureDocument restoredStructure = restoredPiece.getStructure().getStructure();
 
     try {
       assertPreviewPieceContent(preRestorePreview, pieceId);
       assertEquals(preRestorePreview, postRestorePreview);
       assertRestoredPiece(restoredPiece);
-      assertRestoredChildren(restoredScoreSheets, restoredSections);
+      assertRestoredChildren(restoredScoreSheets, restoredStructure);
       assertPermissionsPreserved(pieceId, owner.getId(), editor.getId());
       assertRevertEvent(pieceId);
       assertHistoryRevisionKinds(pieceId, owner);
@@ -142,13 +144,14 @@ class PieceHistoryServiceTest extends BaseSpringBootTest {
   }
 
   private void assertRestoredChildren(
-      List<ScoreSheet> restoredScoreSheets, List<Section> restoredSections) {
+      List<ScoreSheet> restoredScoreSheets, PieceStructureDocument restoredStructure) {
     assertAll(
         () -> assertEquals(1, restoredScoreSheets.size()),
-        () -> assertEquals(1, restoredSections.size()));
+        () -> assertEquals(8, restoredStructure.getTotalBars()),
+        () -> assertEquals(1, restoredStructure.getSections().size()));
 
     ScoreSheet restoredScoreSheet = restoredScoreSheets.getFirst();
-    Section restoredSection = restoredSections.getFirst();
+    VisualSection restoredSection = restoredStructure.getSections().getFirst();
 
     assertAll(
         () -> assertEquals("Original sheet title", restoredScoreSheet.getTitle()),
@@ -159,12 +162,12 @@ class PieceHistoryServiceTest extends BaseSpringBootTest {
                 "https://example.test/original-sheet.png", restoredScoreSheet.getImageUrl()),
         () -> assertEquals("Original section", restoredSection.getName()),
         () -> assertEquals(0, restoredSection.getPosition()),
-        () -> assertEquals(4, restoredSection.getTimeSignatureNumerator()),
-        () -> assertEquals(4, restoredSection.getTimeSignatureDenominator()),
-        () -> assertEquals(8, restoredSection.getBarCount()),
-        () -> assertEquals(120, restoredSection.getBpm()),
-        () -> assertEquals(1, restoredSection.getRepeatCount()),
-        () -> assertEquals(restoredScoreSheet.getId(), restoredSection.getScoreSheet().getId()));
+        () -> assertEquals(1, restoredSection.getStartBar()),
+        () -> assertEquals(8, restoredSection.getEndBar()),
+        () -> assertEquals(4, restoredStructure.getMeterChanges().getFirst().getNumerator()),
+        () -> assertEquals(4, restoredStructure.getMeterChanges().getFirst().getDenominator()),
+        () -> assertEquals(120.0, restoredStructure.getTempoEvents().getFirst().getTargetBpm()),
+        () -> assertEquals(restoredScoreSheet.getId(), restoredSection.getScoreSheetId()));
   }
 
   private void assertPermissionsPreserved(UUID pieceId, UUID ownerId, UUID editorId) {
@@ -203,7 +206,8 @@ class PieceHistoryServiceTest extends BaseSpringBootTest {
         () -> assertFalse(preview.getIsPublic()),
         () -> assertFalse(preview.getIsDiscoverable()),
         () -> assertEquals(1, preview.getScoreSheets().size()),
-        () -> assertEquals(1, preview.getSections().size()));
+        () -> assertEquals(8, preview.getStructure().getTotalBars()),
+        () -> assertEquals(1, preview.getStructure().getSections().size()));
 
     assertPreviewScoreSheet(preview);
     assertPreviewSection(preview);
@@ -222,16 +226,17 @@ class PieceHistoryServiceTest extends BaseSpringBootTest {
   }
 
   private void assertPreviewSection(PieceDto preview) {
-    SectionDto previewSection = preview.getSections().getFirst();
+    PieceStructureDto structure = preview.getStructure();
+    SectionDto previewSection = structure.getSections().getFirst();
 
     assertAll(
         () -> assertEquals(0, previewSection.getPosition()),
         () -> assertEquals("Original section", previewSection.getName()),
-        () -> assertEquals(4, previewSection.getTimeSignatureNumerator()),
-        () -> assertEquals(4, previewSection.getTimeSignatureDenominator()),
-        () -> assertEquals(8, previewSection.getBarCount()),
-        () -> assertEquals(120, previewSection.getBpm()),
-        () -> assertEquals(1, previewSection.getRepeatCount()),
+        () -> assertEquals(1, previewSection.getStartBar()),
+        () -> assertEquals(8, previewSection.getEndBar()),
+        () -> assertEquals(4, structure.getMeterChanges().getFirst().getNumerator()),
+        () -> assertEquals(4, structure.getMeterChanges().getFirst().getDenominator()),
+        () -> assertEquals(120.0, structure.getTempoEvents().getFirst().getTargetBpm()),
         () -> assertEquals(0.1f, previewSection.getPosX1(), 0.0001f),
         () -> assertEquals(0.2f, previewSection.getPosY1(), 0.0001f),
         () -> assertEquals(0.3f, previewSection.getPosX2(), 0.0001f),
@@ -246,47 +251,78 @@ class PieceHistoryServiceTest extends BaseSpringBootTest {
   }
 
   private Piece persistOriginalPieceGraph() {
-    Piece piece =
-        Piece.builder()
-            .title("Original title")
-            .composer("Original composer")
-            .year("2026")
-            .description("Original description")
-            .difficulty("Easy")
-            .bpmRange("60-80")
-            .isPublic(false)
-            .isDiscoverable(false)
-            .build();
+    return new TransactionTemplate(transactionManager)
+        .execute(
+            ignored -> {
+              Piece piece =
+                  Piece.builder()
+                      .title("Original title")
+                      .composer("Original composer")
+                      .year("2026")
+                      .description("Original description")
+                      .difficulty("Easy")
+                      .bpmRange("60-80")
+                      .isPublic(false)
+                      .isDiscoverable(false)
+                      .build();
 
-    ScoreSheet scoreSheet =
-        ScoreSheet.builder()
-            .title("Original sheet title")
-            .position(0)
-            .s3Key("original-s3-key")
-            .imageUrl("https://example.test/original-sheet.png")
-            .build();
+              ScoreSheet scoreSheet =
+                  ScoreSheet.builder()
+                      .title("Original sheet title")
+                      .position(0)
+                      .s3Key("original-s3-key")
+                      .imageUrl("https://example.test/original-sheet.png")
+                      .build();
 
-    Section section =
-        Section.builder()
-            .position(0)
-            .name("Original section")
-            .timeSignatureNumerator(4)
-            .timeSignatureDenominator(4)
-            .barCount(8)
-            .bpm(120)
-            .posX1(0.1f)
-            .posY1(0.2f)
-            .posX2(0.3f)
-            .posY2(0.4f)
-            .build();
+              piece.setScoreSheets(new ArrayList<>(List.of(scoreSheet)));
+              scoreSheet.setPiece(piece);
 
-    piece.setScoreSheets(new ArrayList<>(List.of(scoreSheet)));
-    piece.setSections(new ArrayList<>(List.of(section)));
-    scoreSheet.setPiece(piece);
-    section.setPiece(piece);
-    section.setScoreSheet(scoreSheet);
+              Piece saved = pieceRepository.saveAndFlush(piece);
 
-    return pieceRepository.saveAndFlush(piece);
+              PieceStructureDocument doc =
+                  PieceStructureDocument.builder()
+                      .totalBars(8)
+                      .meterChanges(
+                          new ArrayList<>(
+                              List.of(
+                                  MeterChange.builder()
+                                      .id(UUID.randomUUID())
+                                      .startBar(1)
+                                      .numerator(4)
+                                      .denominator(4)
+                                      .build())))
+                      .tempoEvents(
+                          new ArrayList<>(
+                              List.of(
+                                  TempoEvent.builder()
+                                      .id(UUID.randomUUID())
+                                      .type(TempoEventType.SET)
+                                      .startBar(1)
+                                      .startBeat(1.0)
+                                      .targetBpm(120.0)
+                                      .build())))
+                      .sections(
+                          new ArrayList<>(
+                              List.of(
+                                  VisualSection.builder()
+                                      .id(UUID.randomUUID())
+                                      .position(0)
+                                      .name("Original section")
+                                      .startBar(1)
+                                      .endBar(8)
+                                      .scoreSheetId(saved.getScoreSheets().getFirst().getId())
+                                      .posX1(0.1f)
+                                      .posY1(0.2f)
+                                      .posX2(0.3f)
+                                      .posY2(0.4f)
+                                      .build())))
+                      .build();
+              PieceStructure structure = PieceStructure.emptyFor(saved);
+              structure.setStructure(doc);
+              saved.setStructure(structure);
+
+              return pieceRepository.saveAndFlush(saved);
+            });
   }
 
   private void persistPermission(Piece piece, User user, PermissionType permissionType) {

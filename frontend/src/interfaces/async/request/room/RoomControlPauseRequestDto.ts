@@ -3,5 +3,5 @@
  */
 
 export default interface RoomControlPauseRequestDto {
-  sectionPosition?: number | null;
+  bar?: number;
 }

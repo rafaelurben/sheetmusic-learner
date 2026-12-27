@@ -1,0 +1,12 @@
+databaseChangeLog:
+  - changeSet:
+      id: 20261226-03-drop-legacy-sections
+      author: Rafael Urben
+      objectQuotingStrategy: QUOTE_ONLY_RESERVED_WORDS
+      changes:
+        - dropTable:
+            tableName: sections_aud
+            cascadeConstraints: true
+        - dropTable:
+            tableName: sections
+            cascadeConstraints: true

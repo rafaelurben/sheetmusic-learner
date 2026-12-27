@@ -10,16 +10,15 @@ import ch.rafaelurben.sheetmusiclearner.backend.exceptions.ObjectNotFoundExcepti
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.*;
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.*;
 import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.PieceMapper;
+import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.PieceStructureMapper;
 import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.ScoreSheetMapper;
-import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.SectionMapper;
 import ch.rafaelurben.sheetmusiclearner.backend.model.Piece;
+import ch.rafaelurben.sheetmusiclearner.backend.model.PieceStructure;
 import ch.rafaelurben.sheetmusiclearner.backend.model.ScoreSheet;
-import ch.rafaelurben.sheetmusiclearner.backend.model.Section;
 import ch.rafaelurben.sheetmusiclearner.backend.model.User;
 import ch.rafaelurben.sheetmusiclearner.backend.repository.PieceRepository;
 import ch.rafaelurben.sheetmusiclearner.backend.repository.RoomUserRepository;
 import ch.rafaelurben.sheetmusiclearner.backend.repository.ScoreSheetRepository;
-import ch.rafaelurben.sheetmusiclearner.backend.repository.SectionRepository;
 import ch.rafaelurben.sheetmusiclearner.backend.utils.CollectionUtils;
 import ch.rafaelurben.sheetmusiclearner.backend.utils.Destinations;
 import java.util.*;
@@ -39,12 +38,11 @@ public class PieceServiceImpl implements PieceService {
 
   private final PieceRepository pieceRepository;
   private final ScoreSheetRepository scoreSheetRepository;
-  private final SectionRepository sectionRepository;
   private final RoomUserRepository roomUserRepository;
   private final PermissionService permissionService;
   private final PieceMapper pieceMapper;
+  private final PieceStructureMapper pieceStructureMapper;
   private final ScoreSheetMapper scoreSheetMapper;
-  private final SectionMapper sectionMapper;
   private final S3Service s3Service;
   private final MessagingService messagingService;
 
@@ -77,22 +75,12 @@ public class PieceServiceImpl implements PieceService {
         piece.getScoreSheets(), scoreSheetId, "Score sheet not found");
   }
 
-  private Section getSectionEntityById(final Piece piece, final UUID sectionId) {
-    return CollectionUtils.findByIdOrThrow(piece.getSections(), sectionId, "Section not found");
-  }
-
   private String createScoreSheetTitle(final MultipartFile file, final int position) {
     String originalFilename = file.getOriginalFilename();
     if (originalFilename == null || originalFilename.isBlank()) {
       return "Score Sheet " + (position + 1);
     }
     return originalFilename + " (" + position + ")";
-  }
-
-  private void validateSectionName(final String sectionName) {
-    if (sectionName == null || sectionName.isBlank()) {
-      throw new BadRequestException("Section name must not be blank");
-    }
   }
 
   private void validateScoreSheetTitle(final String sheetName) {
@@ -143,6 +131,7 @@ public class PieceServiceImpl implements PieceService {
         createRequestDto.getIsPublic(), createRequestDto.getIsDiscoverable());
 
     Piece piece = pieceMapper.toEntityFromCreateRequest(createRequestDto);
+    piece.setStructure(PieceStructure.emptyFor(piece));
     permissionService.initializeOwnerPermission(piece, user);
     piece = pieceRepository.save(piece);
 
@@ -277,7 +266,14 @@ public class PieceServiceImpl implements PieceService {
 
     ScoreSheet scoreSheet = getScoreSheetEntityById(piece, removeRequestDto.scoreSheetId());
 
-    sectionRepository.clearScoreSheetReferences(pieceId, scoreSheet.getId());
+    boolean structureModified = false;
+    if (piece.getStructure() != null && piece.getStructure().getStructure() != null) {
+      var updatedDoc = piece.getStructure().getStructure().copy();
+      if (updatedDoc.clearScoreSheetReferences(scoreSheet.getId())) {
+        piece.getStructure().setStructure(updatedDoc);
+        structureModified = true;
+      }
+    }
 
     CollectionUtils.removePositioned(piece.getScoreSheets(), scoreSheet);
 
@@ -286,36 +282,12 @@ public class PieceServiceImpl implements PieceService {
     messagingService.send(
         Destinations.topicPiece(pieceId),
         new PieceScoreSheetRemovedEvent(scoreSheet.getId()).asDto());
-  }
 
-  @Override
-  @Transactional
-  public void addSection(
-      final User user, final UUID pieceId, final PieceSectionAddRequestDto addRequestDto) {
-    Piece piece = getPieceEntityById(pieceId);
-    permissionService.ensurePermission(
-        piece, user, EnumSet.of(PermissionType.OWNER, PermissionType.EDITOR));
-
-    validateSectionName(addRequestDto.name());
-    if (addRequestDto.repeatCount() < 1) {
-      throw new BadRequestException("Repeat count must be greater than or equal to 1");
+    if (structureModified) {
+      messagingService.send(
+          Destinations.topicPiece(pieceId),
+          new PieceStructureUpdatedEvent(pieceStructureMapper.toDto(piece.getStructure())).asDto());
     }
-
-    Section section = sectionMapper.toEntityFromCreateRequest(addRequestDto);
-    section.setPiece(piece);
-
-    if (addRequestDto.scoreSheetId() != null) {
-      ScoreSheet scoreSheet = getScoreSheetEntityById(piece, addRequestDto.scoreSheetId());
-      section.setScoreSheet(scoreSheet);
-    }
-
-    CollectionUtils.addPositioned(piece.getSections(), section, addRequestDto.position());
-    piece = pieceRepository.save(piece);
-    section = CollectionUtils.findByPositionOrThrow(piece.getSections(), addRequestDto.position());
-
-    messagingService.send(
-        Destinations.topicPiece(pieceId),
-        new PieceSectionAddedEvent(sectionMapper.toDto(section)).asDto());
   }
 
   @Override
@@ -362,60 +334,6 @@ public class PieceServiceImpl implements PieceService {
         () -> pieceRepository.save(piece),
         () -> new GeneralPieceNowUnavailableEvent(piece.getId()).asDto(),
         () -> new UserPiecePermissionUpdatedEvent(piece.getId(), null).asDto());
-  }
-
-  @Override
-  @Transactional
-  public void updateSection(
-      final User user, final UUID pieceId, final PieceSectionUpdateRequestDto updateRequestDto) {
-    if (updateRequestDto.sectionId() == null) {
-      throw new BadRequestException("Section id must be provided");
-    }
-    validateSectionName(updateRequestDto.name());
-    if (updateRequestDto.repeatCount() < 1) {
-      throw new BadRequestException("Repeat count must be greater than or equal to 1");
-    }
-
-    Piece piece = getPieceEntityById(pieceId);
-    permissionService.ensurePermission(
-        piece, user, EnumSet.of(PermissionType.OWNER, PermissionType.EDITOR));
-
-    Section section = getSectionEntityById(piece, updateRequestDto.sectionId());
-    if (!section.getPosition().equals(updateRequestDto.position())) {
-      CollectionUtils.updatePosition(piece.getSections(), section, updateRequestDto.position());
-    }
-
-    if (updateRequestDto.scoreSheetId() == null) {
-      section.setScoreSheet(null);
-    } else {
-      ScoreSheet scoreSheet = getScoreSheetEntityById(piece, updateRequestDto.scoreSheetId());
-      section.setScoreSheet(scoreSheet);
-    }
-
-    sectionMapper.updateEntityFromUpdateRequest(section, updateRequestDto);
-
-    pieceRepository.save(piece);
-
-    messagingService.send(
-        Destinations.topicPiece(pieceId),
-        new PieceSectionUpdatedEvent(section.getId(), sectionMapper.toDto(section)).asDto());
-  }
-
-  @Override
-  @Transactional
-  public void removeSection(
-      final User user, final UUID pieceId, final PieceSectionRemoveRequestDto removeRequestDto) {
-    Piece piece = getPieceEntityById(pieceId);
-    permissionService.ensurePermission(
-        piece, user, EnumSet.of(PermissionType.OWNER, PermissionType.EDITOR));
-
-    Section section = getSectionEntityById(piece, removeRequestDto.sectionId());
-
-    CollectionUtils.removePositioned(piece.getSections(), section);
-    pieceRepository.save(piece);
-
-    messagingService.send(
-        Destinations.topicPiece(pieceId), new PieceSectionRemovedEvent(section.getId()).asDto());
   }
 
   @Override

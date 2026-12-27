@@ -280,7 +280,7 @@ export default function AppAuthenticated() {
         }
       >
         <AppSidebar />
-        <SidebarInset>
+        <SidebarInset className="min-w-0">
           <header className="flex h-16 shrink-0 items-center gap-2 px-4">
             <SidebarTrigger className="-ml-1" />
             <Separator
@@ -289,7 +289,7 @@ export default function AppAuthenticated() {
             />
             <AppBreadcrumbs />
           </header>
-          <main className="flex-1 p-1 md:p-2 lg:p-3">
+          <main className="min-w-0 flex-1 p-1 md:p-2 lg:p-3">
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/rooms" element={<RoomsOverviewPage />} />

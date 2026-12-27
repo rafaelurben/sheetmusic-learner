@@ -1,17 +1,22 @@
 /*
  * (C) 2026. - Rafael Urben
  */
-import { type CSSProperties, useCallback, useEffect, useState } from "react";
-import type { SectionDto } from "@/api/generated/openapi";
+import {
+  type CSSProperties,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import type { PieceStructureDto } from "@/api/generated/openapi";
 import { metronomeService } from "@/service/metronomeService.ts";
 import {
-  calculateCountInDurationMs,
-  calculateSectionTimings,
-  convertSectionToMetronomePlaylist,
-  createCountInMetronomePlaylist,
-  getPlaybackSections,
+  type CompiledBeatTiming,
+  compilePlaybackTimeline,
+  evaluateBpmAt,
+  getMeterAtBar,
+  resolveStartBar,
 } from "@/service/metronomeUtils.ts";
-import type { PlayerPlaylistItem } from "@/interfaces/player/playerPlaylistItem.ts";
 import type { PlayerSectionState } from "@/interfaces/player/playerSectionState.ts";
 import { toast } from "sonner";
 import { useMainStore } from "@/zustand/mainStore.ts";
@@ -19,12 +24,13 @@ import { useMainStore } from "@/zustand/mainStore.ts";
 interface PlayerMetronomeProps {
   playing: boolean;
   lastPlayTimestamp?: string | null;
-  lastPlaySectionPosition?: number | null;
+  lastPlayBar?: number | null;
   tempoMultiplier: number;
   countIn: boolean;
-  sortedSections: SectionDto[];
+  structure?: PieceStructureDto;
   onSectionStateChange: (override: PlayerSectionState | null) => void;
-  onPlaybackEnded: (nextSectionPosition?: number) => void;
+  onActiveBarChange?: (bar: number | null) => void;
+  onPlaybackEnded: (nextBar?: number) => void;
 }
 
 const AUDIO_CONTEXT_INIT_TOAST_ID = "room-audio-context-init";
@@ -32,11 +38,12 @@ const AUDIO_CONTEXT_INIT_TOAST_ID = "room-audio-context-init";
 export default function PlayerMetronome({
   playing,
   lastPlayTimestamp,
-  lastPlaySectionPosition,
+  lastPlayBar,
   tempoMultiplier,
   countIn,
-  sortedSections,
+  structure,
   onSectionStateChange,
+  onActiveBarChange,
   onPlaybackEnded,
 }: Readonly<PlayerMetronomeProps>) {
   const audioContextReady = useMainStore((state) => state.audioContextReady);
@@ -90,109 +97,62 @@ export default function PlayerMetronome({
     }
   }, [audioContextReady, initializeAudioContext]);
 
-  // Visual metronome state
-  const [activeSectionPosition, setActiveSectionPosition] = useState<
-    number | null
-  >(null);
-  const [activeBarIndex, setActiveBarIndex] = useState<number | null>(null);
-  const [activeBeatIndex, setActiveBeatIndex] = useState<number | null>(null);
-  const [activeRepeatIndex, setActiveRepeatIndex] = useState<number | null>(
-    null,
+  const compiled = useMemo(
+    () =>
+      compilePlaybackTimeline(structure, lastPlayBar, tempoMultiplier, countIn),
+    [structure, lastPlayBar, tempoMultiplier, countIn],
   );
-  const [activeRepeatCount, setActiveRepeatCount] = useState<number | null>(
-    null,
-  );
-  const [activeWillRepeat, setActiveWillRepeat] = useState<boolean>(false);
-  const [isCountIn, setIsCountIn] = useState(countIn);
+
+  const [activeBeat, setActiveBeat] = useState<CompiledBeatTiming | null>(null);
 
   // Audio metronome
   useEffect(() => {
-    if (!audioContextReady || !playing) {
+    if (!audioContextReady || !playing || compiled.playlist.length === 0) {
       return;
     }
 
     const playTimestamp = lastPlayTimestamp
       ? new Date(lastPlayTimestamp)
       : new Date();
-    const { playbackSections } = getPlaybackSections(
-      sortedSections,
-      lastPlaySectionPosition,
-    );
-    if (playbackSections.length === 0) {
-      return;
-    }
-
-    const playlist: PlayerPlaylistItem[] = [];
-    if (countIn) {
-      playlist.push(
-        ...createCountInMetronomePlaylist(playbackSections[0], tempoMultiplier),
-      );
-    }
-    for (const section of playbackSections) {
-      const repeats = Math.max(1, section.repeatCount);
-      for (let rep = 0; rep < repeats; rep++) {
-        playlist.push(
-          ...convertSectionToMetronomePlaylist(section, tempoMultiplier),
-        );
-      }
-    }
     const stopMetronome = metronomeService.playMetronomePlaylist(
-      playlist,
+      compiled.playlist,
       playTimestamp,
     );
 
-    // Cleanup
     return () => {
       stopMetronome();
     };
-  }, [
-    audioContextReady,
-    countIn,
-    lastPlaySectionPosition,
-    lastPlayTimestamp,
-    playing,
-    sortedSections,
-    tempoMultiplier,
-  ]);
+  }, [audioContextReady, compiled.playlist, lastPlayTimestamp, playing]);
 
   // Visual: Section highlighting and automatic playback end
   useEffect(() => {
-    if (!playing) {
+    if (!playing || compiled.playlist.length === 0) {
       return;
     }
 
     const playTimestamp = lastPlayTimestamp
       ? new Date(lastPlayTimestamp)
       : new Date();
-    const { playbackSections, nextSectionPosition } = getPlaybackSections(
-      sortedSections,
-      lastPlaySectionPosition,
-    );
-    if (playbackSections.length === 0) {
-      return;
-    }
-
-    const countInDurationMs = countIn
-      ? calculateCountInDurationMs(playbackSections[0], tempoMultiplier)
-      : 0;
-
-    // Visual: Section changes
-    const timings = calculateSectionTimings(playbackSections, tempoMultiplier);
     const nowMs = Date.now();
-    const globalOffsetMs = playTimestamp.getTime() - nowMs + countInDurationMs;
+    const globalOffsetMs =
+      playTimestamp.getTime() - nowMs + compiled.countInDurationMs;
     const timeoutHandles: number[] = [];
 
-    for (const timing of timings) {
+    for (const timing of compiled.sectionTimings) {
       const offsetMs = globalOffsetMs + timing.offsetMs;
       if (offsetMs < 0) {
         continue;
       }
       timeoutHandles.push(
         setTimeout(() => {
+          const startTimeMs =
+            playTimestamp.getTime() +
+            compiled.countInDurationMs +
+            timing.offsetMs;
           onSectionStateChange({
             sectionPosition: timing.sectionPosition,
-            startTimeMs:
-              playTimestamp.getTime() + countInDurationMs + timing.offsetMs,
+            startTimeMs,
+            initialDelayMs: startTimeMs - Date.now(),
             durationMs: timing.durationMs,
             repeatIndex: timing.repeatIndex,
             repeatCount: timing.repeatCount,
@@ -202,19 +162,21 @@ export default function PlayerMetronome({
       );
     }
 
-    const currentTiming = timings
+    const currentTiming = compiled.sectionTimings
       .slice()
       .reverse()
       .find((timing) => globalOffsetMs + timing.offsetMs < 0);
     if (currentTiming) {
       timeoutHandles.push(
         setTimeout(() => {
+          const startTimeMs =
+            playTimestamp.getTime() +
+            compiled.countInDurationMs +
+            currentTiming.offsetMs;
           onSectionStateChange({
             sectionPosition: currentTiming.sectionPosition,
-            startTimeMs:
-              playTimestamp.getTime() +
-              countInDurationMs +
-              currentTiming.offsetMs,
+            startTimeMs,
+            initialDelayMs: startTimeMs - Date.now(),
             durationMs: currentTiming.durationMs,
             repeatIndex: currentTiming.repeatIndex,
             repeatCount: currentTiming.repeatCount,
@@ -224,20 +186,12 @@ export default function PlayerMetronome({
       );
     }
 
-    // Handle playback end
     timeoutHandles.push(
-      setTimeout(
-        () => {
-          onPlaybackEnded(nextSectionPosition);
-        },
-        globalOffsetMs +
-          timings
-            .map((timing) => timing.durationMs)
-            .reduce((acc, val) => acc + val, 0),
-      ),
+      setTimeout(() => {
+        onPlaybackEnded(compiled.nextBar);
+      }, globalOffsetMs + compiled.totalDurationMs),
     );
 
-    // Cleanup
     return () => {
       timeoutHandles.forEach((handle) => {
         clearTimeout(handle);
@@ -245,225 +199,107 @@ export default function PlayerMetronome({
       onSectionStateChange(null);
     };
   }, [
-    countIn,
-    lastPlaySectionPosition,
+    compiled,
     lastPlayTimestamp,
     onPlaybackEnded,
     onSectionStateChange,
     playing,
-    sortedSections,
-    tempoMultiplier,
   ]);
 
-  // Visual: Visual metronome
+  // Visual: Beat & active bar tracking
   useEffect(() => {
-    if (!showMetronome || !playing) {
-      // hide visuals when not shown or not playing
+    if (!playing || compiled.beatTimings.length === 0) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setIsCountIn(countIn);
-      setActiveBarIndex(null);
-      setActiveBeatIndex(null);
-      setActiveSectionPosition(null);
-      setActiveRepeatIndex(null);
-      setActiveRepeatCount(null);
-      setActiveWillRepeat(false);
+      setActiveBeat(null);
+      onActiveBarChange?.(null);
       return;
     }
 
     const playTimestamp = lastPlayTimestamp
       ? new Date(lastPlayTimestamp)
       : new Date();
-    const { playbackSections } = getPlaybackSections(
-      sortedSections,
-      lastPlaySectionPosition,
-    );
-    if (playbackSections.length === 0) {
-      return;
-    }
-
-    const countInDurationMs = countIn
-      ? calculateCountInDurationMs(playbackSections[0], tempoMultiplier)
-      : 0;
-
+    const startOffsetMs = playTimestamp.getTime() - Date.now();
     const timeoutHandles: number[] = [];
-
-    // Schedule count-in beats if enabled
-    if (countIn && playbackSections.length > 0) {
-      const firstSection = playbackSections[0];
-      const beatDurationMs = 60000 / firstSection.bpm / tempoMultiplier;
-      const countInBeats = firstSection.timeSignatureNumerator;
-      const countInStartOffsetMs = playTimestamp.getTime() - Date.now();
-
-      for (let beatIndex = 0; beatIndex < countInBeats; beatIndex++) {
-        const offsetMs = countInStartOffsetMs + beatIndex * beatDurationMs;
-
-        if (offsetMs <= 0 && offsetMs + beatDurationMs > 0) {
-          setIsCountIn(true);
-          setActiveSectionPosition(firstSection.position);
-          setActiveBarIndex(null);
-          setActiveBeatIndex(beatIndex);
-          setActiveRepeatIndex(null);
-          setActiveRepeatCount(null);
-          setActiveWillRepeat(false);
-          continue;
-        }
-
-        if (offsetMs < 0) {
-          continue;
-        }
-
-        timeoutHandles.push(
-          setTimeout(() => {
-            setIsCountIn(true);
-            setActiveSectionPosition(firstSection.position);
-            setActiveBarIndex(null);
-            setActiveBeatIndex(beatIndex);
-            setActiveRepeatIndex(null);
-            setActiveRepeatCount(null);
-            setActiveWillRepeat(false);
-          }, offsetMs),
-        );
+    let lastReportedBar: number | null = null;
+    const reportBar = (bar: number) => {
+      if (bar !== lastReportedBar) {
+        lastReportedBar = bar;
+        onActiveBarChange?.(bar);
       }
-    }
+    };
 
-    // Schedule section beats
-    const timings = calculateSectionTimings(playbackSections, tempoMultiplier);
-    const globalOffsetMs =
-      playTimestamp.getTime() - Date.now() + countInDurationMs;
-
-    for (const timing of timings) {
-      const section = playbackSections.find((s) => s.id === timing.sectionId);
-      if (!section) {
+    for (const beat of compiled.beatTimings) {
+      const offsetMs = startOffsetMs + beat.offsetMs;
+      if (offsetMs <= 0 && offsetMs + beat.durationMs > 0) {
+        setActiveBeat(beat);
+        reportBar(beat.bar);
         continue;
       }
-      const beatDurationMs = 60000 / section.bpm / tempoMultiplier;
-      const sectionBeatCount =
-        section.barCount * section.timeSignatureNumerator;
-
-      for (let beatIndex = 0; beatIndex < sectionBeatCount; beatIndex++) {
-        const offsetMs =
-          globalOffsetMs + timing.offsetMs + beatIndex * beatDurationMs;
-
-        // If the beat already started but hasn't finished, set it immediately
-        if (offsetMs <= 0 && offsetMs + beatDurationMs > 0) {
-          const beatInBar = beatIndex % section.timeSignatureNumerator;
-          const barIndex = Math.floor(
-            beatIndex / section.timeSignatureNumerator,
-          );
-          setIsCountIn(false);
-          setActiveSectionPosition(section.position);
-          setActiveBarIndex(barIndex);
-          setActiveBeatIndex(beatInBar);
-          setActiveRepeatIndex(timing.repeatIndex);
-          setActiveRepeatCount(timing.repeatCount);
-          setActiveWillRepeat(timing.willRepeat);
-          continue;
-        }
-
-        if (offsetMs < 0) {
-          // already passed
-          continue;
-        }
-
-        // Future beat: schedule activation (visual flash handled by CSS animation)
-        timeoutHandles.push(
-          setTimeout(() => {
-            const barIndex = Math.floor(
-              beatIndex / section.timeSignatureNumerator,
-            );
-            setIsCountIn(false);
-            setActiveSectionPosition(section.position);
-            setActiveBarIndex(barIndex);
-            setActiveBeatIndex(beatIndex % section.timeSignatureNumerator);
-            setActiveRepeatIndex(timing.repeatIndex);
-            setActiveRepeatCount(timing.repeatCount);
-            setActiveWillRepeat(timing.willRepeat);
-          }, offsetMs),
-        );
+      if (offsetMs < 0) {
+        continue;
       }
+      timeoutHandles.push(
+        setTimeout(() => {
+          setActiveBeat(beat);
+          reportBar(beat.bar);
+        }, offsetMs),
+      );
     }
 
-    // Cleanup
     return () => {
-      timeoutHandles.forEach((h) => {
-        clearTimeout(h);
+      timeoutHandles.forEach((handle) => {
+        clearTimeout(handle);
       });
-      setIsCountIn(false);
-      setActiveBarIndex(null);
-      setActiveBeatIndex(null);
-      setActiveSectionPosition(null);
-      setActiveRepeatIndex(null);
-      setActiveRepeatCount(null);
-      setActiveWillRepeat(false);
+      setActiveBeat(null);
+      onActiveBarChange?.(null);
     };
-  }, [
-    showMetronome,
-    playing,
-    countIn,
-    audioContextReady,
-    sortedSections,
-    lastPlayTimestamp,
-    lastPlaySectionPosition,
-    tempoMultiplier,
-  ]);
+  }, [compiled.beatTimings, lastPlayTimestamp, onActiveBarChange, playing]);
 
-  if (!showMetronome || sortedSections.length === 0) {
+  if (!showMetronome || !structure || structure.totalBars <= 0) {
     return null;
   }
 
-  // Determine section to display for visual metronome
-  let displaySection = sortedSections[0];
-  if (activeSectionPosition !== null) {
-    const matchedSection = sortedSections.find(
-      (s) => s.position === activeSectionPosition,
-    );
-    if (matchedSection) {
-      displaySection = matchedSection;
-    }
-  } else if (typeof lastPlaySectionPosition === "number") {
-    const matchedSection = sortedSections.find(
-      (s) => s.position === lastPlaySectionPosition,
-    );
-    if (matchedSection) {
-      displaySection = matchedSection;
-    } else if (sortedSections[lastPlaySectionPosition]) {
-      displaySection = sortedSections[lastPlaySectionPosition];
-    }
-  }
+  const idleBar = resolveStartBar(structure, lastPlayBar);
+  const idleMeter = getMeterAtBar(idleBar, structure.meterChanges);
+  const idleBpm = evaluateBpmAt(
+    idleBar,
+    1.0,
+    structure.meterChanges,
+    structure.tempoEvents,
+  );
 
-  const effectiveBpm = Math.round(displaySection.bpm * tempoMultiplier);
+  const numerator = activeBeat?.numerator ?? idleMeter.numerator;
+  const denominator = activeBeat?.denominator ?? idleMeter.denominator;
+  const bpm = activeBeat?.bpm ?? idleBpm;
+  const effectiveBpm = Math.round(bpm * tempoMultiplier);
 
   const statusBarParts = [
-    `${displaySection.timeSignatureNumerator}/${displaySection.timeSignatureDenominator}`,
+    `${numerator}/${denominator}`,
     `${effectiveBpm} bpm`,
-    isCountIn
+    activeBeat?.isCountIn
       ? "Count in"
-      : `Bar ${activeBarIndex === null ? 1 : activeBarIndex + 1}/${displaySection.barCount}`,
+      : `Bar ${activeBeat?.bar ?? idleBar}/${structure.totalBars}`,
   ];
 
   if (
-    !isCountIn &&
-    (activeWillRepeat ||
-      (activeRepeatIndex !== null &&
-        activeRepeatCount !== null &&
-        activeRepeatCount > 1))
+    activeBeat &&
+    !activeBeat.isCountIn &&
+    (activeBeat.willRepeat || activeBeat.passCount > 1)
   ) {
     statusBarParts.push(
-      `Repeat ${(activeRepeatIndex ?? 0) + 1}/${activeRepeatCount ?? displaySection.repeatCount}`,
+      `Repeat ${activeBeat.passIndex + 1}/${activeBeat.passCount}`,
     );
   }
 
-  const statusBar = statusBarParts.join(" · ");
-
   const flashAnimationDuration = Math.min(
-    (60000 / displaySection.bpm / tempoMultiplier) * 0.7,
+    (60000 / bpm / tempoMultiplier) * 0.7,
     200,
   ).toFixed(0);
 
   return (
     <div className="flex items-center gap-4 justify-center flex-wrap">
       <div className="flex items-center gap-2 text-sm text-muted-foreground flex-wrap justify-center">
-        {statusBar}
+        {statusBarParts.join(" · ")}
       </div>
       <span>·</span>
       <div
@@ -474,21 +310,19 @@ export default function PlayerMetronome({
           } as CSSProperties
         }
       >
-        {Array.from({ length: displaySection.timeSignatureNumerator }).map(
-          (_, i) => {
-            const isActive = i === activeBeatIndex;
-            const activeClasses = isActive
-              ? "metronome-beat metronome-beat-active"
-              : "metronome-beat";
-            return (
-              <div
-                /* eslint-disable-next-line react-x/no-array-index-key */
-                key={i}
-                className={`w-3 h-3 rounded-sm transition-transform duration-100 ${activeClasses}`}
-              />
-            );
-          },
-        )}
+        {Array.from({ length: numerator }).map((_, i) => {
+          const isActive = activeBeat?.beatIndex === i;
+          const activeClasses = isActive
+            ? "metronome-beat metronome-beat-active"
+            : "metronome-beat";
+          return (
+            <div
+              /* eslint-disable-next-line react-x/no-array-index-key */
+              key={i}
+              className={`w-3 h-3 rounded-sm transition-transform duration-100 ${activeClasses}`}
+            />
+          );
+        })}
       </div>
     </div>
   );

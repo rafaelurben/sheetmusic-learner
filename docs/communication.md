@@ -120,28 +120,14 @@ Only users that are currently viewing this piece (e.g. in a piece editor) will s
 are relevant only for those users.
 
 - `type`: `metadata-updated`: see `piece-metadata-updated` in the general topic.
-- `type`: `section-added`
-    - Description: A new section was added to the piece.
+- `type`: `structure-updated`
+    - Description: The piece's musical structure (sections, meter changes, tempo events, repeat rules, pause rules, or
+      bar count) was updated. Sent after any validated structure command or when a deleted score sheet clears section
+      references.
     - Payload:
       ```json5
       {
-        "section": {/* SectionDto */}
-      }
-      ```
-- `type`: `section-updated`
-    - Description: An existing section was updated.
-    - Payload:
-      ```json5
-      {
-        "section": {/* SectionDto */}
-      }
-      ```
-- `type`: `section-removed`
-    - Description: A section was removed from the piece.
-    - Payload:
-      ```json5
-      {
-        "sectionId": "uuid"
+        "structure": {/* PieceStructureDto */}
       }
       ```
 - `type`: `score-sheet-added`
@@ -251,7 +237,7 @@ users.
       ```json5
       {
         "playing": true,
-        "lastPlaySectionPosition": 5,
+        "lastPlayBar": 5,
         "lastPlayTimestamp": "2026-06-20T12:45:00Z",
         "tempoMultiplier": 1.0,
         "countIn": true
@@ -345,9 +331,7 @@ Application destinations are used for sending messages from clients to the serve
 | `/app/piece.{id}/update`             | Edit piece metadata                                         | Piece metadata                       |
 | `/app/piece.{id}/score-sheet/update` | Edit score sheet title and/or position                      | Score sheet id, updates              |
 | `/app/piece.{id}/score-sheet/delete` | Delete a score sheet                                        | Score sheet id                       |
-| `/app/piece.{id}/section/add`        | Add a section to a piece                                    | Section object                       |
-| `/app/piece.{id}/section/update`     | Edit/update an existing section                             | Section object                       |
-| `/app/piece.{id}/section/remove`     | Remove a section from a piece                               | Section id                           |
+| `/app/piece.{id}/structure/command`  | Apply a validated mutation to the piece's musical structure | `expectedVersion`, command `type` & payload |
 | `/app/piece.{id}/permission/add`     | Add a user permission                                       | User id, permission type             |
 | `/app/piece.{id}/permission/update`  | Update a user permissions                                   | User id, permission type             |
 | `/app/piece.{id}/permission/remove`  | Remove a user permissions                                   | User id                              |
@@ -357,10 +341,43 @@ Application destinations are used for sending messages from clients to the serve
 | `/app/room.{id}/permission/update`   | Update a user permission on the room (owner action)         | User id, permission type             |
 | `/app/room.{id}/permission/remove`   | Remove a user permission from the room (owner action)       | User id                              |
 | `/app/room.{id}/control/play`        | Start playback in the room (editor/owner action)            |                                      |
-| `/app/room.{id}/control/pause`       | Pause playback in the room (editor/owner action)            | Optional section position            |
-| `/app/room.{id}/control/position`    | Change current position / select page (editor/owner action) | Current position                     |
+| `/app/room.{id}/control/pause`       | Pause playback in the room (editor/owner action)            | Optional bar number                  |
+| `/app/room.{id}/control/position`    | Change current bar position (editor/owner action)           | Bar number                           |
 | `/app/room.{id}/control/config`      | Update playback configuration while paused (editor/owner)   | Tempo multiplier, count in           |
 | `/app/room.{id}/chat`                | Send a chat message to a room (any user with read access)   | Message                              |
+
+**Structure commands** (`/app/piece.{id}/structure/command`) use a discriminated JSON union (keyed by `commandType`)
+with a command-in, snapshot-out pattern to keep concurrent edits safe and atomic. Every command carries an
+optimistic-locking `expectedVersion` (matching `PieceStructureDto.version`), `commandType`, and the command-specific
+fields at the top level:
+
+```json5
+{
+  "commandType": "UPSERT_TEMPO_EVENT",
+  "expectedVersion": 4,
+  "type": "RAMP",
+  "startBar": 12,
+  "startBeat": 3.0,
+  "endBar": 14,
+  "endBeat": 1.0,
+  "targetBpm": 140,
+  "curve": "EASE_IN",
+  "label": "accel."
+}
+```
+
+Supported `commandType` values:
+- `SET_TOTAL_BARS`: `{ totalBars }`
+- `INSERT_BARS` / `DELETE_BARS`: `{ atBar, count }` (atomically shifts downstream bar numbers across all tracks)
+- `UPSERT_SECTION` / `REMOVE_SECTION` / `REORDER_SECTIONS`
+- `UPSERT_METER_CHANGE` / `REMOVE_METER_CHANGE`
+- `UPSERT_TEMPO_EVENT` / `REMOVE_TEMPO_EVENT`
+- `UPSERT_REPEAT_RULE` / `REMOVE_REPEAT_RULE` *(note: non-empty `voltas` currently returns a `NOT_IMPLEMENTED` error)*
+- `UPSERT_PAUSE_RULE` / `REMOVE_PAUSE_RULE`
+
+If `expectedVersion` does not match the current persisted version, the server rejects the command with a conflict error
+on `/user/queue/notifications` so the client can resync. On success, the server increments `version` and broadcasts the
+updated `PieceStructureDto` via `structure-updated` on `/topic/piece.{id}`.
 
 **Room join** and **leave** actions are handled by subscribing and unsubscribing to the room topic, so there are no
 specific application destinations for that. A session disconnect event is also considered a leave action and handled

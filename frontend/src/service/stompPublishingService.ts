@@ -6,9 +6,7 @@ import type { PermissionRemoveRequestDto } from "@/interfaces/async/request/perm
 import type { PermissionUpdateRequestDto } from "@/interfaces/async/request/permission/PermissionUpdateRequestDto.ts";
 import type PieceScoreSheetRemoveRequestDto from "@/interfaces/async/request/piece/PieceScoreSheetRemoveRequestDto.ts";
 import type PieceScoreSheetUpdateRequestDto from "@/interfaces/async/request/piece/PieceScoreSheetUpdateRequestDto.ts";
-import type PieceSectionAddRequestDto from "@/interfaces/async/request/piece/PieceSectionAddRequestDto.ts";
-import type { PieceSectionRemoveRequestDto } from "@/interfaces/async/request/piece/PieceSectionRemoveRequestDto.ts";
-import type PieceSectionUpdateRequestDto from "@/interfaces/async/request/piece/PieceSectionUpdateRequestDto.ts";
+import type { PieceStructureCommandRequestDto } from "@/interfaces/async/request/piece/PieceStructureCommandRequestDto.ts";
 import type PieceUpdateRequestDto from "@/interfaces/async/request/piece/PieceUpdateRequestDto.ts";
 import type RoomChangePieceRequestDto from "@/interfaces/async/request/room/RoomChangePieceRequestDto.ts";
 import type RoomChatMessageRequestDto from "@/interfaces/async/request/room/RoomChatMessageRequestDto.ts";
@@ -36,14 +34,11 @@ export const stompPublishingService = {
   ) {
     stompService.publish(`/app/piece.${pieceId}/score-sheet/delete`, request);
   },
-  pieceSectionAdd(pieceId: string, request: PieceSectionAddRequestDto) {
-    stompService.publish(`/app/piece.${pieceId}/section/add`, request);
-  },
-  pieceSectionUpdate(pieceId: string, request: PieceSectionUpdateRequestDto) {
-    stompService.publish(`/app/piece.${pieceId}/section/update`, request);
-  },
-  pieceSectionRemove(pieceId: string, request: PieceSectionRemoveRequestDto) {
-    stompService.publish(`/app/piece.${pieceId}/section/remove`, request);
+  pieceStructureCommand(
+    pieceId: string,
+    request: PieceStructureCommandRequestDto,
+  ) {
+    stompService.publish(`/app/piece.${pieceId}/structure/command`, request);
   },
   permissionAdd(
     resourceType: PermissibleResourceType,

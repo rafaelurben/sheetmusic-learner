@@ -4,6 +4,7 @@ package ch.rafaelurben.sheetmusiclearner.backend.io.async.controller;
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.*;
 import ch.rafaelurben.sheetmusiclearner.backend.model.User;
 import ch.rafaelurben.sheetmusiclearner.backend.service.PieceService;
+import ch.rafaelurben.sheetmusiclearner.backend.service.PieceStructureCommandService;
 import ch.rafaelurben.sheetmusiclearner.backend.service.UserService;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +21,7 @@ import org.springframework.validation.annotation.Validated;
 public class AsyncPieceController {
 
   private final PieceService pieceService;
+  private final PieceStructureCommandService pieceStructureCommandService;
   private final UserService userService;
 
   @MessageMapping("/piece.{pieceId}/update")
@@ -46,28 +48,12 @@ public class AsyncPieceController {
     log.debug("Deleted score sheet for piece {}: {}", pieceId, dto);
   }
 
-  @MessageMapping("/piece.{pieceId}/section/add")
-  public void handleSectionAdd(
-      @DestinationVariable UUID pieceId, @Validated @Payload PieceSectionAddRequestDto dto) {
+  @MessageMapping("/piece.{pieceId}/structure/command")
+  public void handleStructureCommand(
+      @DestinationVariable UUID pieceId, @Validated @Payload PieceStructureCommandRequestDto dto) {
     User user = userService.getCurrentUserEntity();
-    pieceService.addSection(user, pieceId, dto);
-    log.debug("Added section for piece {}: {}", pieceId, dto);
-  }
-
-  @MessageMapping("/piece.{pieceId}/section/update")
-  public void handleSectionUpdate(
-      @DestinationVariable UUID pieceId, @Validated @Payload PieceSectionUpdateRequestDto dto) {
-    User user = userService.getCurrentUserEntity();
-    pieceService.updateSection(user, pieceId, dto);
-    log.debug("Updated section for piece {}: {}", pieceId, dto);
-  }
-
-  @MessageMapping("/piece.{pieceId}/section/remove")
-  public void handleSectionRemove(
-      @DestinationVariable UUID pieceId, @Validated @Payload PieceSectionRemoveRequestDto dto) {
-    User user = userService.getCurrentUserEntity();
-    pieceService.removeSection(user, pieceId, dto);
-    log.debug("Removed section for piece {}: {}", pieceId, dto);
+    pieceStructureCommandService.applyCommand(user, pieceId, dto);
+    log.debug("Applied structure command {} for piece {}", dto.getClass().getSimpleName(), pieceId);
   }
 
   @MessageMapping("/piece.{pieceId}/permission/add")

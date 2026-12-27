@@ -58,9 +58,9 @@ public non-sealed class Room extends BaseEntity implements Permissible<RoomPermi
   @Builder.Default
   private Boolean playing = false;
 
-  @Column(name = "last_play_section_position")
+  @Column(name = "last_play_bar")
   @Min(0)
-  private Integer lastPlaySectionPosition;
+  private Integer lastPlayBar;
 
   @Column(name = "last_play_timestamp")
   private Instant lastPlayTimestamp;

@@ -6,13 +6,13 @@ import ch.rafaelurben.sheetmusiclearner.backend.config.auditing.AuditRevisionLis
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.PieceHistoryRevertedEvent;
 import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.PieceMapper;
 import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.ScoreSheetMapper;
-import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.SectionMapper;
 import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.UserMapper;
 import ch.rafaelurben.sheetmusiclearner.backend.model.Piece;
+import ch.rafaelurben.sheetmusiclearner.backend.model.PieceStructure;
 import ch.rafaelurben.sheetmusiclearner.backend.model.ScoreSheet;
-import ch.rafaelurben.sheetmusiclearner.backend.model.Section;
 import ch.rafaelurben.sheetmusiclearner.backend.model.User;
 import ch.rafaelurben.sheetmusiclearner.backend.model.auditing.AuditRevisionEntry;
+import ch.rafaelurben.sheetmusiclearner.backend.model.structure.PieceStructureDocument;
 import ch.rafaelurben.sheetmusiclearner.backend.repository.PieceRepository;
 import ch.rafaelurben.sheetmusiclearner.backend.repository.UserRepository;
 import ch.rafaelurben.sheetmusiclearner.backend.utils.Destinations;
@@ -41,14 +41,15 @@ public class PieceHistoryServiceImpl implements PieceHistoryService {
   private final MessagingService messagingService;
   private final PieceService pieceService;
   private final ScoreSheetMapper scoreSheetMapper;
-  private final SectionMapper sectionMapper;
 
   private List<PieceHistoryRevisionDto> loadHistoryRevisions(final UUID pieceId) {
     AuditReader auditReader = AuditReaderFactory.get(entityManager);
-    List<Number> revisionNumbers =
-        auditReader.getRevisions(Piece.class, pieceId); // ascending (oldest first)
+    Set<Number> combinedRevisions = new TreeSet<>(Comparator.comparingLong(Number::longValue));
+    combinedRevisions.addAll(auditReader.getRevisions(Piece.class, pieceId));
+    combinedRevisions.addAll(auditReader.getRevisions(PieceStructure.class, pieceId));
+    List<Number> revisionNumbers = new ArrayList<>(combinedRevisions); // ascending (oldest first)
     Map<Number, AuditRevisionEntry> revisionMap =
-        auditReader.findRevisions(AuditRevisionEntry.class, new HashSet<>(revisionNumbers));
+        auditReader.findRevisions(AuditRevisionEntry.class, combinedRevisions);
 
     Map<UUID, UserDto> userCache = new HashMap<>();
 
@@ -124,9 +125,8 @@ public class PieceHistoryServiceImpl implements PieceHistoryService {
     }
 
     try {
-      // Clear sections and scoresheets
+      // Clear scoresheets
       currentPiece.getScoreSheets().clear();
-      currentPiece.getSections().clear();
 
       // Restore scoresheets
       Map<UUID, ScoreSheet> restoredScoreSheetByHistoricalId = new HashMap<>();
@@ -138,22 +138,28 @@ public class PieceHistoryServiceImpl implements PieceHistoryService {
         restoredScoreSheetByHistoricalId.put(historicalScoreSheet.getId(), newScoreSheet);
       }
 
-      // Restore sections
-      for (Section historicalSection : historicalPiece.getSections()) {
-        Section newSection = new Section();
-        sectionMapper.updateFromHistoricalVersion(newSection, historicalSection);
-        newSection.setPiece(currentPiece);
-        if (historicalSection.getScoreSheet() != null) {
-          ScoreSheet restoredScoreSheet =
-              restoredScoreSheetByHistoricalId.get(historicalSection.getScoreSheet().getId());
-          newSection.setScoreSheet(restoredScoreSheet);
-        }
-        currentPiece.getSections().add(newSection);
-      }
-
-      // Finish update and persist piece
-
+      // Finish metadata update and flush so restored score sheets receive generated IDs
       pieceMapper.updateFromHistoricalVersion(currentPiece, historicalPiece);
+      entityManager.flush();
+
+      // Restore PieceStructure JSONB snapshot with remapped score sheet IDs
+      Map<UUID, UUID> scoreSheetIdMap = new HashMap<>();
+      for (Map.Entry<UUID, ScoreSheet> entry : restoredScoreSheetByHistoricalId.entrySet()) {
+        scoreSheetIdMap.put(entry.getKey(), entry.getValue().getId());
+      }
+      PieceStructureDocument restoredDoc =
+          historicalPiece.getStructure() != null
+                  && historicalPiece.getStructure().getStructure() != null
+              ? historicalPiece.getStructure().getStructure().copy()
+              : PieceStructureDocument.empty();
+      restoredDoc.remapScoreSheetIds(scoreSheetIdMap);
+
+      PieceStructure currentStructure = currentPiece.getStructure();
+      if (currentStructure == null) {
+        currentStructure = PieceStructure.emptyFor(currentPiece);
+        currentPiece.setStructure(currentStructure);
+      }
+      currentStructure.setStructure(restoredDoc);
 
       entityManager.flush();
     } finally {
