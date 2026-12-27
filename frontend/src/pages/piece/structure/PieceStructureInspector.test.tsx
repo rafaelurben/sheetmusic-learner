@@ -66,6 +66,16 @@ function findButtonByText(
   );
 }
 
+function enableEditMode(root: ParentNode) {
+  const editSwitch = root.querySelector<HTMLButtonElement>(
+    "#piece-structure-edit-mode",
+  );
+  expect(editSwitch).not.toBeNull();
+  act(() => {
+    editSwitch?.click();
+  });
+}
+
 describe("PieceStructureInspector", () => {
   let container: HTMLDivElement;
   let root: Root;
@@ -102,6 +112,8 @@ describe("PieceStructureInspector", () => {
 
     expect(container.textContent).toContain("Line 1");
     expect(container.textContent).toContain("8 bars");
+
+    enableEditMode(container);
 
     const meterTab = findButtonByText(container, /Meter/i);
     expect(meterTab).toBeDefined();
@@ -145,6 +157,8 @@ describe("PieceStructureInspector", () => {
       );
     });
 
+    enableEditMode(container);
+
     const barsBtn = findButtonByText(container, /^Bars$/i);
     act(() => {
       barsBtn?.click();
@@ -178,6 +192,8 @@ describe("PieceStructureInspector", () => {
         />,
       );
     });
+
+    enableEditMode(container);
 
     const repeatsTab = findButtonByText(container, /Repeats/i);
     act(() => {
@@ -230,6 +246,8 @@ describe("PieceStructureInspector", () => {
         />,
       );
     });
+
+    enableEditMode(container);
 
     const tempoTab = findButtonByText(container, /Tempo/i);
     act(() => {

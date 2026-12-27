@@ -99,6 +99,12 @@ describe("PieceTimelineStrip", () => {
       (b) => /Repeat 5–7/i.test(b.textContent),
     );
     expect(repeatBtn).toBeDefined();
+    // Multi-bar selection should not show single-bar Tempo/Meter buttons
+    expect(
+      Array.from(container.querySelectorAll("button")).some((b) =>
+        /Tempo @|Meter @/i.test(b.textContent),
+      ),
+    ).toBe(false);
 
     act(() => {
       repeatBtn?.click();
@@ -108,6 +114,94 @@ describe("PieceTimelineStrip", () => {
       expectedVersion: 3,
       commandType: "UPSERT_REPEAT_RULE",
       payload: { startBar: 5, endBar: 7, repeatCount: 2, voltas: [] },
+    });
+  });
+
+  it("renders step tempo changes as vertical steps and supports quick tempo/meter creation", () => {
+    const spy = vi
+      .spyOn(stompPublishingService, "pieceStructureCommand")
+      .mockImplementation(() => undefined);
+
+    const stepStructure: PieceStructureDto = {
+      ...sampleStructure,
+      tempoEvents: [
+        { id: "t1", type: "SET", startBar: 1, startBeat: 1, targetBpm: 100 },
+        { id: "t2", type: "SET", startBar: 5, startBeat: 1, targetBpm: 160 },
+      ],
+    };
+
+    act(() => {
+      root.render(
+        <PieceTimelineStrip
+          pieceId="piece-1"
+          structure={stepStructure}
+          canEdit={true}
+        />,
+      );
+    });
+
+    // Bar 5 starts at x = 4 * 28 = 112.0; path should stay flat at y=20.0 up to 112.0 then jump to y=4.0 at 112.0
+    const path = container.querySelector("svg path")?.getAttribute("d") ?? "";
+    expect(path).toContain("L 112.0 20.0 L 112.0 4.0");
+
+    // Click bar 3 to select single bar
+    const bar3 = container.querySelector('[data-bar="3"]');
+    act(() => {
+      bar3?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+      bar3?.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+    });
+
+    // Open Tempo popover and submit
+    const tempoBtn = Array.from(container.querySelectorAll("button")).find(
+      (b) => /Tempo @ 3/i.test(b.textContent),
+    );
+    expect(tempoBtn).toBeDefined();
+    act(() => {
+      tempoBtn?.click();
+    });
+    const addTempoBtn = Array.from(
+      document.body.querySelectorAll("button"),
+    ).find((b) => /^Add tempo$/i.test(b.textContent));
+    expect(addTempoBtn).toBeDefined();
+    act(() => {
+      addTempoBtn?.click();
+    });
+    expect(spy).toHaveBeenCalledWith(
+      "piece-1",
+      expect.objectContaining({
+        expectedVersion: 3,
+        commandType: "UPSERT_TEMPO_EVENT",
+        payload: expect.objectContaining({
+          type: "SET",
+          startBar: 3,
+          startBeat: 1,
+        }) as Record<string, unknown>,
+      }),
+    );
+
+    // Re-select bar 3 and add a meter change
+    act(() => {
+      bar3?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+      bar3?.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+    });
+    const meterBtn = Array.from(container.querySelectorAll("button")).find(
+      (b) => /Meter @ 3/i.test(b.textContent),
+    );
+    expect(meterBtn).toBeDefined();
+    act(() => {
+      meterBtn?.click();
+    });
+    const addMeterBtn = Array.from(
+      document.body.querySelectorAll("button"),
+    ).find((b) => /^Add meter$/i.test(b.textContent));
+    expect(addMeterBtn).toBeDefined();
+    act(() => {
+      addMeterBtn?.click();
+    });
+    expect(spy).toHaveBeenCalledWith("piece-1", {
+      expectedVersion: 3,
+      commandType: "UPSERT_METER_CHANGE",
+      payload: { startBar: 3, numerator: 4, denominator: 4 },
     });
   });
 });

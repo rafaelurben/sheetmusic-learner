@@ -54,8 +54,6 @@ interface PieceSectionItemProps {
   isDraggable?: boolean;
   isDragging?: boolean;
   isDropTarget?: boolean;
-  isSelected?: boolean;
-  onToggleSelect?: () => void;
   onDragStart?: (event: DragEvent<HTMLButtonElement>) => void;
   onDragEnd?: () => void;
   onDragOver?: (event: DragEvent<HTMLDivElement>) => void;
@@ -78,8 +76,6 @@ export default function PieceSectionItem({
   isDraggable = false,
   isDragging = false,
   isDropTarget = false,
-  isSelected = false,
-  onToggleSelect,
   onDragStart,
   onDragEnd,
   onDragOver,
@@ -273,7 +269,6 @@ export default function PieceSectionItem({
         "py-2 transition-colors",
         isDragging && "opacity-50",
         isDropTarget && "border-primary",
-        isSelected && "border-primary bg-primary/5",
       )}
       onDragOver={onDragOver}
       onDrop={onDrop}
@@ -291,15 +286,6 @@ export default function PieceSectionItem({
             >
               <GripVerticalIcon className="size-4" />
             </button>
-          )}
-          {onToggleSelect && (
-            <input
-              type="checkbox"
-              checked={isSelected}
-              onChange={onToggleSelect}
-              aria-label={`Select ${section.name}`}
-              className="size-3.5 accent-primary"
-            />
           )}
           <div className="min-w-0">
             <div className="truncate text-sm font-medium">{section.name}</div>

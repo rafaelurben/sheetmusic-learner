@@ -2,12 +2,35 @@
  * (C) 2026. - Rafael Urben
  */
 import { useMemo, useState } from "react";
-import type { PieceStructureDto } from "@/api/generated/openapi";
+import type {
+  MeterChangeDto,
+  PieceStructureDto,
+} from "@/api/generated/openapi";
 import { Card, CardContent } from "@/shadcn/components/ui/card.tsx";
 import { Button } from "@/shadcn/components/ui/button.tsx";
-import { evaluateBpmAt } from "@/service/metronomeUtils.ts";
+import { Input } from "@/shadcn/components/ui/input.tsx";
+import { Label } from "@/shadcn/components/ui/label.tsx";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/shadcn/components/ui/popover.tsx";
+import PieceSectionTimeSelector from "@/pages/piece/sections/PieceSectionTimeSelector.tsx";
+import {
+  applyTempoCurve,
+  evaluateBpmAt,
+  getMeterAtBar,
+} from "@/service/metronomeUtils.ts";
+import { parseNullableNumberFromInput } from "@/service/utils.ts";
 import { stompPublishingService } from "@/service/stompPublishingService.ts";
-import { RepeatIcon, TrendingUpIcon, XIcon } from "lucide-react";
+import {
+  GaugeIcon,
+  MusicIcon,
+  RepeatIcon,
+  TrendingUpIcon,
+  XIcon,
+} from "lucide-react";
+import { toast } from "sonner";
 
 interface PieceTimelineStripProps {
   pieceId: string;
@@ -16,6 +39,17 @@ interface PieceTimelineStripProps {
 }
 
 const BAR_WIDTH_PX = 28;
+const RAMP_SAMPLES = 12;
+
+function barBeatToX(
+  bar: number,
+  beat: number,
+  meterChanges: MeterChangeDto[],
+): number {
+  const meter = getMeterAtBar(bar, meterChanges);
+  const fraction = Math.max(0, Math.min(1, (beat - 1) / meter.numerator));
+  return (bar - 1 + fraction) * BAR_WIDTH_PX;
+}
 
 export default function PieceTimelineStrip({
   pieceId,
@@ -25,6 +59,17 @@ export default function PieceTimelineStrip({
   const [dragStartBar, setDragStartBar] = useState<number | null>(null);
   const [dragEndBar, setDragEndBar] = useState<number | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+
+  // Quick tempo popover state
+  const [tempoPopoverOpen, setTempoPopoverOpen] = useState(false);
+  const [quickBpm, setQuickBpm] = useState<number | null>(120);
+  const [quickBeat, setQuickBeat] = useState<number | null>(1);
+  const [quickTempoLabel, setQuickTempoLabel] = useState("");
+
+  // Quick meter popover state
+  const [meterPopoverOpen, setMeterPopoverOpen] = useState(false);
+  const [quickNumerator, setQuickNumerator] = useState<number | null>(4);
+  const [quickDenominator, setQuickDenominator] = useState<number | null>(4);
 
   const totalBars = structure.totalBars;
   const totalWidth = Math.max(totalBars * BAR_WIDTH_PX, 240);
@@ -39,40 +84,73 @@ export default function PieceTimelineStrip({
 
   const tempoSparklinePath = useMemo(() => {
     if (totalBars <= 0) return "";
-    const samples: { x: number; bpm: number }[] = [];
-    for (let bar = 1; bar <= totalBars; bar++) {
-      const bpmStart = evaluateBpmAt(
-        bar,
-        1.0,
-        structure.meterChanges,
-        structure.tempoEvents,
-      );
-      const bpmMid = evaluateBpmAt(
-        bar,
-        2.5,
-        structure.meterChanges,
-        structure.tempoEvents,
-      );
-      samples.push({ x: (bar - 1) * BAR_WIDTH_PX, bpm: bpmStart });
-      samples.push({ x: (bar - 0.5) * BAR_WIDTH_PX, bpm: bpmMid });
-    }
-    const lastBpm = evaluateBpmAt(
-      totalBars,
-      4.0,
-      structure.meterChanges,
-      structure.tempoEvents,
-    );
-    samples.push({ x: totalBars * BAR_WIDTH_PX, bpm: lastBpm });
+    const endX = totalBars * BAR_WIDTH_PX;
+    const points: { x: number; bpm: number }[] = [];
 
-    const bpms = samples.map((s) => s.bpm);
+    let currentBpm =
+      structure.tempoEvents.length > 0
+        ? structure.tempoEvents[0].targetBpm
+        : 120;
+    let cursorX = 0;
+    points.push({ x: 0, bpm: currentBpm });
+
+    for (const event of structure.tempoEvents) {
+      const eventStartX = barBeatToX(
+        event.startBar,
+        event.startBeat,
+        structure.meterChanges,
+      );
+
+      // Hold previous BPM flat right up to eventStartX
+      if (eventStartX > cursorX) {
+        points.push({ x: eventStartX, bpm: currentBpm });
+      }
+
+      if (event.type === "SET") {
+        // Crisp vertical step at eventStartX
+        currentBpm = event.targetBpm;
+        points.push({ x: eventStartX, bpm: currentBpm });
+        cursorX = eventStartX;
+      } else {
+        const rampEndX = barBeatToX(
+          event.endBar ?? event.startBar,
+          event.endBeat ?? event.startBeat,
+          structure.meterChanges,
+        );
+        const startBpm = event.startBpm ?? currentBpm;
+        if (startBpm !== currentBpm) {
+          points.push({ x: eventStartX, bpm: startBpm });
+        }
+        const curve = event.curve ?? "LINEAR";
+        for (let i = 1; i <= RAMP_SAMPLES; i++) {
+          const u = i / RAMP_SAMPLES;
+          const sampleX = eventStartX + (rampEndX - eventStartX) * u;
+          const sampleBpm = applyTempoCurve(
+            curve,
+            startBpm,
+            event.targetBpm,
+            u,
+          );
+          points.push({ x: sampleX, bpm: sampleBpm });
+        }
+        currentBpm = event.targetBpm;
+        cursorX = rampEndX;
+      }
+    }
+
+    if (cursorX < endX) {
+      points.push({ x: endX, bpm: currentBpm });
+    }
+
+    const bpms = points.map((p) => p.bpm);
     const minBpm = Math.min(...bpms);
     const maxBpm = Math.max(...bpms);
     const span = maxBpm - minBpm;
 
-    return samples
-      .map((s, idx) => {
-        const y = span < 0.01 ? 12 : 20 - ((s.bpm - minBpm) / span) * 16;
-        return `${idx === 0 ? "M" : "L"} ${s.x.toFixed(1)} ${y.toFixed(1)}`;
+    return points
+      .map((p, idx) => {
+        const y = span < 0.01 ? 12 : 20 - ((p.bpm - minBpm) / span) * 16;
+        return `${idx === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${y.toFixed(1)}`;
       })
       .join(" ");
   }, [structure.meterChanges, structure.tempoEvents, totalBars]);
@@ -85,6 +163,8 @@ export default function PieceTimelineStrip({
     setDragStartBar(null);
     setDragEndBar(null);
     setIsDragging(false);
+    setTempoPopoverOpen(false);
+    setMeterPopoverOpen(false);
   };
 
   const handleQuickRepeat = () => {
@@ -127,16 +207,201 @@ export default function PieceTimelineStrip({
     clearSelection();
   };
 
+  const handleOpenTempoPopover = (open: boolean) => {
+    setTempoPopoverOpen(open);
+    if (open && selectionRange) {
+      const activeBpm = evaluateBpmAt(
+        selectionRange.start,
+        1.0,
+        structure.meterChanges,
+        structure.tempoEvents,
+      );
+      setQuickBpm(Math.round(activeBpm));
+      setQuickBeat(1);
+      setQuickTempoLabel("");
+    }
+  };
+
+  const handleQuickTempoSubmit = () => {
+    if (!selectionRange) return;
+    if (!quickBpm || quickBpm <= 0 || !quickBeat || quickBeat < 1) {
+      toast.error("Please enter a valid BPM (> 0) and beat (>= 1).");
+      return;
+    }
+    stompPublishingService.pieceStructureCommand(pieceId, {
+      expectedVersion: structure.version,
+      commandType: "UPSERT_TEMPO_EVENT",
+      payload: {
+        type: "SET",
+        startBar: selectionRange.start,
+        startBeat: quickBeat,
+        targetBpm: quickBpm,
+        label: quickTempoLabel.trim() || null,
+      },
+    });
+    clearSelection();
+  };
+
+  const handleOpenMeterPopover = (open: boolean) => {
+    setMeterPopoverOpen(open);
+    if (open && selectionRange) {
+      const activeMeter = getMeterAtBar(
+        selectionRange.start,
+        structure.meterChanges,
+      );
+      setQuickNumerator(activeMeter.numerator);
+      setQuickDenominator(activeMeter.denominator);
+    }
+  };
+
+  const handleQuickMeterSubmit = () => {
+    if (!selectionRange) return;
+    if (
+      !quickNumerator ||
+      !quickDenominator ||
+      quickNumerator < 1 ||
+      quickDenominator < 1
+    ) {
+      toast.error("Please enter a valid time signature.");
+      return;
+    }
+    stompPublishingService.pieceStructureCommand(pieceId, {
+      expectedVersion: structure.version,
+      commandType: "UPSERT_METER_CHANGE",
+      payload: {
+        startBar: selectionRange.start,
+        numerator: quickNumerator,
+        denominator: quickDenominator,
+      },
+    });
+    clearSelection();
+  };
+
   return (
-    <Card className="py-2">
-      <CardContent className="space-y-1.5 px-3">
-        <div className="flex items-center justify-between gap-2">
+    <Card className="w-full min-w-0 overflow-hidden py-2">
+      <CardContent className="w-full min-w-0 space-y-1.5 px-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-medium text-muted-foreground">
             Timeline ({totalBars} bars)
-            {canEdit && " · Drag bars to add repeat or ramp"}
+            {canEdit && " · Click or drag bars to add events"}
           </span>
           {canEdit && selectionRange && !isDragging && (
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1">
+              {selectionRange.start === selectionRange.end && (
+                <>
+                  <Popover
+                    open={tempoPopoverOpen}
+                    onOpenChange={handleOpenTempoPopover}
+                  >
+                    <PopoverTrigger asChild>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        className="h-6 gap-1 px-2 text-xs"
+                      >
+                        <GaugeIcon className="size-3" />
+                        Tempo @ {selectionRange.start}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-60 space-y-2 p-3" align="end">
+                      <div className="text-xs font-medium">
+                        Tempo change at bar {selectionRange.start}
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <Label className="text-xs text-muted-foreground">
+                            BPM
+                          </Label>
+                          <Input
+                            className="mt-1 h-8"
+                            type="number"
+                            min={1}
+                            value={quickBpm ?? ""}
+                            onChange={(e) => {
+                              setQuickBpm(
+                                parseNullableNumberFromInput(e.target.value),
+                              );
+                            }}
+                          />
+                        </div>
+                        <div>
+                          <Label className="text-xs text-muted-foreground">
+                            Beat
+                          </Label>
+                          <Input
+                            className="mt-1 h-8"
+                            type="number"
+                            min={1}
+                            step={0.25}
+                            value={quickBeat ?? ""}
+                            onChange={(e) => {
+                              setQuickBeat(
+                                parseNullableNumberFromInput(e.target.value),
+                              );
+                            }}
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <Label className="text-xs text-muted-foreground">
+                          Label (optional)
+                        </Label>
+                        <Input
+                          className="mt-1 h-8"
+                          maxLength={40}
+                          placeholder="e.g. Allegro"
+                          value={quickTempoLabel}
+                          onChange={(e) => {
+                            setQuickTempoLabel(e.target.value);
+                          }}
+                        />
+                      </div>
+                      <div className="flex justify-end">
+                        <Button size="sm" onClick={handleQuickTempoSubmit}>
+                          Add tempo
+                        </Button>
+                      </div>
+                    </PopoverContent>
+                  </Popover>
+
+                  <Popover
+                    open={meterPopoverOpen}
+                    onOpenChange={handleOpenMeterPopover}
+                  >
+                    <PopoverTrigger asChild>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        className="h-6 gap-1 px-2 text-xs"
+                      >
+                        <MusicIcon className="size-3" />
+                        Meter @ {selectionRange.start}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-52 space-y-2 p-3" align="end">
+                      <div className="text-xs font-medium">
+                        Meter change at bar {selectionRange.start}
+                      </div>
+                      <PieceSectionTimeSelector
+                        numerator={quickNumerator}
+                        denominator={quickDenominator}
+                        onSignatureChange={(val) => {
+                          if (val.numerator !== undefined)
+                            setQuickNumerator(val.numerator);
+                          if (val.denominator !== undefined)
+                            setQuickDenominator(val.denominator);
+                        }}
+                      />
+                      <div className="flex justify-end">
+                        <Button size="sm" onClick={handleQuickMeterSubmit}>
+                          Add meter
+                        </Button>
+                      </div>
+                    </PopoverContent>
+                  </Popover>
+                </>
+              )}
+
               <Button
                 size="sm"
                 variant="secondary"
@@ -171,7 +436,7 @@ export default function PieceTimelineStrip({
         </div>
 
         <div
-          className="overflow-x-auto pb-1 select-none"
+          className="w-full max-w-full overflow-x-auto pb-1 select-none"
           onMouseUp={() => {
             setIsDragging(false);
           }}

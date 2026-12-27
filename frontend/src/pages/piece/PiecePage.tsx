@@ -138,8 +138,8 @@ export default function PiecePage() {
   usePageTitle(piece.title);
 
   return (
-    <div className="flex h-full w-full">
-      <div className="flex min-h-0 flex-1 flex-col gap-4 p-2 pt-0">
+    <div className="flex h-full w-full min-w-0">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 p-2 pt-0">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h1 className="text-xl font-bold sm:text-2xl">
             Piece: {piece.title}
@@ -187,8 +187,8 @@ export default function PiecePage() {
           </div>
         </div>
 
-        <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row">
-          <div className="flex min-h-0 flex-1 flex-col gap-4">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 lg:flex-row">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4">
             <PieceMetadataCard
               piece={piece}
               canEdit={canEditPiece}

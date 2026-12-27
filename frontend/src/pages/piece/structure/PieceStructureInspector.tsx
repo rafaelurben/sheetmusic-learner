@@ -12,7 +12,10 @@ import {
 } from "@/shadcn/components/ui/card.tsx";
 import { Button } from "@/shadcn/components/ui/button.tsx";
 import { Badge } from "@/shadcn/components/ui/badge.tsx";
+import { Label } from "@/shadcn/components/ui/label.tsx";
+import { Switch } from "@/shadcn/components/ui/switch.tsx";
 import { ScrollArea } from "@/shadcn/components/ui/scroll-area.tsx";
+import { usePieceStore } from "@/zustand/pieceStore.ts";
 import PieceSectionsCard from "@/pages/piece/sections/PieceSectionsCard.tsx";
 import PieceMeterTab from "@/pages/piece/structure/PieceMeterTab.tsx";
 import PieceRepeatsTab from "@/pages/piece/structure/PieceRepeatsTab.tsx";
@@ -34,7 +37,14 @@ export default function PieceStructureInspector({
   canEdit,
 }: Readonly<PieceStructureInspectorProps>) {
   const [activeTab, setActiveTab] = useState<InspectorTab>("sections");
+  const [isEditMode, setIsEditMode] = useState(false);
   const [isBarShiftOpen, setIsBarShiftOpen] = useState(false);
+  const setEditingSectionId = usePieceStore(
+    (state) => state.setEditingSectionId,
+  );
+  const setSectionForm = usePieceStore((state) => state.setSectionForm);
+
+  const effectiveCanEdit = canEdit && isEditMode;
 
   const tabs: { id: InspectorTab; label: string; count?: number }[] = [
     { id: "sections", label: "Sections", count: structure.sections.length },
@@ -56,23 +66,46 @@ export default function PieceStructureInspector({
         </div>
         {canEdit && (
           <CardAction>
-            <Button
-              size="sm"
-              variant="outline"
-              className="gap-1.5"
-              onClick={() => {
-                setIsBarShiftOpen(true);
-              }}
-              title="Insert or delete bars"
-            >
-              <ArrowLeftRightIcon className="size-3.5" />
-              Bars
-            </Button>
+            <div className="flex items-center gap-3">
+              {isEditMode && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 gap-1.5 text-xs"
+                  onClick={() => {
+                    setIsBarShiftOpen(true);
+                  }}
+                  title="Insert or delete bars"
+                >
+                  <ArrowLeftRightIcon className="size-3.5" />
+                  Bars
+                </Button>
+              )}
+              <div className="flex items-center gap-1.5">
+                <Label
+                  className="text-xs text-muted-foreground"
+                  htmlFor="piece-structure-edit-mode"
+                >
+                  Edit
+                </Label>
+                <Switch
+                  id="piece-structure-edit-mode"
+                  checked={isEditMode}
+                  onCheckedChange={(checked) => {
+                    setIsEditMode(checked);
+                    if (!checked) {
+                      setEditingSectionId(null);
+                      setSectionForm(null);
+                    }
+                  }}
+                />
+              </div>
+            </div>
           </CardAction>
         )}
 
         <div
-          className="mt-2 grid grid-cols-4 gap-1 rounded-md bg-muted p-1"
+          className="col-span-full mt-2 grid grid-cols-4 gap-1 rounded-md bg-muted p-1"
           role="tablist"
         >
           {tabs.map((tab) => (
@@ -81,7 +114,7 @@ export default function PieceStructureInspector({
               type="button"
               role="tab"
               aria-selected={activeTab === tab.id}
-              className={`rounded px-2 py-1 text-xs font-medium transition-colors ${
+              className={`rounded px-1 py-1 text-[11px] font-medium whitespace-nowrap transition-colors ${
                 activeTab === tab.id
                   ? "bg-background text-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
@@ -104,6 +137,7 @@ export default function PieceStructureInspector({
           <PieceSectionsCard
             sections={structure.sections}
             canEdit={canEdit}
+            isEditMode={isEditMode}
             embedded={true}
           />
         ) : (
@@ -114,14 +148,14 @@ export default function PieceStructureInspector({
                 structureVersion={structure.version}
                 totalBars={structure.totalBars}
                 meterChanges={structure.meterChanges}
-                canEdit={canEdit}
+                canEdit={effectiveCanEdit}
               />
             )}
             {activeTab === "tempo" && (
               <PieceTempoTab
                 pieceId={pieceId}
                 structure={structure}
-                canEdit={canEdit}
+                canEdit={effectiveCanEdit}
               />
             )}
             {activeTab === "repeats" && (
@@ -131,7 +165,7 @@ export default function PieceStructureInspector({
                 totalBars={structure.totalBars}
                 repeatRules={structure.repeatRules}
                 pauseRules={structure.pauseRules}
-                canEdit={canEdit}
+                canEdit={effectiveCanEdit}
               />
             )}
           </ScrollArea>
