@@ -6,6 +6,7 @@ import ch.rafaelurben.sheetmusiclearner.backend.utils.LegacySectionsToStructureC
 import ch.rafaelurben.sheetmusiclearner.backend.utils.LegacySectionsToStructureConverter.LegacySectionRow;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -69,17 +70,17 @@ public class PieceStructureBackfillMigration implements CustomTaskChange {
                   UUID.fromString(rs.getString("id")),
                   rs.getInt("positions"),
                   rs.getString("name"),
-                  (Integer) rs.getObject("time_signature_numerator"),
-                  (Integer) rs.getObject("time_signature_denominator"),
-                  (Integer) rs.getObject("bar_count"),
-                  (Integer) rs.getObject("bpm"),
-                  (Integer) rs.getObject("repeat_count"),
-                  (Boolean) rs.getObject("pause_after_section"),
+                  getNullableInteger(rs, "time_signature_numerator"),
+                  getNullableInteger(rs, "time_signature_denominator"),
+                  getNullableInteger(rs, "bar_count"),
+                  getNullableInteger(rs, "bpm"),
+                  getNullableInteger(rs, "repeat_count"),
+                  getNullableBoolean(rs, "pause_after_section"),
                   scoreSheetStr != null ? UUID.fromString(scoreSheetStr) : null,
-                  (Float) rs.getObject("pos_x1"),
-                  (Float) rs.getObject("pos_y1"),
-                  (Float) rs.getObject("pos_x2"),
-                  (Float) rs.getObject("pos_y2")));
+                  getNullableFloat(rs, "pos_x1"),
+                  getNullableFloat(rs, "pos_y1"),
+                  getNullableFloat(rs, "pos_x2"),
+                  getNullableFloat(rs, "pos_y2")));
         }
       }
 
@@ -105,6 +106,21 @@ public class PieceStructureBackfillMigration implements CustomTaskChange {
     } catch (Exception e) {
       throw new CustomChangeException("Failed to backfill piece_structures from sections", e);
     }
+  }
+
+  private static Integer getNullableInteger(ResultSet rs, String column) throws SQLException {
+    Object value = rs.getObject(column);
+    return value instanceof Number n ? n.intValue() : null;
+  }
+
+  private static Float getNullableFloat(ResultSet rs, String column) throws SQLException {
+    Object value = rs.getObject(column);
+    return value instanceof Number n ? n.floatValue() : null;
+  }
+
+  private static Boolean getNullableBoolean(ResultSet rs, String column) throws SQLException {
+    Object value = rs.getObject(column);
+    return value instanceof Boolean b ? b : null;
   }
 
   @Override
