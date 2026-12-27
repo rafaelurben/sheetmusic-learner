@@ -25,7 +25,7 @@ const COMMON_TIME_SIGNATURES = [
   { value: "6/8", label: "6/8" },
 ];
 
-interface PieceSectionTimeSelectorProps {
+interface TimeSignatureSelectorProps {
   numerator: number | null;
   denominator: number | null;
   onSignatureChange: (value: {
@@ -34,11 +34,11 @@ interface PieceSectionTimeSelectorProps {
   }) => void;
 }
 
-export default function PieceSectionTimeSelector({
+export default function TimeSignatureSelector({
   numerator,
   denominator,
   onSignatureChange,
-}: Readonly<PieceSectionTimeSelectorProps>) {
+}: Readonly<TimeSignatureSelectorProps>) {
   const timeValue = `${String(numerator ?? "")}/${String(denominator ?? "")}`;
 
   const [useCustom, setUseCustom] = useState(

@@ -3,12 +3,12 @@ package ch.rafaelurben.sheetmusiclearner.backend.service;
 
 import ch.rafaelurben.sheetmusiclearner.backend.api.dto.PermissionType;
 import ch.rafaelurben.sheetmusiclearner.backend.api.dto.PieceStructureDto;
-import ch.rafaelurben.sheetmusiclearner.backend.api.dto.TempoCurve;
 import ch.rafaelurben.sheetmusiclearner.backend.api.dto.TempoEventType;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.BadRequestException;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.ObjectNotFoundException;
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.PieceStructureUpdatedEvent;
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.PieceStructureCommandRequestDto;
+import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.PieceStructureCommandRequestDto.*;
 import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.PieceStructureMapper;
 import ch.rafaelurben.sheetmusiclearner.backend.model.Piece;
 import ch.rafaelurben.sheetmusiclearner.backend.model.PieceStructure;
@@ -23,8 +23,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
 
 @Service
 @RequiredArgsConstructor
@@ -36,47 +34,6 @@ public class PieceStructureCommandServiceImpl implements PieceStructureCommandSe
   private final PieceStructureValidator validator;
   private final PieceStructureMapper structureMapper;
   private final MessagingService messagingService;
-  private final ObjectMapper objectMapper;
-
-  private record SetTotalBarsPayload(Integer totalBars) {}
-
-  private record BarShiftPayload(Integer atBar, Integer count) {}
-
-  private record IdPayload(UUID id) {}
-
-  private record ReorderSectionsPayload(List<UUID> sectionIds) {}
-
-  private record UpsertSectionPayload(
-      UUID id,
-      Integer position,
-      String name,
-      Integer startBar,
-      Integer endBar,
-      UUID scoreSheetId,
-      Float posX1,
-      Float posY1,
-      Float posX2,
-      Float posY2) {}
-
-  private record UpsertMeterChangePayload(
-      UUID id, Integer startBar, Integer numerator, Integer denominator) {}
-
-  private record UpsertTempoEventPayload(
-      UUID id,
-      TempoEventType type,
-      Integer startBar,
-      Double startBeat,
-      Integer endBar,
-      Double endBeat,
-      Double startBpm,
-      Double targetBpm,
-      TempoCurve curve,
-      String label) {}
-
-  private record UpsertRepeatRulePayload(
-      UUID id, Integer startBar, Integer endBar, Integer repeatCount, List<Volta> voltas) {}
-
-  private record UpsertPauseRulePayload(UUID id, Integer afterBar, Integer onPass) {}
 
   @Override
   @Transactional
@@ -95,40 +52,32 @@ public class PieceStructureCommandServiceImpl implements PieceStructureCommandSe
       piece.setStructure(structureEntity);
     }
 
-    if (!Objects.equals(structureEntity.getVersion(), request.expectedVersion())) {
+    int currentVersion = structureEntity.getVersion() != null ? structureEntity.getVersion() : 0;
+    if (!Objects.equals(currentVersion, request.expectedVersion())) {
       throw new BadRequestException(
           "Structure version conflict: expected "
               + request.expectedVersion()
               + ", current is "
-              + structureEntity.getVersion());
+              + currentVersion);
     }
 
     PieceStructureDocument doc = structureEntity.getStructure().copy();
-    JsonNode payload = request.payload();
 
-    switch (request.commandType()) {
-      case SET_TOTAL_BARS ->
-          applySetTotalBars(doc, parsePayload(payload, SetTotalBarsPayload.class));
-      case INSERT_BARS -> applyInsertBars(doc, parsePayload(payload, BarShiftPayload.class));
-      case DELETE_BARS -> applyDeleteBars(doc, parsePayload(payload, BarShiftPayload.class));
-      case UPSERT_SECTION ->
-          applyUpsertSection(doc, parsePayload(payload, UpsertSectionPayload.class));
-      case REMOVE_SECTION -> applyRemoveSection(doc, parsePayload(payload, IdPayload.class));
-      case REORDER_SECTIONS ->
-          applyReorderSections(doc, parsePayload(payload, ReorderSectionsPayload.class));
-      case UPSERT_METER_CHANGE ->
-          applyUpsertMeterChange(doc, parsePayload(payload, UpsertMeterChangePayload.class));
-      case REMOVE_METER_CHANGE ->
-          applyRemoveMeterChange(doc, parsePayload(payload, IdPayload.class));
-      case UPSERT_TEMPO_EVENT ->
-          applyUpsertTempoEvent(doc, parsePayload(payload, UpsertTempoEventPayload.class));
-      case REMOVE_TEMPO_EVENT -> applyRemoveTempoEvent(doc, parsePayload(payload, IdPayload.class));
-      case UPSERT_REPEAT_RULE ->
-          applyUpsertRepeatRule(doc, parsePayload(payload, UpsertRepeatRulePayload.class));
-      case REMOVE_REPEAT_RULE -> applyRemoveRepeatRule(doc, parsePayload(payload, IdPayload.class));
-      case UPSERT_PAUSE_RULE ->
-          applyUpsertPauseRule(doc, parsePayload(payload, UpsertPauseRulePayload.class));
-      case REMOVE_PAUSE_RULE -> applyRemovePauseRule(doc, parsePayload(payload, IdPayload.class));
+    switch (request) {
+      case SetTotalBars cmd -> applySetTotalBars(doc, cmd);
+      case InsertBars cmd -> applyInsertBars(doc, cmd);
+      case DeleteBars cmd -> applyDeleteBars(doc, cmd);
+      case UpsertSection cmd -> applyUpsertSection(doc, cmd);
+      case RemoveSection cmd -> applyRemoveSection(doc, cmd);
+      case ReorderSections cmd -> applyReorderSections(doc, cmd);
+      case UpsertMeterChange cmd -> applyUpsertMeterChange(doc, cmd);
+      case RemoveMeterChange cmd -> applyRemoveMeterChange(doc, cmd);
+      case UpsertTempoEvent cmd -> applyUpsertTempoEvent(doc, cmd);
+      case RemoveTempoEvent cmd -> applyRemoveTempoEvent(doc, cmd);
+      case UpsertRepeatRule cmd -> applyUpsertRepeatRule(doc, cmd);
+      case RemoveRepeatRule cmd -> applyRemoveRepeatRule(doc, cmd);
+      case UpsertPauseRule cmd -> applyUpsertPauseRule(doc, cmd);
+      case RemovePauseRule cmd -> applyRemovePauseRule(doc, cmd);
     }
 
     sortTracks(doc);
@@ -140,27 +89,12 @@ public class PieceStructureCommandServiceImpl implements PieceStructureCommandSe
     validator.validate(doc, validScoreSheetIds);
 
     structureEntity.setStructure(doc);
-    structureEntity.setVersion(structureEntity.getVersion() + 1);
     pieceRepository.saveAndFlush(piece);
 
     PieceStructureDto dto = structureMapper.toDto(structureEntity);
     messagingService.send(
         Destinations.topicPiece(pieceId), new PieceStructureUpdatedEvent(dto).asDto());
     return dto;
-  }
-
-  private <T> T parsePayload(JsonNode node, Class<T> clazz) {
-    try {
-      T value = objectMapper.treeToValue(node, clazz);
-      if (value == null) {
-        throw new BadRequestException("Command payload must not be null");
-      }
-      return value;
-    } catch (BadRequestException e) {
-      throw e;
-    } catch (Exception e) {
-      throw new BadRequestException("Invalid command payload: " + e.getMessage());
-    }
   }
 
   private void ensureDefaultsForNonEmptyTimeline(PieceStructureDocument doc) {
@@ -190,7 +124,7 @@ public class PieceStructureCommandServiceImpl implements PieceStructureCommandSe
     }
   }
 
-  private void applySetTotalBars(PieceStructureDocument doc, SetTotalBarsPayload payload) {
+  private void applySetTotalBars(PieceStructureDocument doc, SetTotalBars payload) {
     if (payload.totalBars() == null || payload.totalBars() < 0) {
       throw new BadRequestException("totalBars must be >= 0");
     }
@@ -206,7 +140,7 @@ public class PieceStructureCommandServiceImpl implements PieceStructureCommandSe
     }
   }
 
-  private void applyInsertBars(PieceStructureDocument doc, BarShiftPayload payload) {
+  private void applyInsertBars(PieceStructureDocument doc, InsertBars payload) {
     if (payload.atBar() == null
         || payload.count() == null
         || payload.count() < 1
@@ -261,7 +195,7 @@ public class PieceStructureCommandServiceImpl implements PieceStructureCommandSe
     ensureDefaultsForNonEmptyTimeline(doc);
   }
 
-  private void applyDeleteBars(PieceStructureDocument doc, BarShiftPayload payload) {
+  private void applyDeleteBars(PieceStructureDocument doc, DeleteBars payload) {
     if (payload.atBar() == null
         || payload.count() == null
         || payload.count() < 1
@@ -284,7 +218,6 @@ public class PieceStructureCommandServiceImpl implements PieceStructureCommandSe
       return;
     }
 
-    // Meter changes: preserve active meter at bar 1 if bar 1 was deleted
     MeterChange meterBeforeDeletion = null;
     for (MeterChange mc : doc.getMeterChanges()) {
       if (mc.getStartBar() <= endDel) {
@@ -308,7 +241,6 @@ public class PieceStructureCommandServiceImpl implements PieceStructureCommandSe
       doc.getMeterChanges().add(fallback);
     }
 
-    // Tempo events: preserve active BPM at 1:1 if initial event was deleted
     double fallbackBpm = 120.0;
     for (TempoEvent te : doc.getTempoEvents()) {
       if (te.getStartBar() <= endDel) {
@@ -360,7 +292,6 @@ public class PieceStructureCommandServiceImpl implements PieceStructureCommandSe
                   .build());
     }
 
-    // Repeat rules
     Iterator<RepeatRule> rrIt = doc.getRepeatRules().iterator();
     while (rrIt.hasNext()) {
       RepeatRule rr = rrIt.next();
@@ -384,7 +315,6 @@ public class PieceStructureCommandServiceImpl implements PieceStructureCommandSe
       }
     }
 
-    // Pause rules
     doc.getPauseRules().removeIf(pr -> pr.getAfterBar() >= startDel && pr.getAfterBar() <= endDel);
     for (PauseRule pr : doc.getPauseRules()) {
       if (pr.getAfterBar() > endDel) {
@@ -392,7 +322,6 @@ public class PieceStructureCommandServiceImpl implements PieceStructureCommandSe
       }
     }
 
-    // Visual sections
     Iterator<VisualSection> secIt = doc.getSections().iterator();
     while (secIt.hasNext()) {
       VisualSection s = secIt.next();
@@ -416,7 +345,7 @@ public class PieceStructureCommandServiceImpl implements PieceStructureCommandSe
     reindexSections(doc.getSections());
   }
 
-  private void applyUpsertSection(PieceStructureDocument doc, UpsertSectionPayload p) {
+  private void applyUpsertSection(PieceStructureDocument doc, UpsertSection p) {
     if (p.startBar() == null || p.endBar() == null) {
       throw new BadRequestException("Section startBar and endBar are required");
     }
@@ -454,7 +383,7 @@ public class PieceStructureCommandServiceImpl implements PieceStructureCommandSe
     reindexSections(doc.getSections());
   }
 
-  private void applyRemoveSection(PieceStructureDocument doc, IdPayload p) {
+  private void applyRemoveSection(PieceStructureDocument doc, RemoveSection p) {
     if (p.id() == null) {
       throw new BadRequestException("Section id is required");
     }
@@ -465,7 +394,7 @@ public class PieceStructureCommandServiceImpl implements PieceStructureCommandSe
     reindexSections(doc.getSections());
   }
 
-  private void applyReorderSections(PieceStructureDocument doc, ReorderSectionsPayload p) {
+  private void applyReorderSections(PieceStructureDocument doc, ReorderSections p) {
     if (p.sectionIds() == null || p.sectionIds().size() != doc.getSections().size()) {
       throw new BadRequestException("sectionIds must contain all existing section IDs");
     }
@@ -483,7 +412,7 @@ public class PieceStructureCommandServiceImpl implements PieceStructureCommandSe
     doc.setSections(reordered);
   }
 
-  private void applyUpsertMeterChange(PieceStructureDocument doc, UpsertMeterChangePayload p) {
+  private void applyUpsertMeterChange(PieceStructureDocument doc, UpsertMeterChange p) {
     if (p.startBar() == null || p.numerator() == null || p.denominator() == null) {
       throw new BadRequestException("startBar, numerator, and denominator are required");
     }
@@ -503,7 +432,7 @@ public class PieceStructureCommandServiceImpl implements PieceStructureCommandSe
                 .build());
   }
 
-  private void applyRemoveMeterChange(PieceStructureDocument doc, IdPayload p) {
+  private void applyRemoveMeterChange(PieceStructureDocument doc, RemoveMeterChange p) {
     if (p.id() == null) {
       throw new BadRequestException("MeterChange id is required");
     }
@@ -513,7 +442,7 @@ public class PieceStructureCommandServiceImpl implements PieceStructureCommandSe
     }
   }
 
-  private void applyUpsertTempoEvent(PieceStructureDocument doc, UpsertTempoEventPayload p) {
+  private void applyUpsertTempoEvent(PieceStructureDocument doc, UpsertTempoEvent p) {
     if (p.type() == null
         || p.startBar() == null
         || p.startBeat() == null
@@ -543,7 +472,7 @@ public class PieceStructureCommandServiceImpl implements PieceStructureCommandSe
                 .build());
   }
 
-  private void applyRemoveTempoEvent(PieceStructureDocument doc, IdPayload p) {
+  private void applyRemoveTempoEvent(PieceStructureDocument doc, RemoveTempoEvent p) {
     if (p.id() == null) {
       throw new BadRequestException("TempoEvent id is required");
     }
@@ -553,7 +482,7 @@ public class PieceStructureCommandServiceImpl implements PieceStructureCommandSe
     }
   }
 
-  private void applyUpsertRepeatRule(PieceStructureDocument doc, UpsertRepeatRulePayload p) {
+  private void applyUpsertRepeatRule(PieceStructureDocument doc, UpsertRepeatRule p) {
     if (p.startBar() == null || p.endBar() == null || p.repeatCount() == null) {
       throw new BadRequestException("startBar, endBar, and repeatCount are required");
     }
@@ -570,7 +499,7 @@ public class PieceStructureCommandServiceImpl implements PieceStructureCommandSe
                 .build());
   }
 
-  private void applyRemoveRepeatRule(PieceStructureDocument doc, IdPayload p) {
+  private void applyRemoveRepeatRule(PieceStructureDocument doc, RemoveRepeatRule p) {
     if (p.id() == null) {
       throw new BadRequestException("RepeatRule id is required");
     }
@@ -580,7 +509,7 @@ public class PieceStructureCommandServiceImpl implements PieceStructureCommandSe
     }
   }
 
-  private void applyUpsertPauseRule(PieceStructureDocument doc, UpsertPauseRulePayload p) {
+  private void applyUpsertPauseRule(PieceStructureDocument doc, UpsertPauseRule p) {
     if (p.afterBar() == null) {
       throw new BadRequestException("afterBar is required");
     }
@@ -590,7 +519,7 @@ public class PieceStructureCommandServiceImpl implements PieceStructureCommandSe
         .add(PauseRule.builder().id(id).afterBar(p.afterBar()).onPass(p.onPass()).build());
   }
 
-  private void applyRemovePauseRule(PieceStructureDocument doc, IdPayload p) {
+  private void applyRemovePauseRule(PieceStructureDocument doc, RemovePauseRule p) {
     if (p.id() == null) {
       throw new BadRequestException("PauseRule id is required");
     }

@@ -30,9 +30,9 @@ public class PieceStructure extends BaseEntity {
   @JoinColumn(name = "piece_id", nullable = false)
   private Piece piece;
 
+  @Version
   @Column(name = "version", nullable = false)
-  @Builder.Default
-  private Integer version = 0;
+  private Integer version;
 
   @JdbcTypeCode(SqlTypes.JSON)
   @Column(name = "structure", nullable = false)
@@ -40,10 +40,6 @@ public class PieceStructure extends BaseEntity {
   private PieceStructureDocument structure = PieceStructureDocument.empty();
 
   public static PieceStructure emptyFor(Piece piece) {
-    return PieceStructure.builder()
-        .piece(piece)
-        .version(0)
-        .structure(PieceStructureDocument.empty())
-        .build();
+    return PieceStructure.builder().piece(piece).structure(PieceStructureDocument.empty()).build();
   }
 }

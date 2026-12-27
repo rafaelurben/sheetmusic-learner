@@ -155,14 +155,12 @@ export default function PieceTempoTab({
       stompPublishingService.pieceStructureCommand(pieceId, {
         expectedVersion: structure.version,
         commandType: "UPSERT_TEMPO_EVENT",
-        payload: {
-          ...(editingId ? { id: editingId } : {}),
-          type: "SET",
-          startBar,
-          startBeat,
-          targetBpm,
-          label: trimmedLabel,
-        },
+        ...(editingId ? { id: editingId } : {}),
+        type: "SET",
+        startBar,
+        startBeat,
+        targetBpm,
+        label: trimmedLabel,
       });
     } else {
       if (!endBar || !endBeat) {
@@ -172,18 +170,16 @@ export default function PieceTempoTab({
       stompPublishingService.pieceStructureCommand(pieceId, {
         expectedVersion: structure.version,
         commandType: "UPSERT_TEMPO_EVENT",
-        payload: {
-          ...(editingId ? { id: editingId } : {}),
-          type: "RAMP",
-          startBar,
-          startBeat,
-          endBar,
-          endBeat,
-          startBpm,
-          targetBpm,
-          curve,
-          label: trimmedLabel,
-        },
+        ...(editingId ? { id: editingId } : {}),
+        type: "RAMP",
+        startBar,
+        startBeat,
+        endBar,
+        endBeat,
+        startBpm,
+        targetBpm,
+        curve,
+        label: trimmedLabel,
       });
     }
     resetForm();
@@ -445,7 +441,7 @@ export default function PieceTempoTab({
                             {
                               expectedVersion: structure.version,
                               commandType: "REMOVE_TEMPO_EVENT",
-                              payload: { id: event.id },
+                              id: event.id,
                             },
                           );
                         }}

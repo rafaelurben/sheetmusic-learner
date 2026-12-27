@@ -163,7 +163,6 @@ class AdminServiceTest extends BaseSpringBootTest {
                             .posY2(1f)
                             .build())))
             .build());
-    structure.setVersion(1);
     pieceStructureRepository.saveAndFlush(structure);
     getMessageAsserter()
         .assertSendToUser(

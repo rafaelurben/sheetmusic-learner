@@ -6,7 +6,7 @@ import {
   buildSectionPayloadFromForm,
   type SectionFormState,
   UNASSIGNED_SCORE_SHEET_VALUE,
-} from "@/pages/piece/sections/PieceSectionFormUtils.ts";
+} from "@/pages/piece/structure/PieceSectionFormUtils.ts";
 import { stompPublishingService } from "@/service/stompPublishingService.ts";
 import { Button } from "@/shadcn/components/ui/button.tsx";
 import { Card, CardContent } from "@/shadcn/components/ui/card.tsx";
@@ -114,7 +114,7 @@ export default function PieceSectionItem({
     stompPublishingService.pieceStructureCommand(pieceId, {
       expectedVersion: structureVersion,
       commandType: "UPSERT_SECTION",
-      payload: { ...payload },
+      ...payload,
     });
     onCancelEdit();
   };
@@ -124,7 +124,7 @@ export default function PieceSectionItem({
     stompPublishingService.pieceStructureCommand(pieceId, {
       expectedVersion: structureVersion,
       commandType: "REMOVE_SECTION",
-      payload: { id: section.id },
+      id: section.id,
     });
   };
 

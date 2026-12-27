@@ -7,7 +7,7 @@ import type { PermissionRemoveRequestDto } from "@/interfaces/async/request/perm
 import type { PermissionUpdateRequestDto } from "@/interfaces/async/request/permission/PermissionUpdateRequestDto.ts";
 import type PieceScoreSheetRemoveRequestDto from "@/interfaces/async/request/piece/PieceScoreSheetRemoveRequestDto.ts";
 import type PieceScoreSheetUpdateRequestDto from "@/interfaces/async/request/piece/PieceScoreSheetUpdateRequestDto.ts";
-import type PieceStructureCommandRequestDto from "@/interfaces/async/request/piece/PieceStructureCommandRequestDto.ts";
+import type { PieceStructureCommandRequestDto } from "@/interfaces/async/request/piece/PieceStructureCommandRequestDto.ts";
 import type PieceUpdateRequestDto from "@/interfaces/async/request/piece/PieceUpdateRequestDto.ts";
 import type RoomChangePieceRequestDto from "@/interfaces/async/request/room/RoomChangePieceRequestDto.ts";
 import type RoomChatMessageRequestDto from "@/interfaces/async/request/room/RoomChatMessageRequestDto.ts";

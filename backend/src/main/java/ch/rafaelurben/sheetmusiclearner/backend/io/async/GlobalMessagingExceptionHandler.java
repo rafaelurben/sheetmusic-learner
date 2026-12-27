@@ -13,6 +13,7 @@ import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.handler.annotation.MessageExceptionHandler;
 import org.springframework.messaging.simp.annotation.SendToUser;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 
 /**
@@ -71,6 +72,15 @@ public class GlobalMessagingExceptionHandler {
   public EventDto<UserErrorEvent> handleNotImplementedException(NotImplementedException ex) {
     log.debug("Handling Not Implemented Exception", ex);
     return new UserErrorEvent("Not implemented", ex.getMessage()).asDto();
+  }
+
+  @MessageExceptionHandler(ObjectOptimisticLockingFailureException.class)
+  @SendToUser(Destinations.USER_QUEUE_NOTIFICATIONS)
+  public EventDto<UserErrorEvent> handleOptimisticLockingFailureException(
+      ObjectOptimisticLockingFailureException ex) {
+    log.debug("Handling Optimistic Locking Failure Exception", ex);
+    return new UserErrorEvent("Conflict", "The resource was modified concurrently. Please retry.")
+        .asDto();
   }
 
   @MessageExceptionHandler(Exception.class)

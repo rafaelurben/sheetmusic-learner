@@ -173,7 +173,8 @@ describe("PieceStructureInspector", () => {
     expect(spy).toHaveBeenCalledWith("piece-1", {
       expectedVersion: 2,
       commandType: "INSERT_BARS",
-      payload: { atBar: 1, count: 1 },
+      atBar: 1,
+      count: 1,
     });
   });
 
@@ -212,7 +213,10 @@ describe("PieceStructureInspector", () => {
     expect(spy).toHaveBeenCalledWith("piece-1", {
       expectedVersion: 2,
       commandType: "UPSERT_REPEAT_RULE",
-      payload: { startBar: 1, endBar: 8, repeatCount: 2, voltas: [] },
+      startBar: 1,
+      endBar: 8,
+      repeatCount: 2,
+      voltas: [],
     });
 
     const addPausePointBtn = findButtonByText(container, /Add pause point/i);
@@ -227,7 +231,8 @@ describe("PieceStructureInspector", () => {
     expect(spy).toHaveBeenCalledWith("piece-1", {
       expectedVersion: 2,
       commandType: "UPSERT_PAUSE_RULE",
-      payload: { afterBar: 8, onPass: null },
+      afterBar: 8,
+      onPass: null,
     });
   });
 
@@ -275,10 +280,8 @@ describe("PieceStructureInspector", () => {
       expect.objectContaining({
         expectedVersion: 2,
         commandType: "UPSERT_TEMPO_EVENT",
-        payload: expect.objectContaining({
-          type: "RAMP",
-          curve: "EASE_IN",
-        }) as Record<string, unknown>,
+        type: "RAMP",
+        curve: "EASE_IN",
       }),
     );
   });

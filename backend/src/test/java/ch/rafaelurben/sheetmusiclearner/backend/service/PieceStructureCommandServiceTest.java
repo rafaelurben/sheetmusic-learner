@@ -10,14 +10,14 @@ import ch.rafaelurben.sheetmusiclearner.backend.exceptions.NotImplementedExcepti
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.GeneralPieceNowAvailableEvent;
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.PieceStructureUpdatedEvent;
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.PieceStructureCommandRequestDto;
-import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.PieceStructureCommandType;
+import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.PieceStructureCommandRequestDto.*;
 import ch.rafaelurben.sheetmusiclearner.backend.model.User;
+import ch.rafaelurben.sheetmusiclearner.backend.model.structure.Volta;
 import ch.rafaelurben.sheetmusiclearner.backend.repository.UserRepository;
 import ch.rafaelurben.sheetmusiclearner.backend.testsupport.BaseSpringBootTest;
 import ch.rafaelurben.sheetmusiclearner.backend.testsupport.TestUsers;
 import ch.rafaelurben.sheetmusiclearner.backend.utils.Destinations;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -58,17 +58,31 @@ class PieceStructureCommandServiceTest extends BaseSpringBootTest {
     return dto;
   }
 
-  private PieceStructureDto exec(
-      User user,
-      UUID pieceId,
-      int expectedVersion,
-      PieceStructureCommandType type,
-      Object payload) {
-    return commandService.applyCommand(
-        user,
-        pieceId,
-        new PieceStructureCommandRequestDto(
-            expectedVersion, type, objectMapper.valueToTree(payload)));
+  @Test
+  void testDiscriminatedJsonDeserialization() {
+    String json =
+        """
+        {
+          "commandType": "UPSERT_TEMPO_EVENT",
+          "expectedVersion": 2,
+          "type": "RAMP",
+          "startBar": 4,
+          "startBeat": 2.5,
+          "endBar": 6,
+          "endBeat": 1.0,
+          "targetBpm": 145.0,
+          "curve": "EASE_IN",
+          "label": "accel."
+        }
+        """;
+
+    PieceStructureCommandRequestDto parsed =
+        objectMapper.readValue(json, PieceStructureCommandRequestDto.class);
+    UpsertTempoEvent cmd = assertInstanceOf(UpsertTempoEvent.class, parsed);
+    assertEquals(2, cmd.expectedVersion());
+    assertEquals(TempoEventType.RAMP, cmd.type());
+    assertEquals(TempoCurve.EASE_IN, cmd.curve());
+    assertEquals(145.0, cmd.targetBpm());
   }
 
   @Test
@@ -77,12 +91,10 @@ class PieceStructureCommandServiceTest extends BaseSpringBootTest {
     PieceDto piece = createPiece(owner);
 
     PieceStructureDto v1 =
-        exec(
+        commandService.applyCommand(
             owner,
             piece.getId(),
-            0,
-            PieceStructureCommandType.UPSERT_SECTION,
-            Map.of("name", "Line 1", "startBar", 1, "endBar", 4));
+            new UpsertSection(0, null, null, "Line 1", 1, 4, null, null, null, null, null));
     assertEquals(1, v1.getVersion());
     assertEquals(4, v1.getTotalBars());
     assertEquals(1, v1.getMeterChanges().size());
@@ -90,12 +102,11 @@ class PieceStructureCommandServiceTest extends BaseSpringBootTest {
     assertEquals(1, v1.getSections().size());
 
     PieceStructureDto v2 =
-        exec(
+        commandService.applyCommand(
             owner,
             piece.getId(),
-            1,
-            PieceStructureCommandType.UPSERT_SECTION,
-            Map.of("name", "Line 2", "startBar", 5, "endBar", 8));
+            new UpsertSection(1, null, null, "Line 2", 5, 8, null, null, null, null, null));
+    assertEquals(2, v2.getVersion());
     assertEquals(8, v2.getTotalBars());
     assertEquals(2, v2.getSections().size());
 
@@ -103,19 +114,16 @@ class PieceStructureCommandServiceTest extends BaseSpringBootTest {
     UUID s2 = v2.getSections().get(1).getId();
 
     PieceStructureDto v3 =
-        exec(
-            owner,
-            piece.getId(),
-            2,
-            PieceStructureCommandType.REORDER_SECTIONS,
-            Map.of("sectionIds", List.of(s2, s1)));
+        commandService.applyCommand(owner, piece.getId(), new ReorderSections(2, List.of(s2, s1)));
+    assertEquals(3, v3.getVersion());
     assertEquals(s2, v3.getSections().get(0).getId());
     assertEquals(0, v3.getSections().get(0).getPosition());
     assertEquals(s1, v3.getSections().get(1).getId());
     assertEquals(1, v3.getSections().get(1).getPosition());
 
     PieceStructureDto v4 =
-        exec(owner, piece.getId(), 3, PieceStructureCommandType.REMOVE_SECTION, Map.of("id", s2));
+        commandService.applyCommand(owner, piece.getId(), new RemoveSection(3, s2));
+    assertEquals(4, v4.getVersion());
     assertEquals(1, v4.getSections().size());
     assertEquals(s1, v4.getSections().getFirst().getId());
     assertEquals(0, v4.getSections().getFirst().getPosition());
@@ -130,32 +138,23 @@ class PieceStructureCommandServiceTest extends BaseSpringBootTest {
     User owner = createUser("owner");
     PieceDto piece = createPiece(owner);
 
-    exec(
-        owner, piece.getId(), 0, PieceStructureCommandType.SET_TOTAL_BARS, Map.of("totalBars", 16));
+    commandService.applyCommand(owner, piece.getId(), new SetTotalBars(0, 16));
 
-    // Sub-bar non-linear accelerando: bar 4 beat 2.5 -> bar 6 beat 3.0 (EASE_IN)
     PieceStructureDto v2 =
-        exec(
+        commandService.applyCommand(
             owner,
             piece.getId(),
-            1,
-            PieceStructureCommandType.UPSERT_TEMPO_EVENT,
-            Map.of(
-                "type",
-                "RAMP",
-                "startBar",
+            new UpsertTempoEvent(
+                1,
+                null,
+                TempoEventType.RAMP,
                 4,
-                "startBeat",
                 2.5,
-                "endBar",
                 6,
-                "endBeat",
                 3.0,
-                "targetBpm",
+                null,
                 150.0,
-                "curve",
-                "EASE_IN",
-                "label",
+                TempoCurve.EASE_IN,
                 "accel."));
     assertEquals(2, v2.getTempoEvents().size());
     assertEquals(TempoCurve.EASE_IN, v2.getTempoEvents().get(1).getCurve());
@@ -164,32 +163,24 @@ class PieceStructureCommandServiceTest extends BaseSpringBootTest {
         .assertSend(
             Destinations.topicPiece(piece.getId()), 2, PieceStructureUpdatedEvent.class, e -> {});
 
-    // Overlapping ramp should be rejected
     assertThrows(
         BadRequestException.class,
         () ->
             commandService.applyCommand(
                 owner,
                 piece.getId(),
-                new PieceStructureCommandRequestDto(
+                new UpsertTempoEvent(
                     2,
-                    PieceStructureCommandType.UPSERT_TEMPO_EVENT,
-                    objectMapper.valueToTree(
-                        Map.of(
-                            "type",
-                            "RAMP",
-                            "startBar",
-                            5,
-                            "startBeat",
-                            1.0,
-                            "endBar",
-                            8,
-                            "endBeat",
-                            1.0,
-                            "targetBpm",
-                            90.0,
-                            "curve",
-                            "EXPONENTIAL")))));
+                    null,
+                    TempoEventType.RAMP,
+                    5,
+                    1.0,
+                    8,
+                    1.0,
+                    null,
+                    90.0,
+                    TempoCurve.EXPONENTIAL,
+                    null)));
   }
 
   @Test
@@ -197,73 +188,44 @@ class PieceStructureCommandServiceTest extends BaseSpringBootTest {
     User owner = createUser("owner");
     PieceDto piece = createPiece(owner);
 
-    exec(
-        owner, piece.getId(), 0, PieceStructureCommandType.SET_TOTAL_BARS, Map.of("totalBars", 16));
+    commandService.applyCommand(owner, piece.getId(), new SetTotalBars(0, 16));
+    commandService.applyCommand(
+        owner, piece.getId(), new UpsertRepeatRule(1, null, 1, 12, 2, List.of()));
 
-    // Outer repeat [1..12]
-    exec(
-        owner,
-        piece.getId(),
-        1,
-        PieceStructureCommandType.UPSERT_REPEAT_RULE,
-        Map.of("startBar", 1, "endBar", 12, "repeatCount", 2));
-
-    // Strictly nested repeat [5..8] is allowed
     PieceStructureDto v3 =
-        exec(
-            owner,
-            piece.getId(),
-            2,
-            PieceStructureCommandType.UPSERT_REPEAT_RULE,
-            Map.of("startBar", 5, "endBar", 8, "repeatCount", 3));
+        commandService.applyCommand(
+            owner, piece.getId(), new UpsertRepeatRule(2, null, 5, 8, 3, List.of()));
     assertEquals(2, v3.getRepeatRules().size());
 
     getMessageAsserter()
         .assertSend(
             Destinations.topicPiece(piece.getId()), 3, PieceStructureUpdatedEvent.class, e -> {});
 
-    // Crossing repeat [7..14] is rejected
     assertThrows(
         BadRequestException.class,
         () ->
             commandService.applyCommand(
-                owner,
-                piece.getId(),
-                new PieceStructureCommandRequestDto(
-                    3,
-                    PieceStructureCommandType.UPSERT_REPEAT_RULE,
-                    objectMapper.valueToTree(
-                        Map.of("startBar", 7, "endBar", 14, "repeatCount", 2)))));
+                owner, piece.getId(), new UpsertRepeatRule(3, null, 7, 14, 2, List.of())));
 
-    // Non-empty voltas throws NotImplementedException
     assertThrows(
         NotImplementedException.class,
         () ->
             commandService.applyCommand(
                 owner,
                 piece.getId(),
-                new PieceStructureCommandRequestDto(
+                new UpsertRepeatRule(
                     3,
-                    PieceStructureCommandType.UPSERT_REPEAT_RULE,
-                    objectMapper.valueToTree(
-                        Map.of(
-                            "startBar",
-                            13,
-                            "endBar",
-                            16,
-                            "repeatCount",
-                            2,
-                            "voltas",
-                            List.of(
-                                Map.of(
-                                    "id",
-                                    UUID.randomUUID(),
-                                    "passes",
-                                    List.of(1),
-                                    "startBar",
-                                    15,
-                                    "endBar",
-                                    15)))))));
+                    null,
+                    13,
+                    16,
+                    2,
+                    List.of(
+                        Volta.builder()
+                            .id(UUID.randomUUID())
+                            .passes(List.of(1))
+                            .startBar(15)
+                            .endBar(15)
+                            .build()))));
   }
 
   @Test
@@ -271,39 +233,20 @@ class PieceStructureCommandServiceTest extends BaseSpringBootTest {
     User owner = createUser("owner");
     PieceDto piece = createPiece(owner);
 
-    exec(
+    commandService.applyCommand(
         owner,
         piece.getId(),
-        0,
-        PieceStructureCommandType.UPSERT_SECTION,
-        Map.of("name", "Part A", "startBar", 1, "endBar", 4));
-    exec(
+        new UpsertSection(0, null, null, "Part A", 1, 4, null, null, null, null, null));
+    commandService.applyCommand(
         owner,
         piece.getId(),
-        1,
-        PieceStructureCommandType.UPSERT_SECTION,
-        Map.of("name", "Part B", "startBar", 5, "endBar", 8));
-    exec(
-        owner,
-        piece.getId(),
-        2,
-        PieceStructureCommandType.UPSERT_REPEAT_RULE,
-        Map.of("startBar", 5, "endBar", 8, "repeatCount", 2));
-    exec(
-        owner,
-        piece.getId(),
-        3,
-        PieceStructureCommandType.UPSERT_PAUSE_RULE,
-        Map.of("afterBar", 8, "onPass", 2));
+        new UpsertSection(1, null, null, "Part B", 5, 8, null, null, null, null, null));
+    commandService.applyCommand(
+        owner, piece.getId(), new UpsertRepeatRule(2, null, 5, 8, 2, List.of()));
+    commandService.applyCommand(owner, piece.getId(), new UpsertPauseRule(3, null, 8, 2));
 
-    // Insert 2 bars at bar 5 -> Part B, repeat, and pause shift +2
     PieceStructureDto afterInsert =
-        exec(
-            owner,
-            piece.getId(),
-            4,
-            PieceStructureCommandType.INSERT_BARS,
-            Map.of("atBar", 5, "count", 2));
+        commandService.applyCommand(owner, piece.getId(), new InsertBars(4, 5, 2));
     assertEquals(10, afterInsert.getTotalBars());
     assertEquals(7, afterInsert.getSections().get(1).getStartBar());
     assertEquals(10, afterInsert.getSections().get(1).getEndBar());
@@ -311,14 +254,8 @@ class PieceStructureCommandServiceTest extends BaseSpringBootTest {
     assertEquals(10, afterInsert.getRepeatRules().getFirst().getEndBar());
     assertEquals(10, afterInsert.getPauseRules().getFirst().getAfterBar());
 
-    // Delete those 2 bars -> everything shifts back
     PieceStructureDto afterDelete =
-        exec(
-            owner,
-            piece.getId(),
-            5,
-            PieceStructureCommandType.DELETE_BARS,
-            Map.of("atBar", 5, "count", 2));
+        commandService.applyCommand(owner, piece.getId(), new DeleteBars(5, 5, 2));
     assertEquals(8, afterDelete.getTotalBars());
     assertEquals(5, afterDelete.getSections().get(1).getStartBar());
     assertEquals(8, afterDelete.getSections().get(1).getEndBar());
@@ -335,33 +272,17 @@ class PieceStructureCommandServiceTest extends BaseSpringBootTest {
     User outsider = createUser("outsider");
     PieceDto piece = createPiece(owner);
 
-    exec(owner, piece.getId(), 0, PieceStructureCommandType.SET_TOTAL_BARS, Map.of("totalBars", 4));
+    commandService.applyCommand(owner, piece.getId(), new SetTotalBars(0, 4));
     getMessageAsserter()
         .assertSend(
             Destinations.topicPiece(piece.getId()), 1, PieceStructureUpdatedEvent.class, e -> {});
 
-    // Stale expectedVersion 0 fails
     assertThrows(
         BadRequestException.class,
-        () ->
-            commandService.applyCommand(
-                owner,
-                piece.getId(),
-                new PieceStructureCommandRequestDto(
-                    0,
-                    PieceStructureCommandType.SET_TOTAL_BARS,
-                    objectMapper.valueToTree(Map.of("totalBars", 8)))));
+        () -> commandService.applyCommand(owner, piece.getId(), new SetTotalBars(0, 8)));
 
-    // Unauthorized user fails
     assertThrows(
         InsufficientPermissionException.class,
-        () ->
-            commandService.applyCommand(
-                outsider,
-                piece.getId(),
-                new PieceStructureCommandRequestDto(
-                    1,
-                    PieceStructureCommandType.SET_TOTAL_BARS,
-                    objectMapper.valueToTree(Map.of("totalBars", 8)))));
+        () -> commandService.applyCommand(outsider, piece.getId(), new SetTotalBars(1, 8)));
   }
 }

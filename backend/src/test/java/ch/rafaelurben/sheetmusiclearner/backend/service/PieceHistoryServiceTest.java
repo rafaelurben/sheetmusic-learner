@@ -82,7 +82,6 @@ class PieceHistoryServiceTest extends BaseSpringBootTest {
               mutatedDoc.getSections().getFirst().setName("Changed section name");
               mutatedDoc.getSections().getFirst().setEndBar(16);
               mutatedPiece.getStructure().setStructure(mutatedDoc);
-              mutatedPiece.getStructure().setVersion(1);
 
               entityManager.flush();
             });

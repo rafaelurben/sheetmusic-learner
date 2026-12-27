@@ -271,7 +271,6 @@ public class PieceServiceImpl implements PieceService {
       var updatedDoc = piece.getStructure().getStructure().copy();
       if (updatedDoc.clearScoreSheetReferences(scoreSheet.getId())) {
         piece.getStructure().setStructure(updatedDoc);
-        piece.getStructure().setVersion(piece.getStructure().getVersion() + 1);
         structureModified = true;
       }
     }

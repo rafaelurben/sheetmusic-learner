@@ -346,17 +346,23 @@ Application destinations are used for sending messages from clients to the serve
 | `/app/room.{id}/control/config`      | Update playback configuration while paused (editor/owner)   | Tempo multiplier, count in           |
 | `/app/room.{id}/chat`                | Send a chat message to a room (any user with read access)   | Message                              |
 
-**Structure commands** (`/app/piece.{id}/structure/command`) use a command-in, snapshot-out pattern to keep concurrent
-edits safe and atomic. Every request carries an optimistic-locking `expectedVersion` (matching
-`PieceStructureDto.version`), a `commandType`, and a command-specific `payload`:
+**Structure commands** (`/app/piece.{id}/structure/command`) use a discriminated JSON union (keyed by `commandType`)
+with a command-in, snapshot-out pattern to keep concurrent edits safe and atomic. Every command carries an
+optimistic-locking `expectedVersion` (matching `PieceStructureDto.version`), `commandType`, and the command-specific
+fields at the top level:
 
 ```json5
 {
-  "expectedVersion": 4,
   "commandType": "UPSERT_TEMPO_EVENT",
-  "payload": {
-    /* command-specific fields */
-  }
+  "expectedVersion": 4,
+  "type": "RAMP",
+  "startBar": 12,
+  "startBeat": 3.0,
+  "endBar": 14,
+  "endBeat": 1.0,
+  "targetBpm": 140,
+  "curve": "EASE_IN",
+  "label": "accel."
 }
 ```
 

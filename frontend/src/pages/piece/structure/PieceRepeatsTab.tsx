@@ -120,13 +120,11 @@ export default function PieceRepeatsTab({
     stompPublishingService.pieceStructureCommand(pieceId, {
       expectedVersion: structureVersion,
       commandType: "UPSERT_REPEAT_RULE",
-      payload: {
-        ...(editingRepeatId ? { id: editingRepeatId } : {}),
-        startBar: repeatStartBar,
-        endBar: repeatEndBar,
-        repeatCount,
-        voltas: [],
-      },
+      ...(editingRepeatId ? { id: editingRepeatId } : {}),
+      startBar: repeatStartBar,
+      endBar: repeatEndBar,
+      repeatCount,
+      voltas: [],
     });
     resetRepeatForm();
   };
@@ -144,11 +142,9 @@ export default function PieceRepeatsTab({
     stompPublishingService.pieceStructureCommand(pieceId, {
       expectedVersion: structureVersion,
       commandType: "UPSERT_PAUSE_RULE",
-      payload: {
-        ...(editingPauseId ? { id: editingPauseId } : {}),
-        afterBar: pauseAfterBar,
-        onPass: pauseOnPass,
-      },
+      ...(editingPauseId ? { id: editingPauseId } : {}),
+      afterBar: pauseAfterBar,
+      onPass: pauseOnPass,
     });
     resetPauseForm();
   };
@@ -309,7 +305,7 @@ export default function PieceRepeatsTab({
                         stompPublishingService.pieceStructureCommand(pieceId, {
                           expectedVersion: structureVersion,
                           commandType: "REMOVE_REPEAT_RULE",
-                          payload: { id: rule.id },
+                          id: rule.id,
                         });
                       }}
                     >
@@ -395,7 +391,7 @@ export default function PieceRepeatsTab({
                         stompPublishingService.pieceStructureCommand(pieceId, {
                           expectedVersion: structureVersion,
                           commandType: "REMOVE_PAUSE_RULE",
-                          payload: { id: rule.id },
+                          id: rule.id,
                         });
                       }}
                     >

@@ -14,7 +14,7 @@ import type { ScoreSheetDto } from "@/api/generated/openapi";
 import { UploadIcon } from "lucide-react";
 import UploadScoreSheetsDialog from "@/pages/piece/scoresheets/UploadScoreSheetsDialog.tsx";
 import PieceScoreSheetItem from "@/pages/piece/scoresheets/PieceScoreSheetItem.tsx";
-import { UNASSIGNED_SCORE_SHEET_VALUE } from "@/pages/piece/sections/PieceSectionFormUtils.ts";
+import { UNASSIGNED_SCORE_SHEET_VALUE } from "@/pages/piece/structure/PieceSectionFormUtils.ts";
 import { useState } from "react";
 import { toast } from "sonner";
 import { stompPublishingService } from "@/service/stompPublishingService.ts";

@@ -15,7 +15,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/shadcn/components/ui/popover.tsx";
-import PieceSectionTimeSelector from "@/pages/piece/sections/PieceSectionTimeSelector.tsx";
+import TimeSignatureSelector from "@/pages/piece/structure/TimeSignatureSelector.tsx";
 import {
   applyTempoCurve,
   evaluateBpmAt,
@@ -172,12 +172,10 @@ export default function PieceTimelineStrip({
     stompPublishingService.pieceStructureCommand(pieceId, {
       expectedVersion: structure.version,
       commandType: "UPSERT_REPEAT_RULE",
-      payload: {
-        startBar: selectionRange.start,
-        endBar: selectionRange.end,
-        repeatCount: 2,
-        voltas: [],
-      },
+      startBar: selectionRange.start,
+      endBar: selectionRange.end,
+      repeatCount: 2,
+      voltas: [],
     });
     clearSelection();
   };
@@ -193,16 +191,14 @@ export default function PieceTimelineStrip({
     stompPublishingService.pieceStructureCommand(pieceId, {
       expectedVersion: structure.version,
       commandType: "UPSERT_TEMPO_EVENT",
-      payload: {
-        type: "RAMP",
-        startBar: selectionRange.start,
-        startBeat: 1.0,
-        endBar: selectionRange.end,
-        endBeat: 1.0,
-        targetBpm: Math.round(baseBpm * 1.15),
-        curve: "LINEAR",
-        label: "accel.",
-      },
+      type: "RAMP",
+      startBar: selectionRange.start,
+      startBeat: 1.0,
+      endBar: selectionRange.end,
+      endBeat: 1.0,
+      targetBpm: Math.round(baseBpm * 1.15),
+      curve: "LINEAR",
+      label: "accel.",
     });
     clearSelection();
   };
@@ -231,13 +227,11 @@ export default function PieceTimelineStrip({
     stompPublishingService.pieceStructureCommand(pieceId, {
       expectedVersion: structure.version,
       commandType: "UPSERT_TEMPO_EVENT",
-      payload: {
-        type: "SET",
-        startBar: selectionRange.start,
-        startBeat: quickBeat,
-        targetBpm: quickBpm,
-        label: quickTempoLabel.trim() || null,
-      },
+      type: "SET",
+      startBar: selectionRange.start,
+      startBeat: quickBeat,
+      targetBpm: quickBpm,
+      label: quickTempoLabel.trim() || null,
     });
     clearSelection();
   };
@@ -268,11 +262,9 @@ export default function PieceTimelineStrip({
     stompPublishingService.pieceStructureCommand(pieceId, {
       expectedVersion: structure.version,
       commandType: "UPSERT_METER_CHANGE",
-      payload: {
-        startBar: selectionRange.start,
-        numerator: quickNumerator,
-        denominator: quickDenominator,
-      },
+      startBar: selectionRange.start,
+      numerator: quickNumerator,
+      denominator: quickDenominator,
     });
     clearSelection();
   };
@@ -382,7 +374,7 @@ export default function PieceTimelineStrip({
                       <div className="text-xs font-medium">
                         Meter change at bar {selectionRange.start}
                       </div>
-                      <PieceSectionTimeSelector
+                      <TimeSignatureSelector
                         numerator={quickNumerator}
                         denominator={quickDenominator}
                         onSignatureChange={(val) => {

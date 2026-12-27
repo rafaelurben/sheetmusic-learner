@@ -16,29 +16,29 @@ import type { SectionDto } from "@/api/generated/openapi";
 import { SquarePlusIcon } from "lucide-react";
 import type { DragEvent } from "react";
 import { useState } from "react";
-import PieceSectionItem from "@/pages/piece/sections/PieceSectionItem.tsx";
+import PieceSectionItem from "@/pages/piece/structure/PieceSectionItem.tsx";
 import {
   buildSectionPayloadFromForm,
   type SectionFormState,
   UNASSIGNED_SCORE_SHEET_VALUE,
-} from "@/pages/piece/sections/PieceSectionFormUtils.ts";
+} from "@/pages/piece/structure/PieceSectionFormUtils.ts";
 import { usePieceStore } from "@/zustand/pieceStore.ts";
 import { stompPublishingService } from "@/service/stompPublishingService.ts";
 import { ScrollArea } from "@/shadcn/components/ui/scroll-area.tsx";
 
-interface PieceSectionsCardProps {
+interface PieceSectionsTabProps {
   sections: SectionDto[];
   canEdit: boolean;
   isEditMode?: boolean;
   embedded?: boolean;
 }
 
-export default function PieceSectionsCard({
+export default function PieceSectionsTab({
   sections,
   canEdit,
   isEditMode: controlledEditMode,
   embedded = false,
-}: Readonly<PieceSectionsCardProps>) {
+}: Readonly<PieceSectionsTabProps>) {
   const [localEditMode, setLocalEditMode] = useState(false);
   const isEditMode = controlledEditMode ?? localEditMode;
   const [isCreating, setIsCreating] = useState(false);
@@ -87,7 +87,7 @@ export default function PieceSectionsCard({
     stompPublishingService.pieceStructureCommand(piece.id, {
       expectedVersion: structureVersion,
       commandType: "UPSERT_SECTION",
-      payload: { ...payload },
+      ...payload,
     });
     setIsCreating(false);
     setSectionForm(null);
@@ -115,17 +115,15 @@ export default function PieceSectionsCard({
     stompPublishingService.pieceStructureCommand(piece.id, {
       expectedVersion: structureVersion,
       commandType: "UPSERT_SECTION",
-      payload: {
-        position: section.position + 1,
-        name: `${section.name} copy`.slice(0, 25),
-        startBar: dupStart,
-        endBar: dupStart + span - 1,
-        scoreSheetId: section.scoreSheetId ?? null,
-        posX1: section.posX1,
-        posY1: section.posY1,
-        posX2: section.posX2,
-        posY2: section.posY2,
-      },
+      position: section.position + 1,
+      name: `${section.name} copy`.slice(0, 25),
+      startBar: dupStart,
+      endBar: dupStart + span - 1,
+      scoreSheetId: section.scoreSheetId ?? null,
+      posX1: section.posX1,
+      posY1: section.posY1,
+      posX2: section.posX2,
+      posY2: section.posY2,
     });
   };
 
@@ -151,7 +149,7 @@ export default function PieceSectionsCard({
     stompPublishingService.pieceStructureCommand(piece.id, {
       expectedVersion: structureVersion,
       commandType: "REORDER_SECTIONS",
-      payload: { sectionIds: ids },
+      sectionIds: ids,
     });
     setDraggedSectionId(null);
     setDropTargetId(null);

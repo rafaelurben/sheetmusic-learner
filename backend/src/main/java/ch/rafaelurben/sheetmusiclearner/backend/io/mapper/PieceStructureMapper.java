@@ -17,7 +17,11 @@ import org.mapstruct.ReportingPolicy;
     unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface PieceStructureMapper {
 
-  @Mapping(target = "version", source = "version")
+  @Mapping(
+      target = "version",
+      expression =
+          "java(pieceStructure != null && pieceStructure.getVersion() != null ?"
+              + " pieceStructure.getVersion() : 0)")
   @Mapping(target = "schemaVersion", source = "structure.schemaVersion")
   @Mapping(target = "totalBars", source = "structure.totalBars")
   @Mapping(target = "meterChanges", source = "structure.meterChanges")

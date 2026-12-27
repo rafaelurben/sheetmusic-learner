@@ -55,7 +55,8 @@ export default function BarShiftDialog({
     stompPublishingService.pieceStructureCommand(pieceId, {
       expectedVersion: structureVersion,
       commandType: mode,
-      payload: { atBar, count },
+      atBar,
+      count,
     });
     onOpenChange(false);
   };

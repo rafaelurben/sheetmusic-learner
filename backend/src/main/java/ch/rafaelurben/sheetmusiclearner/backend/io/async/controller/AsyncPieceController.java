@@ -53,7 +53,7 @@ public class AsyncPieceController {
       @DestinationVariable UUID pieceId, @Validated @Payload PieceStructureCommandRequestDto dto) {
     User user = userService.getCurrentUserEntity();
     pieceStructureCommandService.applyCommand(user, pieceId, dto);
-    log.debug("Applied structure command {} for piece {}", dto.commandType(), pieceId);
+    log.debug("Applied structure command {} for piece {}", dto.getClass().getSimpleName(), pieceId);
   }
 
   @MessageMapping("/piece.{pieceId}/permission/add")

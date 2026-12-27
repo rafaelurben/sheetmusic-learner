@@ -113,7 +113,10 @@ describe("PieceTimelineStrip", () => {
     expect(spy).toHaveBeenCalledWith("piece-1", {
       expectedVersion: 3,
       commandType: "UPSERT_REPEAT_RULE",
-      payload: { startBar: 5, endBar: 7, repeatCount: 2, voltas: [] },
+      startBar: 5,
+      endBar: 7,
+      repeatCount: 2,
+      voltas: [],
     });
   });
 
@@ -171,11 +174,9 @@ describe("PieceTimelineStrip", () => {
       expect.objectContaining({
         expectedVersion: 3,
         commandType: "UPSERT_TEMPO_EVENT",
-        payload: expect.objectContaining({
-          type: "SET",
-          startBar: 3,
-          startBeat: 1,
-        }) as Record<string, unknown>,
+        type: "SET",
+        startBar: 3,
+        startBeat: 1,
       }),
     );
 
@@ -201,7 +202,9 @@ describe("PieceTimelineStrip", () => {
     expect(spy).toHaveBeenCalledWith("piece-1", {
       expectedVersion: 3,
       commandType: "UPSERT_METER_CHANGE",
-      payload: { startBar: 3, numerator: 4, denominator: 4 },
+      startBar: 3,
+      numerator: 4,
+      denominator: 4,
     });
   });
 });

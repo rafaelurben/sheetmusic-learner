@@ -7,7 +7,7 @@ import { Button } from "@/shadcn/components/ui/button.tsx";
 import { Card, CardContent } from "@/shadcn/components/ui/card.tsx";
 import { Input } from "@/shadcn/components/ui/input.tsx";
 import { Label } from "@/shadcn/components/ui/label.tsx";
-import PieceSectionTimeSelector from "@/pages/piece/sections/PieceSectionTimeSelector.tsx";
+import TimeSignatureSelector from "@/pages/piece/structure/TimeSignatureSelector.tsx";
 import { parseNullableNumberFromInput } from "@/service/utils.ts";
 import { stompPublishingService } from "@/service/stompPublishingService.ts";
 import {
@@ -82,12 +82,10 @@ export default function PieceMeterTab({
     stompPublishingService.pieceStructureCommand(pieceId, {
       expectedVersion: structureVersion,
       commandType: "UPSERT_METER_CHANGE",
-      payload: {
-        ...(editingId ? { id: editingId } : {}),
-        startBar,
-        numerator,
-        denominator,
-      },
+      ...(editingId ? { id: editingId } : {}),
+      startBar,
+      numerator,
+      denominator,
     });
     resetForm();
   };
@@ -96,7 +94,7 @@ export default function PieceMeterTab({
     stompPublishingService.pieceStructureCommand(pieceId, {
       expectedVersion: structureVersion,
       commandType: "REMOVE_METER_CHANGE",
-      payload: { id },
+      id,
     });
   };
 
@@ -129,7 +127,7 @@ export default function PieceMeterTab({
                     }}
                   />
                 </div>
-                <PieceSectionTimeSelector
+                <TimeSignatureSelector
                   numerator={numerator}
                   denominator={denominator}
                   onSignatureChange={(val) => {
@@ -212,7 +210,7 @@ export default function PieceMeterTab({
                   }}
                 />
               </div>
-              <PieceSectionTimeSelector
+              <TimeSignatureSelector
                 numerator={numerator}
                 denominator={denominator}
                 onSignatureChange={(val) => {

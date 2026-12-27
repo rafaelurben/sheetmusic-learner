@@ -160,7 +160,6 @@ public class PieceHistoryServiceImpl implements PieceHistoryService {
         currentPiece.setStructure(currentStructure);
       }
       currentStructure.setStructure(restoredDoc);
-      currentStructure.setVersion(currentStructure.getVersion() + 1);
 
       entityManager.flush();
     } finally {

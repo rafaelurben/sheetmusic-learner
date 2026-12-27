@@ -16,7 +16,7 @@ import { Label } from "@/shadcn/components/ui/label.tsx";
 import { Switch } from "@/shadcn/components/ui/switch.tsx";
 import { ScrollArea } from "@/shadcn/components/ui/scroll-area.tsx";
 import { usePieceStore } from "@/zustand/pieceStore.ts";
-import PieceSectionsCard from "@/pages/piece/sections/PieceSectionsCard.tsx";
+import PieceSectionsTab from "@/pages/piece/structure/PieceSectionsTab.tsx";
 import PieceMeterTab from "@/pages/piece/structure/PieceMeterTab.tsx";
 import PieceRepeatsTab from "@/pages/piece/structure/PieceRepeatsTab.tsx";
 import PieceTempoTab from "@/pages/piece/structure/PieceTempoTab.tsx";
@@ -134,7 +134,7 @@ export default function PieceStructureInspector({
 
       <CardContent className="flex min-h-0 flex-1 flex-col overflow-hidden">
         {activeTab === "sections" ? (
-          <PieceSectionsCard
+          <PieceSectionsTab
             sections={structure.sections}
             canEdit={canEdit}
             isEditMode={isEditMode}

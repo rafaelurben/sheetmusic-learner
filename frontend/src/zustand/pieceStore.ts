@@ -5,7 +5,7 @@ import { create } from "zustand";
 import type { PieceDto } from "@/api/generated/openapi";
 import type { PieceEventDto } from "@/interfaces/async/EventDto.ts";
 import { applyPermissionEvent } from "@/service/permissionUtils.ts";
-import type { SectionFormState } from "@/pages/piece/sections/PieceSectionFormUtils.ts";
+import type { SectionFormState } from "@/pages/piece/structure/PieceSectionFormUtils.ts";
 import type { SetStateAction } from "react";
 
 interface PieceStoreState {
