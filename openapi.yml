@@ -817,9 +817,8 @@ components:
     VoltaDto:
       type: object
       description: >
-        Planned (currently NOT_IMPLEMENTED): A volta bracket (1st/2nd/nth ending) inside a
-        RepeatRule. Bars in [startBar, endBar] are only played on the 1-indexed passes listed in
-        `passes` and skipped on all other passes.
+        A volta bracket (1st/2nd/nth ending) inside a RepeatRule. Bars in [startBar, endBar] are
+        only played on the 1-indexed passes listed in `passes` and skipped on all other passes.
       properties:
         id:
           type: string
@@ -859,9 +858,7 @@ components:
         voltas:
           type: array
           default: [ ]
-          description: >
-            Optional volta brackets contained within [startBar, endBar]. Planned in the schema;
-            non-empty lists currently return NOT_IMPLEMENTED.
+          description: Optional disjoint volta brackets contained within [startBar, endBar].
           items:
             $ref: '#/components/schemas/VoltaDto'
       required: [ id, startBar, endBar, repeatCount ]

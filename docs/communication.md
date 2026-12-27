@@ -372,7 +372,7 @@ Supported `commandType` values:
 - `UPSERT_SECTION` / `REMOVE_SECTION` / `REORDER_SECTIONS`
 - `UPSERT_METER_CHANGE` / `REMOVE_METER_CHANGE`
 - `UPSERT_TEMPO_EVENT` / `REMOVE_TEMPO_EVENT`
-- `UPSERT_REPEAT_RULE` / `REMOVE_REPEAT_RULE` *(note: non-empty `voltas` currently returns a `NOT_IMPLEMENTED` error)*
+- `UPSERT_REPEAT_RULE` / `REMOVE_REPEAT_RULE` (including optional `voltas` endings)
 - `UPSERT_PAUSE_RULE` / `REMOVE_PAUSE_RULE`
 
 If `expectedVersion` does not match the current persisted version, the server rejects the command with a conflict error

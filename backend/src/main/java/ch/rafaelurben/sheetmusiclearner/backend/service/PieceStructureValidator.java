@@ -3,7 +3,6 @@ package ch.rafaelurben.sheetmusiclearner.backend.service;
 
 import ch.rafaelurben.sheetmusiclearner.backend.api.dto.TempoEventType;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.BadRequestException;
-import ch.rafaelurben.sheetmusiclearner.backend.exceptions.NotImplementedException;
 import ch.rafaelurben.sheetmusiclearner.backend.model.structure.*;
 import java.util.HashSet;
 import java.util.List;
@@ -149,9 +148,6 @@ public class PieceStructureValidator {
       if (rule.getId() == null) {
         throw new BadRequestException("Repeat rule id must not be null");
       }
-      if (rule.getVoltas() != null && !rule.getVoltas().isEmpty()) {
-        throw new NotImplementedException("Voltas are not implemented yet");
-      }
       if (rule.getStartBar() < 1
           || rule.getEndBar() > totalBars
           || rule.getStartBar() > rule.getEndBar()) {
@@ -166,6 +162,7 @@ public class PieceStructureValidator {
       if (rule.getRepeatCount() < 2) {
         throw new BadRequestException("Repeat count must be >= 2");
       }
+      validateVoltas(rule);
     }
 
     for (int i = 0; i < repeatRules.size(); i++) {
@@ -183,6 +180,85 @@ public class PieceStructureValidator {
           throw new BadRequestException(
               "Repeat rules must be disjoint or strictly nested without identical bounds");
         }
+        // Nested repeat must not cross any volta boundary of its enclosing repeat
+        RepeatRule outer = aContainsB ? a : b;
+        RepeatRule inner = aContainsB ? b : a;
+        validateNestedRepeatAgainstVoltas(outer, inner);
+      }
+    }
+  }
+
+  private void validateVoltas(RepeatRule rule) {
+    List<Volta> voltas = rule.getVoltas();
+    if (voltas == null || voltas.isEmpty()) {
+      return;
+    }
+
+    Set<Integer> assignedPasses = new HashSet<>();
+    for (int i = 0; i < voltas.size(); i++) {
+      Volta v = voltas.get(i);
+      if (v.getId() == null) {
+        throw new BadRequestException("Volta id must not be null");
+      }
+      if (v.getStartBar() < rule.getStartBar()
+          || v.getEndBar() > rule.getEndBar()
+          || v.getStartBar() > v.getEndBar()) {
+        throw new BadRequestException(
+            "Volta range ["
+                + v.getStartBar()
+                + ", "
+                + v.getEndBar()
+                + "] must lie within repeat ["
+                + rule.getStartBar()
+                + ", "
+                + rule.getEndBar()
+                + "]");
+      }
+      if (v.getPasses() == null || v.getPasses().isEmpty()) {
+        throw new BadRequestException("Volta must specify at least one pass");
+      }
+      Set<Integer> localPasses = new HashSet<>();
+      for (Integer pass : v.getPasses()) {
+        if (pass == null || pass < 1 || pass > rule.getRepeatCount()) {
+          throw new BadRequestException(
+              "Volta pass " + pass + " out of range [1, " + rule.getRepeatCount() + "]");
+        }
+        if (!localPasses.add(pass) || !assignedPasses.add(pass)) {
+          throw new BadRequestException(
+              "Pass " + pass + " is assigned to multiple voltas in the same repeat");
+        }
+      }
+
+      for (int j = i + 1; j < voltas.size(); j++) {
+        Volta other = voltas.get(j);
+        boolean disjoint =
+            v.getEndBar() < other.getStartBar() || other.getEndBar() < v.getStartBar();
+        if (!disjoint) {
+          throw new BadRequestException("Voltas within the same repeat must not overlap");
+        }
+      }
+    }
+  }
+
+  private void validateNestedRepeatAgainstVoltas(RepeatRule outer, RepeatRule inner) {
+    if (outer.getVoltas() == null || outer.getVoltas().isEmpty()) {
+      return;
+    }
+    for (Volta v : outer.getVoltas()) {
+      boolean disjoint = inner.getEndBar() < v.getStartBar() || v.getEndBar() < inner.getStartBar();
+      boolean insideVolta =
+          inner.getStartBar() >= v.getStartBar() && inner.getEndBar() <= v.getEndBar();
+      if (!disjoint && !insideVolta) {
+        throw new BadRequestException(
+            "Nested repeat ["
+                + inner.getStartBar()
+                + ", "
+                + inner.getEndBar()
+                + "] must not cross volta boundary ["
+                + v.getStartBar()
+                + ", "
+                + v.getEndBar()
+                + "]");
       }
     }
   }
