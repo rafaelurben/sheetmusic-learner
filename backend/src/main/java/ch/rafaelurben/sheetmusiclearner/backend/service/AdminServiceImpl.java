@@ -439,7 +439,7 @@ public class AdminServiceImpl implements AdminService {
                       : 1.0f)
               .countIn(historicalRoom.isCountIn())
               .playing(false)
-              .lastPlaySectionPosition(historicalRoom.getLastPlaySectionPosition())
+              .lastPlayBar(historicalRoom.getLastPlayBar())
               .lastPlayTimestamp(null)
               .piece(attachedPiece)
               .permissions(new ArrayList<>())

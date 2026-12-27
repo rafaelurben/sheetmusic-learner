@@ -254,8 +254,8 @@ public class RoomServiceImpl implements RoomService {
         room, user, EnumSet.of(PermissionType.OWNER, PermissionType.EDITOR));
 
     room.setPlaying(false);
-    if (dto != null && dto.sectionPosition() != null) {
-      room.setLastPlaySectionPosition(dto.sectionPosition());
+    if (dto != null && dto.bar() != null) {
+      room.setLastPlayBar(dto.bar());
     }
     room = roomRepository.save(room);
 
@@ -271,7 +271,7 @@ public class RoomServiceImpl implements RoomService {
     permissionService.ensurePermission(
         room, user, EnumSet.of(PermissionType.OWNER, PermissionType.EDITOR));
 
-    room.setLastPlaySectionPosition(dto.currentSectionPosition());
+    room.setLastPlayBar(dto.bar());
     room.setLastPlayTimestamp(Instant.now().plusSeconds(1)); // Prevent cut-off
     room = roomRepository.save(room);
 

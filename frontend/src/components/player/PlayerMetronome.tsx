@@ -24,12 +24,13 @@ import { useMainStore } from "@/zustand/mainStore.ts";
 interface PlayerMetronomeProps {
   playing: boolean;
   lastPlayTimestamp?: string | null;
-  lastPlaySectionPosition?: number | null;
+  lastPlayBar?: number | null;
   tempoMultiplier: number;
   countIn: boolean;
   structure?: PieceStructureDto;
   onSectionStateChange: (override: PlayerSectionState | null) => void;
-  onPlaybackEnded: (nextSectionPosition?: number) => void;
+  onActiveBarChange?: (bar: number | null) => void;
+  onPlaybackEnded: (nextBar?: number) => void;
 }
 
 const AUDIO_CONTEXT_INIT_TOAST_ID = "room-audio-context-init";
@@ -37,11 +38,12 @@ const AUDIO_CONTEXT_INIT_TOAST_ID = "room-audio-context-init";
 export default function PlayerMetronome({
   playing,
   lastPlayTimestamp,
-  lastPlaySectionPosition,
+  lastPlayBar,
   tempoMultiplier,
   countIn,
   structure,
   onSectionStateChange,
+  onActiveBarChange,
   onPlaybackEnded,
 }: Readonly<PlayerMetronomeProps>) {
   const audioContextReady = useMainStore((state) => state.audioContextReady);
@@ -97,13 +99,8 @@ export default function PlayerMetronome({
 
   const compiled = useMemo(
     () =>
-      compilePlaybackTimeline(
-        structure,
-        lastPlaySectionPosition,
-        tempoMultiplier,
-        countIn,
-      ),
-    [structure, lastPlaySectionPosition, tempoMultiplier, countIn],
+      compilePlaybackTimeline(structure, lastPlayBar, tempoMultiplier, countIn),
+    [structure, lastPlayBar, tempoMultiplier, countIn],
   );
 
   const [activeBeat, setActiveBeat] = useState<CompiledBeatTiming | null>(null);
@@ -187,7 +184,7 @@ export default function PlayerMetronome({
 
     timeoutHandles.push(
       setTimeout(() => {
-        onPlaybackEnded(compiled.nextSectionPosition);
+        onPlaybackEnded(compiled.nextBar);
       }, globalOffsetMs + compiled.totalDurationMs),
     );
 
@@ -205,11 +202,12 @@ export default function PlayerMetronome({
     playing,
   ]);
 
-  // Visual: Beat indicator
+  // Visual: Beat & active bar tracking
   useEffect(() => {
-    if (!showMetronome || !playing || compiled.beatTimings.length === 0) {
+    if (!playing || compiled.beatTimings.length === 0) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setActiveBeat(null);
+      onActiveBarChange?.(null);
       return;
     }
 
@@ -223,6 +221,7 @@ export default function PlayerMetronome({
       const offsetMs = startOffsetMs + beat.offsetMs;
       if (offsetMs <= 0 && offsetMs + beat.durationMs > 0) {
         setActiveBeat(beat);
+        onActiveBarChange?.(beat.bar);
         continue;
       }
       if (offsetMs < 0) {
@@ -231,6 +230,7 @@ export default function PlayerMetronome({
       timeoutHandles.push(
         setTimeout(() => {
           setActiveBeat(beat);
+          onActiveBarChange?.(beat.bar);
         }, offsetMs),
       );
     }
@@ -240,14 +240,15 @@ export default function PlayerMetronome({
         clearTimeout(handle);
       });
       setActiveBeat(null);
+      onActiveBarChange?.(null);
     };
-  }, [compiled.beatTimings, lastPlayTimestamp, playing, showMetronome]);
+  }, [compiled.beatTimings, lastPlayTimestamp, onActiveBarChange, playing]);
 
   if (!showMetronome || !structure || structure.totalBars <= 0) {
     return null;
   }
 
-  const idleBar = resolveStartBar(structure, lastPlaySectionPosition);
+  const idleBar = resolveStartBar(structure, lastPlayBar);
   const idleMeter = getMeterAtBar(idleBar, structure.meterChanges);
   const idleBpm = evaluateBpmAt(
     idleBar,

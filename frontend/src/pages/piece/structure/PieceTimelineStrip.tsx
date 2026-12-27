@@ -36,7 +36,9 @@ interface PieceTimelineStripProps {
   pieceId: string;
   structure: PieceStructureDto;
   canEdit: boolean;
+  activeBar?: number | null;
   activeSectionId?: string;
+  onBarClick?: (bar: number) => void;
   onSectionClick?: (sectionPosition: number) => void;
 }
 
@@ -57,7 +59,9 @@ export default function PieceTimelineStrip({
   pieceId,
   structure,
   canEdit,
+  activeBar,
   activeSectionId,
+  onBarClick,
   onSectionClick,
 }: Readonly<PieceTimelineStripProps>) {
   const [dragStartBar, setDragStartBar] = useState<number | null>(null);
@@ -279,7 +283,12 @@ export default function PieceTimelineStrip({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-medium text-muted-foreground">
             Timeline ({totalBars} bars)
-            {canEdit && " · Click or drag bars to add events"}
+            {activeBar ? ` · Bar ${activeBar}` : ""}
+            {canEdit
+              ? " · Click or drag bars to add events"
+              : onBarClick
+                ? " · Click a bar to jump"
+                : ""}
           </span>
           {canEdit && selectionRange && !isDragging && (
             <div className="flex flex-wrap items-center gap-1">
@@ -440,7 +449,22 @@ export default function PieceTimelineStrip({
             setIsDragging(false);
           }}
         >
-          <div style={{ width: `${totalWidth}px` }} className="space-y-1">
+          <div
+            style={{ width: `${totalWidth}px` }}
+            className="relative space-y-1"
+          >
+            {activeBar != null && activeBar >= 1 && activeBar <= totalBars && (
+              <div
+                aria-hidden="true"
+                data-active-bar-indicator={activeBar}
+                style={{
+                  left: `${(activeBar - 1) * BAR_WIDTH_PX}px`,
+                  width: `${BAR_WIDTH_PX}px`,
+                }}
+                className="pointer-events-none absolute top-0 bottom-0 z-10 border-l-2 border-primary bg-primary/10"
+              />
+            )}
+
             {/* Bar ruler */}
             <div className="flex border-b border-border/60">
               {Array.from({ length: totalBars }, (_, idx) => {
@@ -449,6 +473,7 @@ export default function PieceTimelineStrip({
                   selectionRange !== null &&
                   bar >= selectionRange.start &&
                   bar <= selectionRange.end;
+                const isActiveBar = activeBar === bar;
                 const hasPause = structure.pauseRules.some(
                   (p) => p.afterBar === bar,
                 );
@@ -468,12 +493,21 @@ export default function PieceTimelineStrip({
                         setDragEndBar(bar);
                       }
                     }}
+                    onClick={
+                      !canEdit && onBarClick
+                        ? () => {
+                            onBarClick(bar);
+                          }
+                        : undefined
+                    }
                     className={`relative flex h-5 shrink-0 items-center justify-center border-r border-border/40 text-[10px] ${
-                      canEdit ? "cursor-pointer" : ""
+                      canEdit || onBarClick ? "cursor-pointer" : ""
                     } ${
-                      isSelected
-                        ? "bg-primary/20 font-semibold text-foreground"
-                        : "text-muted-foreground hover:bg-muted/60"
+                      isActiveBar
+                        ? "bg-primary font-semibold text-primary-foreground"
+                        : isSelected
+                          ? "bg-primary/20 font-semibold text-foreground"
+                          : "text-muted-foreground hover:bg-muted/60"
                     }`}
                   >
                     {bar}

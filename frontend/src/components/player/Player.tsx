@@ -21,15 +21,15 @@ interface PlayerProps {
     tempoMultiplier: number;
     countIn: boolean;
     lastPlayTimestamp?: string | null;
-    lastPlaySectionPosition?: number | null;
+    lastPlayBar?: number | null;
   };
   showControls: boolean;
   allowFullScreen: boolean;
   onPlay: () => void;
-  onPause: (sectionPosition?: number) => void;
+  onPause: (bar?: number) => void;
   onTempoMultiplierChange: (nextTempoMultiplier: number) => void;
   onCountInChange: (nextCountIn: boolean) => void;
-  onSectionChange: (nextSectionPosition: number) => void;
+  onBarChange: (nextBar: number) => void;
 }
 
 export default function Player({
@@ -41,24 +41,43 @@ export default function Player({
   onPause,
   onTempoMultiplierChange,
   onCountInChange,
-  onSectionChange,
+  onBarChange,
 }: Readonly<PlayerProps>) {
   const [sectionStateOverride, setSectionStateOverride] =
     useState<PlayerSectionState | null>(null);
+  const [activeBarOverride, setActiveBarOverride] = useState<number | null>(
+    null,
+  );
   const [isFullScreen, setIsFullScreen] = useState(false);
   const showTimeline = useMainStore((s) => s.showTimeline);
 
   const sortedSections = useSorted(piece.structure.sections);
-  const currentSectionPosition =
-    sectionStateOverride?.sectionPosition ??
-    playbackState.lastPlaySectionPosition ??
-    0;
-  const currentSection = sortedSections.find(
-    (section) => section.position === currentSectionPosition,
-  );
+  const baseBar =
+    playbackState.lastPlayBar && playbackState.lastPlayBar >= 1
+      ? playbackState.lastPlayBar
+      : 1;
+  const currentBar = activeBarOverride ?? baseBar;
+
+  const currentSection =
+    sectionStateOverride !== null
+      ? sortedSections.find(
+          (section) =>
+            section.position === sectionStateOverride.sectionPosition,
+        )
+      : sortedSections.find(
+          (section) =>
+            currentBar >= section.startBar && currentBar <= section.endBar,
+        );
 
   const handleManualPause = () => {
-    onPause(currentSectionPosition);
+    onPause(currentBar);
+  };
+
+  const handleSectionChange = (nextSectionPosition: number) => {
+    const targetSection = sortedSections.find(
+      (section) => section.position === nextSectionPosition,
+    );
+    onBarChange(targetSection ? targetSection.startBar : 1);
   };
 
   const handleToggleFullscreen = () => {
@@ -90,6 +109,7 @@ export default function Player({
     if (!playbackState.playing) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setSectionStateOverride(null);
+      setActiveBarOverride(null);
     }
   }, [playbackState.playing]);
 
@@ -111,11 +131,12 @@ export default function Player({
         <PlayerMetronome
           playing={playbackState.playing}
           lastPlayTimestamp={playbackState.lastPlayTimestamp}
-          lastPlaySectionPosition={playbackState.lastPlaySectionPosition}
+          lastPlayBar={playbackState.lastPlayBar}
           tempoMultiplier={playbackState.tempoMultiplier}
           countIn={playbackState.countIn}
           structure={piece.structure}
           onSectionStateChange={setSectionStateOverride}
+          onActiveBarChange={setActiveBarOverride}
           onPlaybackEnded={onPause}
         />
 
@@ -130,7 +151,7 @@ export default function Player({
           onPause={handleManualPause}
           onTempoMultiplierChange={onTempoMultiplierChange}
           onCountInChange={onCountInChange}
-          onSectionChange={onSectionChange}
+          onSectionChange={handleSectionChange}
           onFullscreenToggle={handleToggleFullscreen}
           isFullScreen={isFullScreen}
           allowFullScreen={allowFullScreen}
@@ -141,8 +162,10 @@ export default function Player({
             pieceId={piece.id}
             structure={piece.structure}
             canEdit={false}
+            activeBar={currentBar}
             activeSectionId={currentSection?.id}
-            onSectionClick={showControls ? onSectionChange : undefined}
+            onBarClick={showControls ? onBarChange : undefined}
+            onSectionClick={showControls ? handleSectionChange : undefined}
           />
         )}
       </CardContent>

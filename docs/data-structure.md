@@ -63,7 +63,7 @@ erDiagram
         boolean is_public
         boolean is_discoverable
         boolean playing
-        int last_play_section_position
+        int last_play_bar
         datetime last_play_timestamp
         float tempo_multiplier
         boolean count_in

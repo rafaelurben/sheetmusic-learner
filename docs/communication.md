@@ -237,7 +237,7 @@ users.
       ```json5
       {
         "playing": true,
-        "lastPlaySectionPosition": 5,
+        "lastPlayBar": 5,
         "lastPlayTimestamp": "2026-06-20T12:45:00Z",
         "tempoMultiplier": 1.0,
         "countIn": true
@@ -341,8 +341,8 @@ Application destinations are used for sending messages from clients to the serve
 | `/app/room.{id}/permission/update`   | Update a user permission on the room (owner action)         | User id, permission type             |
 | `/app/room.{id}/permission/remove`   | Remove a user permission from the room (owner action)       | User id                              |
 | `/app/room.{id}/control/play`        | Start playback in the room (editor/owner action)            |                                      |
-| `/app/room.{id}/control/pause`       | Pause playback in the room (editor/owner action)            | Optional section position            |
-| `/app/room.{id}/control/position`    | Change current position / select page (editor/owner action) | Current position                     |
+| `/app/room.{id}/control/pause`       | Pause playback in the room (editor/owner action)            | Optional bar number                  |
+| `/app/room.{id}/control/position`    | Change current bar position (editor/owner action)           | Bar number                           |
 | `/app/room.{id}/control/config`      | Update playback configuration while paused (editor/owner)   | Tempo multiplier, count in           |
 | `/app/room.{id}/chat`                | Send a chat message to a room (any user with read access)   | Message                              |
 

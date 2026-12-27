@@ -207,4 +207,32 @@ describe("PieceTimelineStrip", () => {
       denominator: 4,
     });
   });
+
+  it("highlights activeBar and jumps to clicked bar in player mode", () => {
+    const onBarClick = vi.fn();
+
+    act(() => {
+      root.render(
+        <PieceTimelineStrip
+          pieceId="piece-1"
+          structure={sampleStructure}
+          canEdit={false}
+          activeBar={3}
+          onBarClick={onBarClick}
+        />,
+      );
+    });
+
+    expect(container.textContent).toContain("Bar 3");
+    expect(
+      container.querySelector('[data-active-bar-indicator="3"]'),
+    ).not.toBeNull();
+
+    const bar6 = container.querySelector<HTMLElement>('[data-bar="6"]');
+    act(() => {
+      bar6?.click();
+    });
+
+    expect(onBarClick).toHaveBeenCalledWith(6);
+  });
 });

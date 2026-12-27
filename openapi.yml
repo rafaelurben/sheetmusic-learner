@@ -983,10 +983,11 @@ components:
         playing:
           type: boolean
           default: false
-        lastPlaySectionPosition:
+        lastPlayBar:
           type:
             - integer
             - 'null'
+          minimum: 0
         lastPlayTimestamp:
           type:
             - string

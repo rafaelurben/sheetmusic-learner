@@ -29,3 +29,5 @@ databaseChangeLog:
       file: db/changelog/2026-12-26-01-piece-structures.yaml
   - include:
       file: db/changelog/2026-12-26-02-drop-legacy-sections.yaml
+  - include:
+      file: db/changelog/2026-12-27-01-room-last-play-bar.yaml

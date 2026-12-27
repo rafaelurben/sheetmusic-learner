@@ -17,14 +17,14 @@ export default function RoomScoreSheetPanel({
   piece,
   canEditRoom,
 }: Readonly<RoomScoreSheetPanelProps>) {
-  const publishSectionPosition = useCallback(
-    (nextSectionPosition: number) => {
+  const publishBarPosition = useCallback(
+    (nextBar: number) => {
       if (!canEditRoom) {
         return;
       }
 
       stompPublishingService.roomControlPosition(room.id, {
-        currentSectionPosition: nextSectionPosition,
+        bar: nextBar,
       });
     },
     [canEditRoom, room.id],
@@ -65,13 +65,13 @@ export default function RoomScoreSheetPanel({
   }, [room.id, canEditRoom]);
 
   const publishPause = useCallback(
-    (sectionPosition?: number) => {
+    (bar?: number) => {
       if (!canEditRoom) {
         return;
       }
 
       stompPublishingService.roomControlPause(room.id, {
-        sectionPosition: sectionPosition ?? undefined,
+        bar: bar ?? undefined,
       });
     },
     [room.id, canEditRoom],
@@ -85,7 +85,7 @@ export default function RoomScoreSheetPanel({
         tempoMultiplier: room.tempoMultiplier,
         countIn: room.countIn,
         lastPlayTimestamp: room.lastPlayTimestamp,
-        lastPlaySectionPosition: room.lastPlaySectionPosition,
+        lastPlayBar: room.lastPlayBar,
       }}
       showControls={canEditRoom}
       allowFullScreen={true}
@@ -93,7 +93,7 @@ export default function RoomScoreSheetPanel({
       onPause={publishPause}
       onTempoMultiplierChange={publishPlaybackConfig}
       onCountInChange={publishCountIn}
-      onSectionChange={publishSectionPosition}
+      onBarChange={publishBarPosition}
     />
   );
 }

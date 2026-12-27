@@ -332,7 +332,7 @@ class RoomServiceTest extends BaseSpringBootTest {
                 .isPublic(true)
                 .isDiscoverable(false)
                 .playing(true)
-                .lastPlaySectionPosition(0)
+                .lastPlayBar(0)
                 .roomUsers(List.of())
                 .build());
     persistRoomPermission(room, owner, PermissionType.OWNER);
@@ -344,7 +344,7 @@ class RoomServiceTest extends BaseSpringBootTest {
             RoomPlaybackStateChangedEvent.class,
             payload -> {
               assertEquals(false, payload.playing());
-              assertEquals(3, payload.lastPlaySectionPosition());
+              assertEquals(3, payload.lastPlayBar());
             });
   }
 
@@ -358,7 +358,7 @@ class RoomServiceTest extends BaseSpringBootTest {
                 .isPublic(true)
                 .isDiscoverable(false)
                 .playing(true)
-                .lastPlaySectionPosition(2)
+                .lastPlayBar(2)
                 .roomUsers(List.of())
                 .build());
     persistRoomPermission(room, owner, PermissionType.OWNER);
@@ -370,7 +370,7 @@ class RoomServiceTest extends BaseSpringBootTest {
             RoomPlaybackStateChangedEvent.class,
             payload -> {
               assertEquals(false, payload.playing());
-              assertEquals(2, payload.lastPlaySectionPosition());
+              assertEquals(2, payload.lastPlayBar());
             });
   }
 

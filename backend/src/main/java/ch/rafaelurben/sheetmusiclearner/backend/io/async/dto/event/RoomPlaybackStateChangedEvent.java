@@ -6,7 +6,7 @@ import java.time.Instant;
 
 public record RoomPlaybackStateChangedEvent(
     boolean playing,
-    Integer lastPlaySectionPosition,
+    Integer lastPlayBar,
     Instant lastPlayTimestamp,
     float tempoMultiplier,
     boolean countIn) {
@@ -16,7 +16,7 @@ public record RoomPlaybackStateChangedEvent(
   public static RoomPlaybackStateChangedEvent fromRoom(Room room) {
     return new RoomPlaybackStateChangedEvent(
         room.getPlaying(),
-        room.getLastPlaySectionPosition(),
+        room.getLastPlayBar(),
         room.getLastPlayTimestamp(),
         room.getTempoMultiplier(),
         room.isCountIn());

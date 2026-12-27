@@ -48,7 +48,7 @@ export interface CompiledPlaybackTimeline {
   sectionTimings: PlayerSectionTiming[];
   countInDurationMs: number;
   totalDurationMs: number;
-  nextSectionPosition?: number;
+  nextBar?: number;
 }
 
 export function getMeterAtBar(
@@ -315,34 +315,20 @@ function findSectionForBar(
 
 export function resolveStartBar(
   structure: PieceStructureDto,
-  lastPlaySectionPosition?: number | null,
+  lastPlayBar?: number | null,
 ): number {
-  const sortedSections = [...structure.sections].sort(
-    (a, b) => a.position - b.position,
-  );
-  if (sortedSections.length === 0) {
+  if (structure.totalBars <= 0) {
     return 1;
   }
-  if (typeof lastPlaySectionPosition === "number") {
-    const byPos = sortedSections.find(
-      (s) => s.position === lastPlaySectionPosition,
-    );
-    if (byPos) {
-      return byPos.startBar;
-    }
-    if (
-      lastPlaySectionPosition >= 0 &&
-      lastPlaySectionPosition < sortedSections.length
-    ) {
-      return sortedSections[lastPlaySectionPosition].startBar;
-    }
+  if (typeof lastPlayBar === "number" && lastPlayBar >= 1) {
+    return Math.min(structure.totalBars, Math.floor(lastPlayBar));
   }
-  return sortedSections[0].startBar;
+  return 1;
 }
 
 export function compilePlaybackTimeline(
   structure: PieceStructureDto | undefined,
-  lastPlaySectionPosition?: number | null,
+  lastPlayBar?: number | null,
   tempoMultiplier = 1,
   countIn = false,
 ): CompiledPlaybackTimeline {
@@ -353,14 +339,14 @@ export function compilePlaybackTimeline(
       sectionTimings: [],
       countInDurationMs: 0,
       totalDurationMs: 0,
-      nextSectionPosition: undefined,
+      nextBar: undefined,
     };
   }
 
   const sortedSections = [...structure.sections].sort(
     (a, b) => a.position - b.position,
   );
-  const startBar = resolveStartBar(structure, lastPlaySectionPosition);
+  const startBar = resolveStartBar(structure, lastPlayBar);
   const { bars, stoppedAfterBar } = unrollPlaybackBars(structure, startBar);
 
   if (bars.length === 0) {
@@ -370,7 +356,7 @@ export function compilePlaybackTimeline(
       sectionTimings: [],
       countInDurationMs: 0,
       totalDurationMs: 0,
-      nextSectionPosition: undefined,
+      nextBar: undefined,
     };
   }
 
@@ -508,13 +494,10 @@ export function compilePlaybackTimeline(
   }
   flushSectionRun();
 
-  let nextSectionPosition: number | undefined;
-  if (stoppedAfterBar !== undefined) {
-    const nextSection = sortedSections.find(
-      (s) => s.startBar > stoppedAfterBar,
-    );
-    nextSectionPosition = nextSection?.position;
-  }
+  const nextBar =
+    stoppedAfterBar !== undefined && stoppedAfterBar < structure.totalBars
+      ? stoppedAfterBar + 1
+      : undefined;
 
   return {
     playlist,
@@ -522,7 +505,7 @@ export function compilePlaybackTimeline(
     sectionTimings,
     countInDurationMs,
     totalDurationMs: currentOffsetMs - countInDurationMs,
-    nextSectionPosition,
+    nextBar,
   };
 }
 
