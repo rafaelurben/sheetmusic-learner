@@ -177,6 +177,16 @@ public class PieceStructureCommandServiceImpl implements PieceStructureCommandSe
       if (rr.getEndBar() >= atBar) {
         rr.setEndBar(rr.getEndBar() + count);
       }
+      if (rr.getVoltas() != null) {
+        for (Volta v : rr.getVoltas()) {
+          if (v.getStartBar() >= atBar) {
+            v.setStartBar(v.getStartBar() + count);
+          }
+          if (v.getEndBar() >= atBar) {
+            v.setEndBar(v.getEndBar() + count);
+          }
+        }
+      }
     }
     for (PauseRule pr : doc.getPauseRules()) {
       if (pr.getAfterBar() >= atBar) {
@@ -311,6 +321,30 @@ public class PieceStructureCommandServiceImpl implements PieceStructureCommandSe
         } else {
           rr.setStartBar(newStart);
           rr.setEndBar(newEnd);
+          if (rr.getVoltas() != null) {
+            Iterator<Volta> vIt = rr.getVoltas().iterator();
+            while (vIt.hasNext()) {
+              Volta v = vIt.next();
+              if (v.getStartBar() >= startDel && v.getEndBar() <= endDel) {
+                vIt.remove();
+              } else {
+                int vStart =
+                    v.getStartBar() > endDel
+                        ? v.getStartBar() - count
+                        : Math.min(v.getStartBar(), startDel);
+                int vEnd =
+                    v.getEndBar() > endDel
+                        ? v.getEndBar() - count
+                        : Math.min(v.getEndBar(), startDel - 1);
+                if (vStart > vEnd) {
+                  vIt.remove();
+                } else {
+                  v.setStartBar(vStart);
+                  v.setEndBar(vEnd);
+                }
+              }
+            }
+          }
         }
       }
     }
@@ -487,6 +521,22 @@ public class PieceStructureCommandServiceImpl implements PieceStructureCommandSe
       throw new BadRequestException("startBar, endBar, and repeatCount are required");
     }
     UUID id = p.id() != null ? p.id() : UUID.randomUUID();
+    List<Volta> normalizedVoltas = new ArrayList<>();
+    if (p.voltas() != null) {
+      for (Volta v : p.voltas()) {
+        List<Integer> sortedPasses =
+            v.getPasses() != null
+                ? new ArrayList<>(v.getPasses().stream().sorted().toList())
+                : new ArrayList<>();
+        normalizedVoltas.add(
+            Volta.builder()
+                .id(v.getId() != null ? v.getId() : UUID.randomUUID())
+                .passes(sortedPasses)
+                .startBar(v.getStartBar())
+                .endBar(v.getEndBar())
+                .build());
+      }
+    }
     doc.getRepeatRules().removeIf(rr -> id.equals(rr.getId()));
     doc.getRepeatRules()
         .add(
@@ -495,7 +545,7 @@ public class PieceStructureCommandServiceImpl implements PieceStructureCommandSe
                 .startBar(p.startBar())
                 .endBar(p.endBar())
                 .repeatCount(p.repeatCount())
-                .voltas(p.voltas() != null ? new ArrayList<>(p.voltas()) : new ArrayList<>())
+                .voltas(normalizedVoltas)
                 .build());
   }
 
@@ -546,6 +596,11 @@ public class PieceStructureCommandServiceImpl implements PieceStructureCommandSe
         .sort(
             Comparator.comparingInt(RepeatRule::getStartBar)
                 .thenComparing(Comparator.comparingInt(RepeatRule::getEndBar).reversed()));
+    for (RepeatRule rr : doc.getRepeatRules()) {
+      if (rr.getVoltas() != null) {
+        rr.getVoltas().sort(Comparator.comparingInt(Volta::getStartBar));
+      }
+    }
     doc.getPauseRules()
         .sort(
             Comparator.comparingInt(PauseRule::getAfterBar)

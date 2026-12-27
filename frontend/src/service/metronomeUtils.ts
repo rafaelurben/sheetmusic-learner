@@ -10,6 +10,7 @@ import type {
   SectionDto,
   TempoCurve,
   TempoEventDto,
+  VoltaDto,
 } from "@/api/generated/openapi";
 import type { PlayerPlaylistItem } from "@/interfaces/player/playerPlaylistItem.ts";
 import type { PlayerSectionTiming } from "@/interfaces/player/playerSectionTiming.ts";
@@ -199,17 +200,28 @@ function shouldPauseAfterBar(
   );
 }
 
+function shouldPlayBarOnPass(
+  bar: number,
+  passNumber: number,
+  voltas?: VoltaDto[],
+): boolean {
+  if (!voltas || voltas.length === 0) {
+    return true;
+  }
+  const matchingVolta = voltas.find(
+    (v) => bar >= v.startBar && bar <= v.endBar,
+  );
+  if (!matchingVolta) {
+    return true;
+  }
+  return matchingVolta.passes.includes(passNumber);
+}
+
 export function unrollPlaybackBars(
   structure: PieceStructureDto,
   startBar = 1,
 ): { bars: UnrolledBar[]; stoppedAfterBar?: number } {
   const repeatRules = structure.repeatRules;
-  for (const rule of repeatRules) {
-    if (rule.voltas && rule.voltas.length > 0) {
-      throw new Error("NOT_IMPLEMENTED: Voltas are not implemented yet");
-    }
-  }
-
   if (structure.totalBars <= 0 || startBar > structure.totalBars) {
     return { bars: [] };
   }
@@ -245,8 +257,10 @@ export function unrollPlaybackBars(
     toBar: number,
     passIndex: number,
     passCount: number,
+    activeVoltas?: VoltaDto[],
     parentRepeatId?: string,
   ): boolean => {
+    const passNumber = passIndex + 1;
     const childRepeats = findOuterRepeatsInRange(
       fromBar,
       toBar,
@@ -256,6 +270,9 @@ export function unrollPlaybackBars(
 
     for (const repeat of childRepeats) {
       for (let bar = cursor; bar < repeat.startBar; bar++) {
+        if (!shouldPlayBarOnPass(bar, passNumber, activeVoltas)) {
+          continue;
+        }
         bars.push({
           bar,
           passIndex,
@@ -268,23 +285,29 @@ export function unrollPlaybackBars(
         }
       }
 
-      const count = Math.max(2, repeat.repeatCount);
-      for (let p = 0; p < count; p++) {
-        const stopped = emitRange(
-          repeat.startBar,
-          repeat.endBar,
-          p,
-          count,
-          repeat.id,
-        );
-        if (stopped) {
-          return true;
+      if (shouldPlayBarOnPass(repeat.startBar, passNumber, activeVoltas)) {
+        const count = Math.max(2, repeat.repeatCount);
+        for (let p = 0; p < count; p++) {
+          const stopped = emitRange(
+            repeat.startBar,
+            repeat.endBar,
+            p,
+            count,
+            repeat.voltas,
+            repeat.id,
+          );
+          if (stopped) {
+            return true;
+          }
         }
       }
       cursor = repeat.endBar + 1;
     }
 
     for (let bar = cursor; bar <= toBar; bar++) {
+      if (!shouldPlayBarOnPass(bar, passNumber, activeVoltas)) {
+        continue;
+      }
       bars.push({
         bar,
         passIndex,
@@ -300,8 +323,48 @@ export function unrollPlaybackBars(
     return false;
   };
 
-  // If starting mid-repeat, play to the end of enclosing repeats on their first pass
-  emitRange(Math.max(1, startBar), structure.totalBars, 0, 1);
+  const clampedStart = Math.max(1, startBar);
+
+  // If starting mid-repeat (e.g. inside a 2nd ending volta), start on the matching pass
+  const enclosingRepeats = repeatRules
+    .filter((r) => r.startBar < clampedStart && clampedStart <= r.endBar)
+    .sort((a, b) => a.startBar - b.startBar || b.endBar - a.endBar);
+
+  if (enclosingRepeats.length > 0) {
+    const outer = enclosingRepeats[0];
+    const matchingVolta = outer.voltas?.find(
+      (v) => clampedStart >= v.startBar && clampedStart <= v.endBar,
+    );
+    const initialPassIndex =
+      matchingVolta && matchingVolta.passes.length > 0
+        ? Math.max(0, Math.min(...matchingVolta.passes) - 1)
+        : 0;
+    const count = Math.max(2, outer.repeatCount);
+
+    let stopped = emitRange(
+      clampedStart,
+      outer.endBar,
+      initialPassIndex,
+      count,
+      outer.voltas,
+      outer.id,
+    );
+    for (let p = initialPassIndex + 1; p < count && !stopped; p++) {
+      stopped = emitRange(
+        outer.startBar,
+        outer.endBar,
+        p,
+        count,
+        outer.voltas,
+        outer.id,
+      );
+    }
+    if (!stopped && outer.endBar < structure.totalBars) {
+      emitRange(outer.endBar + 1, structure.totalBars, 0, 1);
+    }
+  } else {
+    emitRange(clampedStart, structure.totalBars, 0, 1);
+  }
 
   return { bars, stoppedAfterBar };
 }

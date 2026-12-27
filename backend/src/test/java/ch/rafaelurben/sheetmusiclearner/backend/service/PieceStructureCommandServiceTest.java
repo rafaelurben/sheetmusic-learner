@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import ch.rafaelurben.sheetmusiclearner.backend.api.dto.*;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.BadRequestException;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.InsufficientPermissionException;
-import ch.rafaelurben.sheetmusiclearner.backend.exceptions.NotImplementedException;
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.GeneralPieceNowAvailableEvent;
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.PieceStructureUpdatedEvent;
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.PieceStructureCommandRequestDto;
@@ -197,35 +196,71 @@ class PieceStructureCommandServiceTest extends BaseSpringBootTest {
             owner, piece.getId(), new UpsertRepeatRule(2, null, 5, 8, 3, List.of()));
     assertEquals(2, v3.getRepeatRules().size());
 
-    getMessageAsserter()
-        .assertSend(
-            Destinations.topicPiece(piece.getId()), 3, PieceStructureUpdatedEvent.class, e -> {});
+    // Valid 1st / 2nd ending voltas on bars [13..16]
+    PieceStructureDto v4 =
+        commandService.applyCommand(
+            owner,
+            piece.getId(),
+            new UpsertRepeatRule(
+                3,
+                null,
+                13,
+                16,
+                2,
+                List.of(
+                    Volta.builder().passes(List.of(1)).startBar(15).endBar(15).build(),
+                    Volta.builder().passes(List.of(2)).startBar(16).endBar(16).build())));
+    assertEquals(3, v4.getRepeatRules().size());
+    RepeatRuleDto voltaRepeat = v4.getRepeatRules().getLast();
+    assertEquals(2, voltaRepeat.getVoltas().size());
+    assertNotNull(voltaRepeat.getVoltas().get(0).getId());
+    assertEquals(List.of(1), voltaRepeat.getVoltas().get(0).getPasses());
+    assertEquals(List.of(2), voltaRepeat.getVoltas().get(1).getPasses());
 
+    // Overlapping voltas rejected
     assertThrows(
         BadRequestException.class,
-        () ->
-            commandService.applyCommand(
-                owner, piece.getId(), new UpsertRepeatRule(3, null, 7, 14, 2, List.of())));
-
-    assertThrows(
-        NotImplementedException.class,
         () ->
             commandService.applyCommand(
                 owner,
                 piece.getId(),
                 new UpsertRepeatRule(
-                    3,
-                    null,
+                    4,
+                    voltaRepeat.getId(),
                     13,
                     16,
                     2,
                     List.of(
-                        Volta.builder()
-                            .id(UUID.randomUUID())
-                            .passes(List.of(1))
-                            .startBar(15)
-                            .endBar(15)
-                            .build()))));
+                        Volta.builder().passes(List.of(1)).startBar(14).endBar(15).build(),
+                        Volta.builder().passes(List.of(2)).startBar(15).endBar(16).build()))));
+
+    // Duplicate pass across voltas rejected
+    assertThrows(
+        BadRequestException.class,
+        () ->
+            commandService.applyCommand(
+                owner,
+                piece.getId(),
+                new UpsertRepeatRule(
+                    4,
+                    voltaRepeat.getId(),
+                    13,
+                    16,
+                    2,
+                    List.of(
+                        Volta.builder().passes(List.of(1)).startBar(14).endBar(14).build(),
+                        Volta.builder().passes(List.of(1)).startBar(16).endBar(16).build()))));
+
+    // Inserting 2 bars at bar 14 shifts voltas +2
+    PieceStructureDto v5 =
+        commandService.applyCommand(owner, piece.getId(), new InsertBars(4, 14, 2));
+    RepeatRuleDto shiftedRepeat = v5.getRepeatRules().getLast();
+    assertEquals(17, shiftedRepeat.getVoltas().get(0).getStartBar());
+    assertEquals(18, shiftedRepeat.getVoltas().get(1).getStartBar());
+
+    getMessageAsserter()
+        .assertSend(
+            Destinations.topicPiece(piece.getId()), 5, PieceStructureUpdatedEvent.class, e -> {});
   }
 
   @Test

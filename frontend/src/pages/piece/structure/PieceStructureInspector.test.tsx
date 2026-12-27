@@ -285,4 +285,62 @@ describe("PieceStructureInspector", () => {
       }),
     );
   });
+
+  it("adds a volta ending when creating a repeat rule", () => {
+    const spy = vi
+      .spyOn(stompPublishingService, "pieceStructureCommand")
+      .mockImplementation(() => undefined);
+
+    const piece = createTestPiece();
+    act(() => {
+      root.render(
+        <PieceStructureInspector
+          pieceId={piece.id}
+          structure={piece.structure}
+          canEdit={true}
+        />,
+      );
+    });
+
+    enableEditMode(container);
+
+    const repeatsTab = findButtonByText(container, /Repeats/i);
+    act(() => {
+      repeatsTab?.click();
+    });
+
+    const addRepeatRangeBtn = findButtonByText(container, /Add repeat range/i);
+    act(() => {
+      addRepeatRangeBtn?.click();
+    });
+
+    const addEndingBtn = findButtonByText(container, /Add ending/i);
+    expect(addEndingBtn).toBeDefined();
+    act(() => {
+      addEndingBtn?.click();
+    });
+
+    const saveRepeatBtn = findButtonByText(container, /Add repeat$/i);
+    act(() => {
+      saveRepeatBtn?.click();
+    });
+
+    expect(spy).toHaveBeenCalledWith(
+      "piece-1",
+      expect.objectContaining({
+        expectedVersion: 2,
+        commandType: "UPSERT_REPEAT_RULE",
+        startBar: 1,
+        endBar: 8,
+        repeatCount: 2,
+        voltas: [
+          expect.objectContaining({
+            passes: [1],
+            startBar: 8,
+            endBar: 8,
+          }) as Record<string, unknown>,
+        ],
+      }),
+    );
+  });
 });

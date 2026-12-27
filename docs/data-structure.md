@@ -115,8 +115,8 @@ optimistic locking, `structure` `JSONB`):
   `(startBar, startBeat)` to `(endBar, endBeat)`) supporting fixed curve templates (`LINEAR`, `EASE_IN`, `EASE_OUT`,
   `EASE_IN_OUT`, `EXPONENTIAL`) for *accelerandi* and *ritardandi*, including mid-bar start/end positions.
 - **`repeatRules`**: repeat spans `[startBar, endBar]` with `repeatCount >= 2` (disjoint or strictly nested), independent
-  of visual section boundaries. Each repeat rule also includes a `voltas` list (`passes`, `startBar`, `endBar`) for
-  1st/2nd/nth endings (planned in the schema; currently `NOT_IMPLEMENTED` when non-empty).
+  of visual section boundaries. Each repeat rule supports optional `voltas` (`passes`, `startBar`, `endBar`) for
+  1st/2nd/nth endings.
 - **`pauseRules`**: playback pause points placed after a given bar (`afterBar`, optional `onPass`).
 - **`sections`**: visual score-sheet highlight regions and navigation markers (`position`, `name`, `startBar`, `endBar`,
   `scoreSheetId`, `posX1..posY2`).

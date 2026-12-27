@@ -8,9 +8,9 @@ The metronome logic is run entirely on the frontend and is based on a start time
 of `meterChanges`, `tempoEvents`, `repeatRules`, `pauseRules`, and visual `sections`) into a flat beat playlist and
 section-highlight timing schedule:
 
-- **Repeat & pause unrolling (`unrollPlaybackBars`)**: expands disjoint and strictly nested `repeatRules` starting from
-  the selected section's `startBar`, stopping immediately after any matching `pauseRule` (`afterBar`, optional `onPass`).
-  Volta brackets are reserved in the schema and currently guarded as `NOT_IMPLEMENTED`.
+- **Repeat, volta & pause unrolling (`unrollPlaybackBars`)**: expands disjoint and strictly nested `repeatRules`
+  (including optional 1st/2nd/nth ending `voltas`) starting from `lastPlayBar`, stopping immediately after any matching
+  `pauseRule` (`afterBar`, optional `onPass`).
 - **Step & gradual tempo evaluation (`evaluateBpmAt`)**: supports constant step changes (`SET`) and gradual
   *accelerandi* / *ritardandi* (`RAMP`) starting or ending at any bar and fractional beat. For ramps, each beat's BPM is
   sampled at the beat midpoint ($u = (i + 0.5) / B$) using the selected `TempoCurve` template (`LINEAR`, `EASE_IN`,
