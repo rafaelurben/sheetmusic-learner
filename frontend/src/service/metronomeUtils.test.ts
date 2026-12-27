@@ -90,20 +90,68 @@ describe("metronomeUtils", () => {
     expect(stoppedAfterBar).toBe(4);
   });
 
-  it("throws NOT_IMPLEMENTED when a repeat rule contains voltas", () => {
+  it("unrolls 1st and 2nd ending voltas correctly", () => {
     const structure = createBaseStructure({
+      totalBars: 8,
       repeatRules: [
         {
           id: "r1",
           startBar: 1,
-          endBar: 4,
+          endBar: 6,
           repeatCount: 2,
-          voltas: [{ id: "v1", passes: [1], startBar: 4, endBar: 4 }],
+          voltas: [
+            { id: "v1", passes: [1], startBar: 3, endBar: 4 },
+            { id: "v2", passes: [2], startBar: 5, endBar: 6 },
+          ],
         },
       ],
     });
 
-    expect(() => unrollPlaybackBars(structure, 1)).toThrow(/NOT_IMPLEMENTED/);
+    const { bars } = unrollPlaybackBars(structure, 1);
+    expect(bars.map((b) => b.bar)).toEqual([1, 2, 3, 4, 1, 2, 5, 6, 7, 8]);
+  });
+
+  it("supports shared 1./2. endings, 1st-only skip, and mid-volta start", () => {
+    const sharedStructure = createBaseStructure({
+      totalBars: 6,
+      repeatRules: [
+        {
+          id: "r1",
+          startBar: 1,
+          endBar: 5,
+          repeatCount: 3,
+          voltas: [
+            { id: "v12", passes: [1, 2], startBar: 3, endBar: 3 },
+            { id: "v3", passes: [3], startBar: 4, endBar: 5 },
+          ],
+        },
+      ],
+    });
+    expect(
+      unrollPlaybackBars(sharedStructure, 1).bars.map((b) => b.bar),
+    ).toEqual([1, 2, 3, 1, 2, 3, 1, 2, 4, 5, 6]);
+
+    // Starting playback directly on bar 4 (inside 3rd ending) plays bars 4, 5, 6 without skipping
+    expect(
+      unrollPlaybackBars(sharedStructure, 4).bars.map((b) => b.bar),
+    ).toEqual([4, 5, 6]);
+
+    // 1st-ending-only skip
+    const skipStructure = createBaseStructure({
+      totalBars: 5,
+      repeatRules: [
+        {
+          id: "r2",
+          startBar: 1,
+          endBar: 4,
+          repeatCount: 2,
+          voltas: [{ id: "v1", passes: [1], startBar: 3, endBar: 4 }],
+        },
+      ],
+    });
+    expect(unrollPlaybackBars(skipStructure, 1).bars.map((b) => b.bar)).toEqual(
+      [1, 2, 3, 4, 1, 2, 5],
+    );
   });
 
   it("evaluates sub-bar non-linear accelerandi and inherits current BPM", () => {
