@@ -2,6 +2,7 @@
  * (C) 2026. - Rafael Urben
  */
 import {
+  ActivityIcon,
   ChevronFirstIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -67,6 +68,8 @@ export default function PlayerPlaybackControls({
 }: Readonly<PlayerPlaybackControlsProps>) {
   const showMetronome = useMainStore((s) => s.showMetronome);
   const setShowMetronome = useMainStore((s) => s.setShowMetronome);
+  const showTimeline = useMainStore((s) => s.showTimeline);
+  const setShowTimeline = useMainStore((s) => s.setShowTimeline);
   const sectionHighlightingEnabled = useMainStore(
     (s) => s.sectionHighlightingEnabled,
   );
@@ -286,6 +289,20 @@ export default function PlayerPlaybackControls({
                   id="display-section-highlighting"
                   checked={sectionHighlightingEnabled}
                   onCheckedChange={setSectionHighlightingEnabled}
+                />
+              </div>
+
+              <div className="flex items-center justify-between">
+                <Label
+                  className="text-sm font-medium flex items-center gap-2"
+                  htmlFor="display-show-timeline"
+                >
+                  <ActivityIcon size="1rem" /> Show timeline
+                </Label>
+                <Switch
+                  id="display-show-timeline"
+                  checked={showTimeline}
+                  onCheckedChange={setShowTimeline}
                 />
               </div>
             </div>

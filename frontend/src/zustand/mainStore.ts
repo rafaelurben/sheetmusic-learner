@@ -40,6 +40,7 @@ export interface MainStoreState {
   connected: boolean | null;
   audioContextReady: boolean;
   showMetronome: boolean;
+  showTimeline: boolean;
   sectionHighlightingEnabled: boolean;
   countIn: boolean;
   rooms: Record<string, RoomMetadataDto>;
@@ -51,6 +52,7 @@ export interface MainStoreState {
   setConnected: (value: boolean) => void;
   setAudioContextReady: (value: boolean) => void;
   setShowMetronome: (value: boolean) => void;
+  setShowTimeline: (value: boolean) => void;
   setSectionHighlightingEnabled: (value: boolean) => void;
   setCountIn: (value: boolean) => void;
   setCurrentUser: (user: UserDto) => void;
@@ -80,6 +82,7 @@ export const useMainStore = create<MainStoreState>((set) => ({
   connected: null,
   audioContextReady: false,
   showMetronome: false,
+  showTimeline: false,
   sectionHighlightingEnabled: true,
   countIn: true,
   currentUser: null,
@@ -91,6 +94,9 @@ export const useMainStore = create<MainStoreState>((set) => ({
   },
   setShowMetronome: (value) => {
     set({ showMetronome: value });
+  },
+  setShowTimeline: (value) => {
+    set({ showTimeline: value });
   },
   setSectionHighlightingEnabled: (value) => {
     set({ sectionHighlightingEnabled: value });

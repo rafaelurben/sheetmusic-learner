@@ -36,6 +36,8 @@ interface PieceTimelineStripProps {
   pieceId: string;
   structure: PieceStructureDto;
   canEdit: boolean;
+  activeSectionId?: string;
+  onSectionClick?: (sectionPosition: number) => void;
 }
 
 const BAR_WIDTH_PX = 28;
@@ -55,6 +57,8 @@ export default function PieceTimelineStrip({
   pieceId,
   structure,
   canEdit,
+  activeSectionId,
+  onSectionClick,
 }: Readonly<PieceTimelineStripProps>) {
   const [dragStartBar, setDragStartBar] = useState<number | null>(null);
   const [dragEndBar, setDragEndBar] = useState<number | null>(null);
@@ -487,19 +491,35 @@ export default function PieceTimelineStrip({
             {/* Sections track */}
             {structure.sections.length > 0 && (
               <div className="relative h-5">
-                {structure.sections.map((section) => (
-                  <div
-                    key={section.id}
-                    style={{
-                      left: `${(section.startBar - 1) * BAR_WIDTH_PX}px`,
-                      width: `${(section.endBar - section.startBar + 1) * BAR_WIDTH_PX - 2}px`,
-                    }}
-                    title={`${section.name} (Bars ${section.startBar}–${section.endBar})`}
-                    className="absolute top-0 bottom-0 flex items-center truncate rounded bg-secondary px-1 text-[10px] font-medium text-secondary-foreground"
-                  >
-                    {section.name}
-                  </div>
-                ))}
+                {structure.sections.map((section) => {
+                  const isActive = activeSectionId === section.id;
+                  return (
+                    <div
+                      key={section.id}
+                      style={{
+                        left: `${(section.startBar - 1) * BAR_WIDTH_PX}px`,
+                        width: `${(section.endBar - section.startBar + 1) * BAR_WIDTH_PX - 2}px`,
+                      }}
+                      title={`${section.name} (Bars ${section.startBar}–${section.endBar})`}
+                      onClick={
+                        onSectionClick
+                          ? () => {
+                              onSectionClick(section.position);
+                            }
+                          : undefined
+                      }
+                      className={`absolute top-0 bottom-0 flex items-center truncate rounded px-1 text-[10px] font-medium transition-colors ${
+                        onSectionClick ? "cursor-pointer" : ""
+                      } ${
+                        isActive
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-secondary text-secondary-foreground hover:bg-secondary/80"
+                      }`}
+                    >
+                      {section.name}
+                    </div>
+                  );
+                })}
               </div>
             )}
 

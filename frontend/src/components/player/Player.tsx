@@ -7,6 +7,8 @@ import type { PieceDto } from "@/api/generated/openapi";
 import PlayerMetronome from "@/components/player/PlayerMetronome.tsx";
 import PlayerSheetDisplay from "@/components/player/PlayerSheetDisplay.tsx";
 import PlayerPlaybackControls from "@/components/player/PlayerPlaybackControls.tsx";
+import PieceTimelineStrip from "@/pages/piece/structure/PieceTimelineStrip.tsx";
+import { useMainStore } from "@/zustand/mainStore.ts";
 import { useSorted } from "@/service/hooks.ts";
 import type { PlayerSectionState } from "@/interfaces/player/playerSectionState.ts";
 
@@ -44,6 +46,7 @@ export default function Player({
   const [sectionStateOverride, setSectionStateOverride] =
     useState<PlayerSectionState | null>(null);
   const [isFullScreen, setIsFullScreen] = useState(false);
+  const showTimeline = useMainStore((s) => s.showTimeline);
 
   const sortedSections = useSorted(piece.structure.sections);
   const currentSectionPosition =
@@ -91,12 +94,12 @@ export default function Player({
   }, [playbackState.playing]);
 
   return (
-    <Card className="flex min-h-0 flex-1 flex-col py-3">
+    <Card className="flex min-h-0 min-w-0 flex-1 flex-col py-3">
       <CardContent
         className={
           isFullScreen
-            ? "flex flex-1 flex-col gap-4 px-3 fixed top-0 left-0 h-screen w-screen bg-background z-50 p-2"
-            : "flex min-h-0 flex-1 flex-col gap-4 px-3"
+            ? "flex min-w-0 flex-1 flex-col gap-4 px-3 fixed top-0 left-0 h-screen w-screen bg-background z-50 p-2"
+            : "flex min-h-0 min-w-0 flex-1 flex-col gap-4 px-3"
         }
       >
         <PlayerSheetDisplay
@@ -132,6 +135,16 @@ export default function Player({
           isFullScreen={isFullScreen}
           allowFullScreen={allowFullScreen}
         />
+
+        {showTimeline && (
+          <PieceTimelineStrip
+            pieceId={piece.id}
+            structure={piece.structure}
+            canEdit={false}
+            activeSectionId={currentSection?.id}
+            onSectionClick={showControls ? onSectionChange : undefined}
+          />
+        )}
       </CardContent>
     </Card>
   );
