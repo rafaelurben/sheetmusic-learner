@@ -138,7 +138,7 @@ export default function PiecePage() {
   usePageTitle(piece.title);
 
   return (
-    <div className="flex h-full w-full min-w-0">
+    <div className="flex w-full min-w-0 lg:h-[calc(100svh-5.5rem)] lg:overflow-hidden">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 p-2 pt-0">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h1 className="text-xl font-bold sm:text-2xl">
@@ -196,18 +196,13 @@ export default function PiecePage() {
                 setIsEditingPiece(true);
               }}
             />
-            <PieceTimelineStrip
-              pieceId={piece.id}
-              structure={piece.structure}
-              canEdit={canEditPiece}
-            />
             <PieceScoreSheetsCard
               scoreSheets={sortedScoreSheets}
               canEdit={canEditPiece}
             />
           </div>
 
-          <div className="flex w-full shrink-0 flex-col gap-4 lg:w-md">
+          <div className="flex min-h-0 w-full shrink-0 flex-col gap-4 lg:w-md">
             <PieceStructureInspector
               pieceId={piece.id}
               structure={piece.structure}
@@ -215,6 +210,12 @@ export default function PiecePage() {
             />
           </div>
         </div>
+
+        <PieceTimelineStrip
+          pieceId={piece.id}
+          structure={piece.structure}
+          canEdit={canEditPiece}
+        />
       </div>
 
       <Sheet open={isPermissionsOpen} onOpenChange={setIsPermissionsOpen}>

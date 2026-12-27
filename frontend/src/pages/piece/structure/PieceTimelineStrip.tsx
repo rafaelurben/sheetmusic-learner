@@ -278,7 +278,7 @@ export default function PieceTimelineStrip({
   };
 
   return (
-    <Card className="w-full min-w-0 overflow-hidden py-2">
+    <Card className="w-full min-w-0 shrink-0 overflow-hidden py-2">
       <CardContent className="w-full min-w-0 space-y-1.5 px-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-medium text-muted-foreground">

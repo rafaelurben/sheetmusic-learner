@@ -79,7 +79,7 @@ export default function PieceScoreSheetsCard({
     canEdit && (isEditMode || scoreSheets.length === 0);
 
   return (
-    <Card className="gap-2 @container">
+    <Card className="flex min-h-0 flex-1 flex-col gap-2 @container">
       <CardHeader>
         <CardTitle>Score sheets</CardTitle>
         {canEdit && scoreSheets.length > 0 && (
@@ -118,13 +118,7 @@ export default function PieceScoreSheetsCard({
             )}
           </div>
         ) : (
-          <ScrollArea
-            className={
-              canShowUploadButton
-                ? "h-fit lg:h-[calc(100vh-28rem)]"
-                : "h-fit lg:h-[calc(100vh-24.5rem)]"
-            }
-          >
+          <ScrollArea className="h-fit lg:h-full">
             <div className="grid gap-3 pr-1 grid-cols-1 @sm:grid-cols-2 @2xl:grid-cols-3">
               {scoreSheets.map((scoreSheet) => (
                 <PieceScoreSheetItem
