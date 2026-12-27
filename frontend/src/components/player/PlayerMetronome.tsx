@@ -145,12 +145,14 @@ export default function PlayerMetronome({
       }
       timeoutHandles.push(
         setTimeout(() => {
+          const startTimeMs =
+            playTimestamp.getTime() +
+            compiled.countInDurationMs +
+            timing.offsetMs;
           onSectionStateChange({
             sectionPosition: timing.sectionPosition,
-            startTimeMs:
-              playTimestamp.getTime() +
-              compiled.countInDurationMs +
-              timing.offsetMs,
+            startTimeMs,
+            initialDelayMs: startTimeMs - Date.now(),
             durationMs: timing.durationMs,
             repeatIndex: timing.repeatIndex,
             repeatCount: timing.repeatCount,
@@ -167,12 +169,14 @@ export default function PlayerMetronome({
     if (currentTiming) {
       timeoutHandles.push(
         setTimeout(() => {
+          const startTimeMs =
+            playTimestamp.getTime() +
+            compiled.countInDurationMs +
+            currentTiming.offsetMs;
           onSectionStateChange({
             sectionPosition: currentTiming.sectionPosition,
-            startTimeMs:
-              playTimestamp.getTime() +
-              compiled.countInDurationMs +
-              currentTiming.offsetMs,
+            startTimeMs,
+            initialDelayMs: startTimeMs - Date.now(),
             durationMs: currentTiming.durationMs,
             repeatIndex: currentTiming.repeatIndex,
             repeatCount: currentTiming.repeatCount,
@@ -216,12 +220,19 @@ export default function PlayerMetronome({
       : new Date();
     const startOffsetMs = playTimestamp.getTime() - Date.now();
     const timeoutHandles: number[] = [];
+    let lastReportedBar: number | null = null;
+    const reportBar = (bar: number) => {
+      if (bar !== lastReportedBar) {
+        lastReportedBar = bar;
+        onActiveBarChange?.(bar);
+      }
+    };
 
     for (const beat of compiled.beatTimings) {
       const offsetMs = startOffsetMs + beat.offsetMs;
       if (offsetMs <= 0 && offsetMs + beat.durationMs > 0) {
         setActiveBeat(beat);
-        onActiveBarChange?.(beat.bar);
+        reportBar(beat.bar);
         continue;
       }
       if (offsetMs < 0) {
@@ -230,7 +241,7 @@ export default function PlayerMetronome({
       timeoutHandles.push(
         setTimeout(() => {
           setActiveBeat(beat);
-          onActiveBarChange?.(beat.bar);
+          reportBar(beat.bar);
         }, offsetMs),
       );
     }

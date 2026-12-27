@@ -471,12 +471,15 @@ export function compilePlaybackTimeline(
     }
 
     if (section) {
-      const sameRun =
-        activeSectionRun?.section.id === section.id &&
-        activeSectionRun.passIndex === unrolled.passIndex &&
-        unrolled.bar > section.startBar;
+      const sameRun = activeSectionRun?.section.id === section.id;
       if (sameRun && activeSectionRun) {
         activeSectionRun.durationMs += barDurationMs;
+        activeSectionRun.passIndex = unrolled.passIndex;
+        activeSectionRun.passCount = Math.max(
+          activeSectionRun.passCount,
+          unrolled.passCount,
+        );
+        activeSectionRun.willRepeat = unrolled.willRepeat;
       } else {
         flushSectionRun();
         activeSectionRun = {

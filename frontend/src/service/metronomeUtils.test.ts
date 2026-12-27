@@ -150,7 +150,7 @@ describe("metronomeUtils", () => {
       ],
     });
 
-    const compiled = compilePlaybackTimeline(structure, 0, 1, true);
+    const compiled = compilePlaybackTimeline(structure, 1, 1, true);
     // 4 count-in beats + 8 bars * 4 beats * 2 passes = 68 beats
     expect(compiled.playlist).toHaveLength(68);
     expect(compiled.countInDurationMs).toBeCloseTo(2000);
@@ -161,6 +161,24 @@ describe("metronomeUtils", () => {
     expect(compiled.sectionTimings[2].sectionId).toBe("s1");
     expect(compiled.sectionTimings[2].repeatIndex).toBe(1);
     expect(compiled.sectionTimings[3].willRepeat).toBe(false);
+  });
+
+  it("combines contiguous bars including intra-section repeats into one section timing", () => {
+    const structure = createBaseStructure({
+      repeatRules: [
+        { id: "r-intra", startBar: 2, endBar: 3, repeatCount: 2, voltas: [] },
+      ],
+    });
+
+    const compiled = compilePlaybackTimeline(structure, 1, 1, false);
+    // Line 1 plays bars 1, 2, 3, 2, 3, 4 (6 bars = 24 beats = 12000ms at 120 BPM)
+    // Line 2 plays bars 5, 6, 7, 8 (4 bars = 16 beats = 8000ms)
+    expect(compiled.sectionTimings).toHaveLength(2);
+    expect(compiled.sectionTimings[0].sectionId).toBe("s1");
+    expect(compiled.sectionTimings[0].durationMs).toBeCloseTo(12_000);
+    expect(compiled.sectionTimings[1].sectionId).toBe("s2");
+    expect(compiled.sectionTimings[1].offsetMs).toBeCloseTo(12_000);
+    expect(compiled.sectionTimings[1].durationMs).toBeCloseTo(8_000);
   });
 
   it("builds a ramp preview playlist with 1-bar count-in and trailing bar", () => {
