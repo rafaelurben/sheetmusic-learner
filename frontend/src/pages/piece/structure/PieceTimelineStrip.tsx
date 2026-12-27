@@ -578,6 +578,35 @@ export default function PieceTimelineStrip({
               </div>
             )}
 
+            {/* Voltas track */}
+            {structure.repeatRules.some(
+              (r) => r.voltas && r.voltas.length > 0,
+            ) && (
+              <div className="relative h-4">
+                {structure.repeatRules.flatMap((rule) =>
+                  (rule.voltas ?? []).map((volta) => {
+                    const label = [...volta.passes]
+                      .sort((a, b) => a - b)
+                      .map((p) => `${p}.`)
+                      .join(", ");
+                    return (
+                      <div
+                        key={volta.id}
+                        style={{
+                          left: `${(volta.startBar - 1) * BAR_WIDTH_PX}px`,
+                          width: `${(volta.endBar - volta.startBar + 1) * BAR_WIDTH_PX - 2}px`,
+                        }}
+                        title={`Ending ${label} (Bars ${volta.startBar}–${volta.endBar})`}
+                        className="absolute top-0 bottom-0 flex items-center truncate border-t border-l border-primary/80 bg-primary/5 px-1 text-[9px] font-semibold text-primary"
+                      >
+                        {label}
+                      </div>
+                    );
+                  }),
+                )}
+              </div>
+            )}
+
             {/* Tempo sparkline */}
             <svg
               width={totalWidth}

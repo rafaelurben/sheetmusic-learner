@@ -235,4 +235,35 @@ describe("PieceTimelineStrip", () => {
 
     expect(onBarClick).toHaveBeenCalledWith(6);
   });
+
+  it("renders volta brackets when repeat rules include endings", () => {
+    const voltaStructure: PieceStructureDto = {
+      ...sampleStructure,
+      repeatRules: [
+        {
+          id: "r1",
+          startBar: 1,
+          endBar: 6,
+          repeatCount: 2,
+          voltas: [
+            { id: "v1", passes: [1], startBar: 3, endBar: 4 },
+            { id: "v2", passes: [2], startBar: 5, endBar: 6 },
+          ],
+        },
+      ],
+    };
+
+    act(() => {
+      root.render(
+        <PieceTimelineStrip
+          pieceId="piece-1"
+          structure={voltaStructure}
+          canEdit={false}
+        />,
+      );
+    });
+
+    expect(container.textContent).toContain("1.");
+    expect(container.textContent).toContain("2.");
+  });
 });
