@@ -1,17 +1,7 @@
 /*
  * (C) 2026. - Rafael Urben
  */
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/shadcn/components/ui/card.tsx";
 import { Button } from "@/shadcn/components/ui/button.tsx";
-import { Switch } from "@/shadcn/components/ui/switch.tsx";
-import { Label } from "@/shadcn/components/ui/label.tsx";
 import type { SectionDto } from "@/api/generated/openapi";
 import { SquarePlusIcon } from "lucide-react";
 import type { DragEvent } from "react";
@@ -29,18 +19,14 @@ import { ScrollArea } from "@/shadcn/components/ui/scroll-area.tsx";
 interface PieceSectionsTabProps {
   sections: SectionDto[];
   canEdit: boolean;
-  isEditMode?: boolean;
-  embedded?: boolean;
+  isEditMode: boolean;
 }
 
 export default function PieceSectionsTab({
   sections,
   canEdit,
-  isEditMode: controlledEditMode,
-  embedded = false,
+  isEditMode,
 }: Readonly<PieceSectionsTabProps>) {
-  const [localEditMode, setLocalEditMode] = useState(false);
-  const isEditMode = controlledEditMode ?? localEditMode;
   const [isCreating, setIsCreating] = useState(false);
   const [draggedSectionId, setDraggedSectionId] = useState<string | null>(null);
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
@@ -168,8 +154,8 @@ export default function PieceSectionsTab({
     posY2: 1,
   };
 
-  const bodyContent = (
-    <>
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-hidden">
         <ScrollArea className="h-full pr-2">
           <div className="space-y-2">
@@ -243,11 +229,11 @@ export default function PieceSectionsTab({
       </div>
 
       {showAddButton && !isCreating && (
-        <div className={embedded ? "pt-2" : ""}>
+        <div className="pt-2">
           <Button
             className="w-full gap-2"
             variant="outline"
-            size={embedded ? "sm" : "default"}
+            size="sm"
             onClick={handleStartCreate}
           >
             <SquarePlusIcon className="size-4" />
@@ -255,47 +241,6 @@ export default function PieceSectionsTab({
           </Button>
         </div>
       )}
-    </>
-  );
-
-  if (embedded) {
-    return <div className="flex min-h-0 flex-1 flex-col">{bodyContent}</div>;
-  }
-
-  return (
-    <Card className="flex min-h-0 flex-1 flex-col gap-2">
-      <CardHeader>
-        <CardTitle>Sections</CardTitle>
-        {canEdit && sections.length > 0 && (
-          <CardAction>
-            <div className="flex items-center gap-2">
-              <Label
-                className="text-sm text-muted-foreground"
-                htmlFor="piece-sections-edit-mode"
-              >
-                Edit
-              </Label>
-              <Switch
-                id="piece-sections-edit-mode"
-                checked={isEditMode}
-                onCheckedChange={(checked) => {
-                  setLocalEditMode(checked);
-                  if (!checked) {
-                    setEditingSectionId(null);
-                    setIsCreating(false);
-                    setSectionForm(null);
-                  }
-                }}
-              />
-            </div>
-          </CardAction>
-        )}
-      </CardHeader>
-
-      <CardContent className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        {bodyContent}
-      </CardContent>
-      <CardFooter className="hidden" />
-    </Card>
+    </div>
   );
 }

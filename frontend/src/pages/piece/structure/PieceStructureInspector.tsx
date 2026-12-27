@@ -138,7 +138,6 @@ export default function PieceStructureInspector({
             sections={structure.sections}
             canEdit={canEdit}
             isEditMode={isEditMode}
-            embedded={true}
           />
         ) : (
           <ScrollArea className="h-full pr-2">
