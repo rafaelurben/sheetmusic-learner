@@ -1,7 +1,7 @@
 /*
  * (C) 2026. - Rafael Urben
  */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { PieceStructureDto } from "@/api/generated/openapi";
 import {
   Card,
@@ -21,28 +21,52 @@ import PieceMeterTab from "@/pages/piece/structure/PieceMeterTab.tsx";
 import PieceRepeatsTab from "@/pages/piece/structure/PieceRepeatsTab.tsx";
 import PieceTempoTab from "@/pages/piece/structure/PieceTempoTab.tsx";
 import BarShiftDialog from "@/pages/piece/structure/BarShiftDialog.tsx";
+import {
+  getInspectorTabForSelection,
+  type InspectorTab,
+  type TimelineSelection,
+} from "@/pages/piece/structure/timelineSelection.ts";
 import { ArrowLeftRightIcon } from "lucide-react";
-
-type InspectorTab = "sections" | "tempo" | "repeats" | "meter";
 
 interface PieceStructureInspectorProps {
   pieceId: string;
   structure: PieceStructureDto;
   canEdit: boolean;
+  selectedElement?: TimelineSelection | null;
+  onSelectElement?: (selection: TimelineSelection) => void;
+  onClearSelection?: () => void;
 }
 
 export default function PieceStructureInspector({
   pieceId,
   structure,
   canEdit,
+  selectedElement = null,
+  onSelectElement,
+  onClearSelection,
 }: Readonly<PieceStructureInspectorProps>) {
-  const [activeTab, setActiveTab] = useState<InspectorTab>("sections");
+  const [manualTab, setManualTab] = useState<InspectorTab>("sections");
   const [isEditMode, setIsEditMode] = useState(false);
   const [isBarShiftOpen, setIsBarShiftOpen] = useState(false);
+  const contentRef = useRef<HTMLDivElement | null>(null);
   const setEditingSectionId = usePieceStore(
     (state) => state.setEditingSectionId,
   );
   const setSectionForm = usePieceStore((state) => state.setSectionForm);
+
+  const activeTab: InspectorTab = selectedElement
+    ? getInspectorTabForSelection(selectedElement)
+    : manualTab;
+
+  useEffect(() => {
+    if (!selectedElement) return;
+    const selectedNode = contentRef.current?.querySelector<HTMLElement>(
+      '[data-selected="true"]',
+    );
+    if (selectedNode && typeof selectedNode.scrollIntoView === "function") {
+      selectedNode.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+  }, [selectedElement]);
 
   const effectiveCanEdit = canEdit && isEditMode;
 
@@ -120,7 +144,8 @@ export default function PieceStructureInspector({
                   : "text-muted-foreground hover:text-foreground"
               }`}
               onClick={() => {
-                setActiveTab(tab.id);
+                onClearSelection?.();
+                setManualTab(tab.id);
               }}
             >
               {tab.label}
@@ -132,12 +157,21 @@ export default function PieceStructureInspector({
         </div>
       </CardHeader>
 
-      <CardContent className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <CardContent
+        ref={contentRef}
+        className="flex min-h-0 flex-1 flex-col overflow-hidden"
+      >
         {activeTab === "sections" ? (
           <PieceSectionsTab
             sections={structure.sections}
             canEdit={canEdit}
             isEditMode={isEditMode}
+            selectedSectionId={
+              selectedElement?.type === "section" ? selectedElement.id : null
+            }
+            onSelectSection={(id) => {
+              onSelectElement?.({ type: "section", id });
+            }}
           />
         ) : (
           <ScrollArea className="h-full pr-2">
@@ -148,6 +182,12 @@ export default function PieceStructureInspector({
                 totalBars={structure.totalBars}
                 meterChanges={structure.meterChanges}
                 canEdit={effectiveCanEdit}
+                selectedMeterId={
+                  selectedElement?.type === "meter" ? selectedElement.id : null
+                }
+                onSelectMeter={(id) => {
+                  onSelectElement?.({ type: "meter", id });
+                }}
               />
             )}
             {activeTab === "tempo" && (
@@ -155,6 +195,12 @@ export default function PieceStructureInspector({
                 pieceId={pieceId}
                 structure={structure}
                 canEdit={effectiveCanEdit}
+                selectedTempoId={
+                  selectedElement?.type === "tempo" ? selectedElement.id : null
+                }
+                onSelectTempo={(id) => {
+                  onSelectElement?.({ type: "tempo", id });
+                }}
               />
             )}
             {activeTab === "repeats" && (
@@ -165,6 +211,19 @@ export default function PieceStructureInspector({
                 repeatRules={structure.repeatRules}
                 pauseRules={structure.pauseRules}
                 canEdit={effectiveCanEdit}
+                selectedRepeatId={
+                  selectedElement?.type === "repeat"
+                    ? selectedElement.id
+                    : selectedElement?.type === "volta"
+                      ? selectedElement.repeatRuleId
+                      : null
+                }
+                selectedVoltaId={
+                  selectedElement?.type === "volta" ? selectedElement.id : null
+                }
+                onSelectRepeat={(id) => {
+                  onSelectElement?.({ type: "repeat", id });
+                }}
               />
             )}
           </ScrollArea>

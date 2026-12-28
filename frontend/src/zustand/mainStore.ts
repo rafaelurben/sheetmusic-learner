@@ -12,6 +12,15 @@ import type {
   UserPermissionEventDto,
 } from "@/interfaces/async/EventDto.ts";
 
+function omitKey<T>(
+  record: Record<string, T>,
+  keyToOmit: string,
+): Record<string, T> {
+  return Object.fromEntries(
+    Object.entries(record).filter(([key]) => key !== keyToOmit),
+  );
+}
+
 function mergePieceMetadata(
   existing: PieceMetadataDto | undefined,
   incoming: PieceMetadataDto,
@@ -142,11 +151,9 @@ export const useMainStore = create<MainStoreState>((set) => ({
     }));
   },
   removeRoom: (roomId: string) => {
-    set((state) => {
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { [roomId]: _, ...remainingRooms } = state.rooms;
-      return { rooms: remainingRooms };
-    });
+    set((state) => ({
+      rooms: omitKey(state.rooms, roomId),
+    }));
   },
   addPiece: (piece: PieceMetadataDto) => {
     set((state) => ({
@@ -157,11 +164,9 @@ export const useMainStore = create<MainStoreState>((set) => ({
     }));
   },
   removePiece: (pieceId: string) => {
-    set((state) => {
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { [pieceId]: _, ...remainingPieces } = state.pieces;
-      return { pieces: remainingPieces };
-    });
+    set((state) => ({
+      pieces: omitKey(state.pieces, pieceId),
+    }));
   },
   applyGeneralEvent: (event, source = "general") => {
     switch (event.type) {
@@ -189,10 +194,7 @@ export const useMainStore = create<MainStoreState>((set) => ({
           ) {
             return state;
           }
-          // eslint-disable-next-line @typescript-eslint/no-unused-vars
-          const { [event.payload.pieceId]: _, ...remainingPieces } =
-            state.pieces;
-          return { pieces: remainingPieces };
+          return { pieces: omitKey(state.pieces, event.payload.pieceId) };
         });
         return;
       case "room-now-available":
@@ -219,9 +221,7 @@ export const useMainStore = create<MainStoreState>((set) => ({
           ) {
             return state;
           }
-          // eslint-disable-next-line @typescript-eslint/no-unused-vars
-          const { [event.payload.roomId]: _, ...remainingRooms } = state.rooms;
-          return { rooms: remainingRooms };
+          return { rooms: omitKey(state.rooms, event.payload.roomId) };
         });
         return;
     }

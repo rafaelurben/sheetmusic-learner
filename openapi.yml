@@ -605,14 +605,16 @@ components:
         difficulty:
           type: string
         bpmRange:
-          type: string
+          type:
+            - string
+            - 'null'
         isPublic:
           type: boolean
         isDiscoverable:
           type: boolean
         userPermissionType:
           $ref: '#/components/schemas/PermissionType'
-      required: [ id, title, composer, year, description, difficulty, bpmRange, isPublic, isDiscoverable ]
+      required: [ id, title, composer, year, description, difficulty, isPublic, isDiscoverable ]
 
     PieceDto:
       type: object
@@ -631,7 +633,9 @@ components:
         difficulty:
           type: string
         bpmRange:
-          type: string
+          type:
+            - string
+            - 'null'
         isPublic:
           type: boolean
         isDiscoverable:
@@ -646,7 +650,7 @@ components:
             $ref: '#/components/schemas/ScoreSheetDto'
         structure:
           $ref: '#/components/schemas/PieceStructureDto'
-      required: [ id, title, composer, year, description, difficulty, bpmRange, isPublic, isDiscoverable, permissions, scoreSheets, structure ]
+      required: [ id, title, composer, year, description, difficulty, isPublic, isDiscoverable, permissions, scoreSheets, structure ]
 
     PieceCreateRequestDto:
       type: object
@@ -662,13 +666,15 @@ components:
         difficulty:
           type: string
         bpmRange:
-          type: string
+          type:
+            - string
+            - 'null'
         isPublic:
           type: boolean
         isDiscoverable:
           type: boolean
           default: false
-      required: [ title, composer, year, description, difficulty, bpmRange, isPublic, isDiscoverable ]
+      required: [ title, composer, year, description, difficulty, isPublic, isDiscoverable ]
 
     ScoreSheetDto:
       type: object

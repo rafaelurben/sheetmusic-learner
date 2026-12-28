@@ -1,7 +1,5 @@
-import { useEffect } from "react";
-import AppUnauthenticated from "@/AppUnauthenticated.tsx";
+import { lazy, Suspense, useEffect } from "react";
 import { useAuth } from "react-oidc-context";
-import AppAuthenticated from "@/AppAuthenticated.tsx";
 import { Spinner } from "@/shadcn/components/ui/spinner.tsx";
 import {
   markAutoLoginAttempted,
@@ -9,6 +7,9 @@ import {
   shouldAutoLogin,
   startLogin,
 } from "@/service/authUtils.ts";
+
+const AppAuthenticated = lazy(() => import("@/AppAuthenticated.tsx"));
+const AppUnauthenticated = lazy(() => import("@/AppUnauthenticated.tsx"));
 
 export default function App() {
   const auth = useAuth();
@@ -67,9 +68,15 @@ export default function App() {
     );
   }
 
-  if (auth.isAuthenticated) {
-    return <AppAuthenticated />;
-  }
-
-  return <AppUnauthenticated />;
+  return (
+    <Suspense
+      fallback={
+        <div className="bg-background flex min-h-svh w-full flex-col items-center justify-center gap-3 p-6">
+          <Spinner className="size-6" />
+        </div>
+      }
+    >
+      {auth.isAuthenticated ? <AppAuthenticated /> : <AppUnauthenticated />}
+    </Suspense>
+  );
 }

@@ -8,6 +8,7 @@ import PieceMetadataCard from "@/pages/piece/PieceMetadataCard.tsx";
 import PieceScoreSheetsCard from "@/pages/piece/scoresheets/PieceScoreSheetsCard.tsx";
 import PieceStructureInspector from "@/pages/piece/structure/PieceStructureInspector.tsx";
 import PieceTimelineStrip from "@/pages/piece/structure/PieceTimelineStrip.tsx";
+import type { TimelineSelection } from "@/pages/piece/structure/timelineSelection.ts";
 import {
   canEditWithPermission,
   getCurrentUserPermission,
@@ -41,6 +42,8 @@ export default function PiecePage() {
   const [isPlayerOpen, setIsPlayerOpen] = useState(false);
   const [isEditingPiece, setIsEditingPiece] = useState(false);
   const [isDeletingPiece, setIsDeletingPiece] = useState(false);
+  const [timelineSelection, setTimelineSelection] =
+    useState<TimelineSelection | null>(null);
 
   const currentUserPermission = getCurrentUserPermission(
     piece.permissions,
@@ -207,6 +210,11 @@ export default function PiecePage() {
               pieceId={piece.id}
               structure={piece.structure}
               canEdit={canEditPiece}
+              selectedElement={timelineSelection}
+              onSelectElement={setTimelineSelection}
+              onClearSelection={() => {
+                setTimelineSelection(null);
+              }}
             />
           </div>
         </div>
@@ -215,6 +223,8 @@ export default function PiecePage() {
           pieceId={piece.id}
           structure={piece.structure}
           canEdit={canEditPiece}
+          selectedElement={timelineSelection}
+          onSelectElement={setTimelineSelection}
         />
       </div>
 

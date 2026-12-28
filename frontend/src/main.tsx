@@ -14,13 +14,17 @@ import { RouterAuthProvider } from "@/components/auth/RouterAuthProvider.tsx";
 async function bootstrap() {
   console.info(`Frontend version: ${__APP_VERSION__}`);
 
+  const rootElement = document.getElementById("root");
+  if (!rootElement) {
+    throw new Error("Root element #root not found");
+  }
+
   let appConfig: AppConfig;
   try {
     appConfig = await loadConfig();
   } catch (error) {
     console.error("Failed to load configuration:", error);
-    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-    createRoot(document.getElementById("root")!).render(
+    createRoot(rootElement).render(
       <StrictMode>
         <ErrorPage
           title="Backend unavailable"
@@ -37,8 +41,7 @@ async function bootstrap() {
     return;
   }
 
-  // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-  createRoot(document.getElementById("root")!).render(
+  createRoot(rootElement).render(
     <StrictMode>
       <BrowserRouter>
         <RouterAuthProvider appConfig={appConfig}>

@@ -11,8 +11,9 @@ export default function ForbiddenPage() {
     <ErrorPage
       title="Access Denied"
       description="You don't have permission to access this resource. If you believe this is an error, please contact support."
-      /* eslint-disable-next-line @typescript-eslint/no-misused-promises */
-      action={() => navigate("/")}
+      action={() => {
+        void navigate("/");
+      }}
     />
   );
 }

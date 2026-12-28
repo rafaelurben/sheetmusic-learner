@@ -25,6 +25,8 @@ interface PieceMeterTabProps {
   totalBars: number;
   meterChanges: MeterChangeDto[];
   canEdit: boolean;
+  selectedMeterId?: string | null;
+  onSelectMeter?: (id: string) => void;
 }
 
 export default function PieceMeterTab({
@@ -33,6 +35,8 @@ export default function PieceMeterTab({
   totalBars,
   meterChanges,
   canEdit,
+  selectedMeterId = null,
+  onSelectMeter,
 }: Readonly<PieceMeterTabProps>) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
@@ -62,6 +66,7 @@ export default function PieceMeterTab({
   const handleStartEdit = (mc: MeterChangeDto) => {
     setIsAdding(false);
     setEditingId(mc.id);
+    onSelectMeter?.(mc.id);
     setStartBar(mc.startBar);
     setNumerator(mc.numerator);
     setDenominator(mc.denominator);
@@ -149,7 +154,15 @@ export default function PieceMeterTab({
             </CardContent>
           </Card>
         ) : (
-          <Card key={mc.id} className="py-2">
+          <Card
+            key={mc.id}
+            data-selected={selectedMeterId === mc.id || undefined}
+            className={
+              selectedMeterId === mc.id
+                ? "py-2 border-primary bg-accent/40 ring-1 ring-primary/50 transition-colors"
+                : "py-2 transition-colors"
+            }
+          >
             <CardContent className="flex items-center justify-between px-3">
               <div>
                 <div className="text-sm font-medium">

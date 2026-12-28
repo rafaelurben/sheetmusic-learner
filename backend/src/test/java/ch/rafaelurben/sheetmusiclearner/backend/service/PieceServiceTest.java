@@ -82,6 +82,33 @@ class PieceServiceTest extends BaseSpringBootTest {
   }
 
   @Test
+  void testCreatePieceWithoutBpmRangeSucceeds() {
+    User user = persistUser();
+
+    PieceCreateRequestDto request =
+        PieceCreateRequestDto.builder()
+            .title("No BPM Piece")
+            .composer("Composer")
+            .year("2026")
+            .description("Description")
+            .difficulty("Easy")
+            .isPublic(false)
+            .isDiscoverable(false)
+            .build();
+
+    PieceDto created = pieceService.createPiece(user, request);
+
+    assertNotNull(created.getId());
+    assertNull(created.getBpmRange());
+
+    getMessageAsserter()
+        .assertSendToUser(
+            user.getId(),
+            GeneralPieceNowAvailableEvent.class,
+            payload -> assertNull(payload.piece().getBpmRange()));
+  }
+
+  @Test
   void testEnsureReadableByUserPublicDiscoverablePieceDoesNotThrow() {
     User user = persistUser();
     Piece piece = persistPiece(true, true);

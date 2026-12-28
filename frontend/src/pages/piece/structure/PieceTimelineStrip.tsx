@@ -31,6 +31,7 @@ import {
   XIcon,
 } from "lucide-react";
 import { toast } from "sonner";
+import type { TimelineSelection } from "@/pages/piece/structure/timelineSelection.ts";
 
 interface PieceTimelineStripProps {
   pieceId: string;
@@ -38,8 +39,10 @@ interface PieceTimelineStripProps {
   canEdit: boolean;
   activeBar?: number | null;
   activeSectionId?: string;
+  selectedElement?: TimelineSelection | null;
   onBarClick?: (bar: number) => void;
   onSectionClick?: (sectionPosition: number) => void;
+  onSelectElement?: (selection: TimelineSelection) => void;
 }
 
 const BAR_WIDTH_PX = 28;
@@ -61,8 +64,10 @@ export default function PieceTimelineStrip({
   canEdit,
   activeBar,
   activeSectionId,
+  selectedElement,
   onBarClick,
   onSectionClick,
+  onSelectElement,
 }: Readonly<PieceTimelineStripProps>) {
   const [dragStartBar, setDragStartBar] = useState<number | null>(null);
   const [dragEndBar, setDragEndBar] = useState<number | null>(null);
@@ -82,6 +87,11 @@ export default function PieceTimelineStrip({
   const totalBars = structure.totalBars;
   const totalWidth = Math.max(totalBars * BAR_WIDTH_PX, 240);
 
+  const sortedMeterChanges = useMemo(
+    () => [...structure.meterChanges].sort((a, b) => a.startBar - b.startBar),
+    [structure.meterChanges],
+  );
+
   const selectionRange =
     dragStartBar !== null && dragEndBar !== null
       ? {
@@ -90,10 +100,28 @@ export default function PieceTimelineStrip({
         }
       : null;
 
-  const tempoSparklinePath = useMemo(() => {
-    if (totalBars <= 0) return "";
+  const { tempoSparklinePath, tempoEventMarkers } = useMemo(() => {
+    if (totalBars <= 0) {
+      return {
+        tempoSparklinePath: "",
+        tempoEventMarkers: [] as {
+          id: string;
+          x: number;
+          endX: number;
+          y: number;
+          title: string;
+        }[],
+      };
+    }
     const endX = totalBars * BAR_WIDTH_PX;
     const points: { x: number; bpm: number }[] = [];
+    const rawMarkers: {
+      id: string;
+      x: number;
+      endX: number;
+      bpm: number;
+      title: string;
+    }[] = [];
 
     let currentBpm =
       structure.tempoEvents.length > 0
@@ -118,6 +146,13 @@ export default function PieceTimelineStrip({
         // Crisp vertical step at eventStartX
         currentBpm = event.targetBpm;
         points.push({ x: eventStartX, bpm: currentBpm });
+        rawMarkers.push({
+          id: event.id,
+          x: eventStartX,
+          endX: eventStartX,
+          bpm: currentBpm,
+          title: `${event.targetBpm} BPM (Bar ${event.startBar}:${event.startBeat})${event.label ? ` · ${event.label}` : ""}`,
+        });
         cursorX = eventStartX;
       } else {
         const rampEndX = barBeatToX(
@@ -141,6 +176,13 @@ export default function PieceTimelineStrip({
           );
           points.push({ x: sampleX, bpm: sampleBpm });
         }
+        rawMarkers.push({
+          id: event.id,
+          x: eventStartX,
+          endX: rampEndX,
+          bpm: startBpm,
+          title: `${startBpm} → ${event.targetBpm} BPM (Bar ${event.startBar}:${event.startBeat} → ${event.endBar ?? event.startBar}:${event.endBeat ?? event.startBeat})${event.label ? ` · ${event.label}` : ""}`,
+        });
         currentBpm = event.targetBpm;
         cursorX = rampEndX;
       }
@@ -155,12 +197,25 @@ export default function PieceTimelineStrip({
     const maxBpm = Math.max(...bpms);
     const span = maxBpm - minBpm;
 
-    return points
+    const toY = (bpm: number) =>
+      span < 0.01 ? 12 : 20 - ((bpm - minBpm) / span) * 16;
+
+    const path = points
       .map((p, idx) => {
-        const y = span < 0.01 ? 12 : 20 - ((p.bpm - minBpm) / span) * 16;
+        const y = toY(p.bpm);
         return `${idx === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${y.toFixed(1)}`;
       })
       .join(" ");
+
+    const markers = rawMarkers.map((m) => ({
+      id: m.id,
+      x: m.x,
+      endX: m.endX,
+      y: toY(m.bpm),
+      title: m.title,
+    }));
+
+    return { tempoSparklinePath: path, tempoEventMarkers: markers };
   }, [structure.meterChanges, structure.tempoEvents, totalBars]);
 
   if (totalBars <= 0) {
@@ -522,30 +577,86 @@ export default function PieceTimelineStrip({
               })}
             </div>
 
+            {/* Meter changes track */}
+            {sortedMeterChanges.length > 0 && (
+              <div className="relative h-4" data-track="meter">
+                {sortedMeterChanges.map((meterChange, idx) => {
+                  const nextStartBar = sortedMeterChanges[idx + 1]?.startBar;
+                  const endBar = nextStartBar
+                    ? Math.max(meterChange.startBar, nextStartBar - 1)
+                    : totalBars;
+                  const isSelected =
+                    selectedElement?.type === "meter" &&
+                    selectedElement.id === meterChange.id;
+                  return (
+                    <div
+                      key={meterChange.id}
+                      data-meter-change-id={meterChange.id}
+                      data-selected={isSelected || undefined}
+                      style={{
+                        left: `${(meterChange.startBar - 1) * BAR_WIDTH_PX}px`,
+                        width: `${(endBar - meterChange.startBar + 1) * BAR_WIDTH_PX - 2}px`,
+                      }}
+                      title={`${meterChange.numerator}/${meterChange.denominator} (Bars ${meterChange.startBar}–${endBar})`}
+                      onClick={
+                        onSelectElement
+                          ? () => {
+                              onSelectElement({
+                                type: "meter",
+                                id: meterChange.id,
+                              });
+                            }
+                          : undefined
+                      }
+                      className={`absolute top-0 bottom-0 flex items-center truncate rounded-sm border-l-2 px-1 text-[9px] font-medium transition-colors ${
+                        onSelectElement ? "cursor-pointer" : ""
+                      } ${
+                        isSelected
+                          ? "border-primary bg-primary/20 text-primary ring-1 ring-primary"
+                          : "border-foreground/40 bg-muted/70 text-foreground/80 hover:bg-muted"
+                      }`}
+                    >
+                      {meterChange.numerator}/{meterChange.denominator}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
             {/* Sections track */}
             {structure.sections.length > 0 && (
               <div className="relative h-5">
                 {structure.sections.map((section) => {
                   const isActive = activeSectionId === section.id;
+                  const isSelected =
+                    selectedElement?.type === "section" &&
+                    selectedElement.id === section.id;
+                  const clickable = Boolean(onSectionClick ?? onSelectElement);
                   return (
                     <div
                       key={section.id}
+                      data-section-id={section.id}
+                      data-selected={isSelected || undefined}
                       style={{
                         left: `${(section.startBar - 1) * BAR_WIDTH_PX}px`,
                         width: `${(section.endBar - section.startBar + 1) * BAR_WIDTH_PX - 2}px`,
                       }}
                       title={`${section.name} (Bars ${section.startBar}–${section.endBar})`}
                       onClick={
-                        onSectionClick
+                        clickable
                           ? () => {
-                              onSectionClick(section.position);
+                              onSectionClick?.(section.position);
+                              onSelectElement?.({
+                                type: "section",
+                                id: section.id,
+                              });
                             }
                           : undefined
                       }
                       className={`absolute top-0 bottom-0 flex items-center truncate rounded px-1 text-[10px] font-medium transition-colors ${
-                        onSectionClick ? "cursor-pointer" : ""
+                        clickable ? "cursor-pointer" : ""
                       } ${
-                        isActive
+                        isActive || isSelected
                           ? "bg-primary text-primary-foreground"
                           : "bg-secondary text-secondary-foreground hover:bg-secondary/80"
                       }`}
@@ -560,21 +671,44 @@ export default function PieceTimelineStrip({
             {/* Repeats track */}
             {structure.repeatRules.length > 0 && (
               <div className="relative h-4">
-                {structure.repeatRules.map((rule) => (
-                  <div
-                    key={rule.id}
-                    style={{
-                      left: `${(rule.startBar - 1) * BAR_WIDTH_PX}px`,
-                      width: `${(rule.endBar - rule.startBar + 1) * BAR_WIDTH_PX - 2}px`,
-                    }}
-                    title={`Repeat bars ${rule.startBar}–${rule.endBar} (${rule.repeatCount}×)`}
-                    className="absolute top-0 bottom-0 flex items-center justify-between rounded-sm border-x-2 border-t border-primary/70 bg-primary/10 px-1 text-[9px] font-medium text-primary"
-                  >
-                    <span>|:</span>
-                    <span>×{rule.repeatCount}</span>
-                    <span>:|</span>
-                  </div>
-                ))}
+                {structure.repeatRules.map((rule) => {
+                  const isSelected =
+                    selectedElement?.type === "repeat" &&
+                    selectedElement.id === rule.id;
+                  return (
+                    <div
+                      key={rule.id}
+                      data-repeat-rule-id={rule.id}
+                      data-selected={isSelected || undefined}
+                      style={{
+                        left: `${(rule.startBar - 1) * BAR_WIDTH_PX}px`,
+                        width: `${(rule.endBar - rule.startBar + 1) * BAR_WIDTH_PX - 2}px`,
+                      }}
+                      title={`Repeat bars ${rule.startBar}–${rule.endBar} (${rule.repeatCount}×)`}
+                      onClick={
+                        onSelectElement
+                          ? () => {
+                              onSelectElement({
+                                type: "repeat",
+                                id: rule.id,
+                              });
+                            }
+                          : undefined
+                      }
+                      className={`absolute top-0 bottom-0 flex items-center justify-between rounded-sm border-x-2 border-t border-primary/70 px-1 text-[9px] font-medium text-primary transition-colors ${
+                        onSelectElement ? "cursor-pointer" : ""
+                      } ${
+                        isSelected
+                          ? "bg-primary/25 ring-1 ring-primary"
+                          : "bg-primary/10 hover:bg-primary/20"
+                      }`}
+                    >
+                      <span>|:</span>
+                      <span>×{rule.repeatCount}</span>
+                      <span>:|</span>
+                    </div>
+                  );
+                })}
               </div>
             )}
 
@@ -589,15 +723,37 @@ export default function PieceTimelineStrip({
                       .sort((a, b) => a - b)
                       .map((p) => `${p}.`)
                       .join(", ");
+                    const isSelected =
+                      selectedElement?.type === "volta" &&
+                      selectedElement.id === volta.id;
                     return (
                       <div
                         key={volta.id}
+                        data-volta-id={volta.id}
+                        data-selected={isSelected || undefined}
                         style={{
                           left: `${(volta.startBar - 1) * BAR_WIDTH_PX}px`,
                           width: `${(volta.endBar - volta.startBar + 1) * BAR_WIDTH_PX - 2}px`,
                         }}
                         title={`Ending ${label} (Bars ${volta.startBar}–${volta.endBar})`}
-                        className="absolute top-0 bottom-0 flex items-center truncate border-t border-l border-primary/80 bg-primary/5 px-1 text-[9px] font-semibold text-primary"
+                        onClick={
+                          onSelectElement
+                            ? () => {
+                                onSelectElement({
+                                  type: "volta",
+                                  id: volta.id,
+                                  repeatRuleId: rule.id,
+                                });
+                              }
+                            : undefined
+                        }
+                        className={`absolute top-0 bottom-0 flex items-center truncate border-t border-l border-primary/80 px-1 text-[9px] font-semibold text-primary transition-colors ${
+                          onSelectElement ? "cursor-pointer" : ""
+                        } ${
+                          isSelected
+                            ? "bg-primary/25 ring-1 ring-primary"
+                            : "bg-primary/5 hover:bg-primary/15"
+                        }`}
                       >
                         {label}
                       </div>
@@ -620,6 +776,53 @@ export default function PieceTimelineStrip({
                 stroke="currentColor"
                 strokeWidth="1.75"
               />
+              {tempoEventMarkers.map((marker) => {
+                const isSelected =
+                  selectedElement?.type === "tempo" &&
+                  selectedElement.id === marker.id;
+                const hitX = Math.max(0, marker.x - 6);
+                const hitWidth = Math.max(12, marker.endX - marker.x + 12);
+                const circleCx = Math.min(
+                  totalWidth - 4,
+                  Math.max(4, marker.x),
+                );
+                return (
+                  <g
+                    key={marker.id}
+                    data-tempo-event-id={marker.id}
+                    data-selected={isSelected || undefined}
+                    className={onSelectElement ? "cursor-pointer" : undefined}
+                    onClick={
+                      onSelectElement
+                        ? () => {
+                            onSelectElement({
+                              type: "tempo",
+                              id: marker.id,
+                            });
+                          }
+                        : undefined
+                    }
+                  >
+                    <title>{marker.title}</title>
+                    <rect
+                      x={hitX}
+                      y={0}
+                      width={hitWidth}
+                      height={24}
+                      fill="transparent"
+                    />
+                    <circle
+                      cx={circleCx}
+                      cy={marker.y}
+                      r={isSelected ? 4.5 : 3}
+                      fill="currentColor"
+                      className={
+                        isSelected ? "stroke-background stroke-[1.5]" : ""
+                      }
+                    />
+                  </g>
+                );
+              })}
             </svg>
           </div>
         </div>

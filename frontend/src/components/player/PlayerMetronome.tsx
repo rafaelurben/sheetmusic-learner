@@ -209,8 +209,6 @@ export default function PlayerMetronome({
   // Visual: Beat & active bar tracking
   useEffect(() => {
     if (!playing || compiled.beatTimings.length === 0) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setActiveBeat(null);
       onActiveBarChange?.(null);
       return;
     }
@@ -231,8 +229,12 @@ export default function PlayerMetronome({
     for (const beat of compiled.beatTimings) {
       const offsetMs = startOffsetMs + beat.offsetMs;
       if (offsetMs <= 0 && offsetMs + beat.durationMs > 0) {
-        setActiveBeat(beat);
-        reportBar(beat.bar);
+        timeoutHandles.push(
+          setTimeout(() => {
+            setActiveBeat(beat);
+            reportBar(beat.bar);
+          }, 0),
+        );
         continue;
       }
       if (offsetMs < 0) {
@@ -259,6 +261,7 @@ export default function PlayerMetronome({
     return null;
   }
 
+  const visibleActiveBeat = playing ? activeBeat : null;
   const idleBar = resolveStartBar(structure, lastPlayBar);
   const idleMeter = getMeterAtBar(idleBar, structure.meterChanges);
   const idleBpm = evaluateBpmAt(
@@ -268,26 +271,26 @@ export default function PlayerMetronome({
     structure.tempoEvents,
   );
 
-  const numerator = activeBeat?.numerator ?? idleMeter.numerator;
-  const denominator = activeBeat?.denominator ?? idleMeter.denominator;
-  const bpm = activeBeat?.bpm ?? idleBpm;
+  const numerator = visibleActiveBeat?.numerator ?? idleMeter.numerator;
+  const denominator = visibleActiveBeat?.denominator ?? idleMeter.denominator;
+  const bpm = visibleActiveBeat?.bpm ?? idleBpm;
   const effectiveBpm = Math.round(bpm * tempoMultiplier);
 
   const statusBarParts = [
     `${numerator}/${denominator}`,
     `${effectiveBpm} bpm`,
-    activeBeat?.isCountIn
+    visibleActiveBeat?.isCountIn
       ? "Count in"
-      : `Bar ${activeBeat?.bar ?? idleBar}/${structure.totalBars}`,
+      : `Bar ${visibleActiveBeat?.bar ?? idleBar}/${structure.totalBars}`,
   ];
 
   if (
-    activeBeat &&
-    !activeBeat.isCountIn &&
-    (activeBeat.willRepeat || activeBeat.passCount > 1)
+    visibleActiveBeat &&
+    !visibleActiveBeat.isCountIn &&
+    (visibleActiveBeat.willRepeat || visibleActiveBeat.passCount > 1)
   ) {
     statusBarParts.push(
-      `Repeat ${activeBeat.passIndex + 1}/${activeBeat.passCount}`,
+      `Repeat ${visibleActiveBeat.passIndex + 1}/${visibleActiveBeat.passCount}`,
     );
   }
 
@@ -295,6 +298,8 @@ export default function PlayerMetronome({
     (60000 / bpm / tempoMultiplier) * 0.7,
     200,
   ).toFixed(0);
+
+  const beatSlots = Array.from({ length: numerator }, (_, idx) => idx);
 
   return (
     <div className="flex items-center gap-4 justify-center flex-wrap">
@@ -310,15 +315,14 @@ export default function PlayerMetronome({
           } as CSSProperties
         }
       >
-        {Array.from({ length: numerator }).map((_, i) => {
-          const isActive = activeBeat?.beatIndex === i;
+        {beatSlots.map((beatIndex) => {
+          const isActive = visibleActiveBeat?.beatIndex === beatIndex;
           const activeClasses = isActive
             ? "metronome-beat metronome-beat-active"
             : "metronome-beat";
           return (
             <div
-              /* eslint-disable-next-line react-x/no-array-index-key */
-              key={i}
+              key={`beat-${beatIndex}`}
               className={`w-3 h-3 rounded-sm transition-transform duration-100 ${activeClasses}`}
             />
           );

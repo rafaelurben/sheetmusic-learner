@@ -33,6 +33,9 @@ interface PieceRepeatsTabProps {
   repeatRules: RepeatRuleDto[];
   pauseRules: PauseRuleDto[];
   canEdit: boolean;
+  selectedRepeatId?: string | null;
+  selectedVoltaId?: string | null;
+  onSelectRepeat?: (id: string) => void;
 }
 
 interface DraftVolta {
@@ -80,6 +83,9 @@ export default function PieceRepeatsTab({
   repeatRules,
   pauseRules,
   canEdit,
+  selectedRepeatId = null,
+  selectedVoltaId = null,
+  onSelectRepeat,
 }: Readonly<PieceRepeatsTabProps>) {
   // Repeat form state
   const [editingRepeatId, setEditingRepeatId] = useState<string | null>(null);
@@ -487,7 +493,15 @@ export default function PieceRepeatsTab({
           editingRepeatId === rule.id ? (
             <div key={rule.id}>{renderRepeatForm("Save repeat")}</div>
           ) : (
-            <Card key={rule.id} className="py-2">
+            <Card
+              key={rule.id}
+              data-selected={selectedRepeatId === rule.id || undefined}
+              className={
+                selectedRepeatId === rule.id
+                  ? "py-2 border-primary bg-accent/40 ring-1 ring-primary/50 transition-colors"
+                  : "py-2 transition-colors"
+              }
+            >
               <CardContent className="flex items-center justify-between gap-2 px-3">
                 <div className="min-w-0 space-y-1">
                   <div className="text-sm font-medium">
@@ -498,16 +512,20 @@ export default function PieceRepeatsTab({
                   </div>
                   {rule.voltas && rule.voltas.length > 0 && (
                     <div className="flex flex-wrap gap-1 pt-0.5">
-                      {rule.voltas.map((v) => (
-                        <Badge
-                          key={v.id}
-                          variant="secondary"
-                          className="text-[10px]"
-                        >
-                          {formatVoltaPasses(v.passes)} Bars {v.startBar}
-                          {v.endBar !== v.startBar ? `–${v.endBar}` : ""}
-                        </Badge>
-                      ))}
+                      {rule.voltas.map((v) => {
+                        const isVoltaSelected = selectedVoltaId === v.id;
+                        return (
+                          <Badge
+                            key={v.id}
+                            data-selected={isVoltaSelected || undefined}
+                            variant={isVoltaSelected ? "default" : "secondary"}
+                            className="text-[10px]"
+                          >
+                            {formatVoltaPasses(v.passes)} Bars {v.startBar}
+                            {v.endBar !== v.startBar ? `–${v.endBar}` : ""}
+                          </Badge>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -520,6 +538,7 @@ export default function PieceRepeatsTab({
                       onClick={() => {
                         setIsAddingRepeat(false);
                         setEditingRepeatId(rule.id);
+                        onSelectRepeat?.(rule.id);
                         setRepeatStartBar(rule.startBar);
                         setRepeatEndBar(rule.endBar);
                         setRepeatCount(rule.repeatCount);

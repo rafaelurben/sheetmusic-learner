@@ -84,10 +84,12 @@ function PieceOverviewCard({
               <GaugeIcon className="size-3.5" />
               {piece.difficulty}
             </span>
-            <span className="flex items-center gap-1">
-              <MetronomeIcon className="size-3.5" />
-              {piece.bpmRange}
-            </span>
+            {piece.bpmRange ? (
+              <span className="flex items-center gap-1">
+                <MetronomeIcon className="size-3.5" />
+                {piece.bpmRange}
+              </span>
+            ) : null}
           </div>
         </CardContent>
       </Card>

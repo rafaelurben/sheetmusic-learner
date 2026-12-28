@@ -13,13 +13,9 @@ import {
 } from "@/shadcn/components/ui/dialog.tsx";
 import { Input } from "@/shadcn/components/ui/input.tsx";
 import { Label } from "@/shadcn/components/ui/label.tsx";
-import { getDocument, GlobalWorkerOptions } from "pdfjs-dist";
-import pdfWorker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { toast } from "sonner";
 import { Spinner } from "@/shadcn/components/ui/spinner.tsx";
 import { ResponseError } from "@/api/generated/openapi";
-
-GlobalWorkerOptions.workerSrc = pdfWorker;
 
 const PDF_RENDER_SCALE = 300 / 72;
 
@@ -48,6 +44,12 @@ function baseNameWithoutExtension(fileName: string): string {
 
 async function convertPdfToPages(file: File): Promise<ConvertedPdfPage[]> {
   console.log("Converting pdf...");
+  const [{ getDocument, GlobalWorkerOptions }, { default: pdfWorker }] =
+    await Promise.all([
+      import("pdfjs-dist"),
+      import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
+    ]);
+  GlobalWorkerOptions.workerSrc = pdfWorker;
   const arrayBuffer = await file.arrayBuffer();
   const documentTask = getDocument({
     data: arrayBuffer,

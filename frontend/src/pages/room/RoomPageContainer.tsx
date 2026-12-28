@@ -191,8 +191,9 @@ export default function RoomPageContainer() {
       <ErrorPage
         title="Room not found"
         description="This room was not found."
-        /* eslint-disable-next-line @typescript-eslint/no-misused-promises */
-        action={() => navigate("/")}
+        action={() => {
+          void navigate("/");
+        }}
       />
     );
   } else if (notAllowed) {

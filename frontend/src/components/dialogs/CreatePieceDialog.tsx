@@ -1,27 +1,37 @@
 /*
  * (C) 2026. - Rafael Urben
  */
-import { useState } from "react";
+import { type SubmitEvent, useState } from "react";
 import { Button } from "@/shadcn/components/ui/button";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/shadcn/components/ui/dialog";
-import { Label } from "@/shadcn/components/ui/label";
-import { Input } from "@/shadcn/components/ui/input";
 import VisibilityControls from "@/components/permissions/VisibilityControls.tsx";
 import { usePiecesApi } from "@/api/useAuthenticatedApiClient.ts";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { PieceMetadataFields } from "@/components/dialogs/PieceMetadataFields.tsx";
+import {
+  hasPieceMetadataErrors,
+  type PieceMetadataFieldKey,
+  type PieceMetadataFormValues,
+  validatePieceMetadata,
+} from "@/components/dialogs/pieceMetadataValidation.ts";
 
 interface CreatePieceDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
-const initialValues = {
+
+const initialValues: PieceMetadataFormValues & {
+  isPublic: boolean;
+  isDiscoverable: boolean;
+} = {
   title: "",
   composer: "",
   year: "",
@@ -41,28 +51,39 @@ export function CreatePieceDialog({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [values, setValues] = useState(initialValues);
+  const [touched, setTouched] = useState<
+    Partial<Record<PieceMetadataFieldKey, boolean>>
+  >({});
+  const [hasSubmitted, setHasSubmitted] = useState(false);
 
-  const canCreate =
-    values.title.trim() &&
-    values.composer.trim() &&
-    values.year.trim() &&
-    values.description.trim() &&
-    values.difficulty.trim() &&
-    values.bpmRange.trim();
+  const errors = validatePieceMetadata(values);
 
-  const updateField = (
-    key: Exclude<keyof typeof initialValues, "isPublic" | "isDiscoverable">,
-    value: string,
-  ) => {
+  const updateField = (key: PieceMetadataFieldKey, value: string) => {
     setValues((current) => ({ ...current, [key]: value }));
+  };
+
+  const markFieldTouched = (key: PieceMetadataFieldKey) => {
+    setTouched((current) => ({ ...current, [key]: true }));
   };
 
   const resetDialog = () => {
     setValues(initialValues);
+    setTouched({});
+    setHasSubmitted(false);
   };
 
-  const handleCreatePiece = async () => {
-    if (!canCreate) return;
+  const handleOpenChange = (nextOpen: boolean) => {
+    onOpenChange(nextOpen);
+    if (!nextOpen) {
+      resetDialog();
+    }
+  };
+
+  const handleCreatePiece = async (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setHasSubmitted(true);
+
+    if (hasPieceMetadataErrors(errors)) return;
 
     setIsSubmitting(true);
     try {
@@ -73,14 +94,13 @@ export function CreatePieceDialog({
           year: values.year.trim(),
           description: values.description.trim(),
           difficulty: values.difficulty.trim(),
-          bpmRange: values.bpmRange.trim(),
+          bpmRange: values.bpmRange.trim() || null,
           isPublic: values.isPublic,
           isDiscoverable: values.isDiscoverable,
         },
       });
 
-      onOpenChange(false);
-      resetDialog();
+      handleOpenChange(false);
       void navigate(`/pieces/${newPiece.id}`);
       toast.success("Successfully created new piece!");
     } catch (error) {
@@ -92,116 +112,69 @@ export function CreatePieceDialog({
   };
 
   const handleCancel = () => {
-    onOpenChange(false);
-    resetDialog();
+    handleOpenChange(false);
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Create Piece</DialogTitle>
+          <DialogDescription>
+            Fields marked with{" "}
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>{" "}
+            are required.
+          </DialogDescription>
         </DialogHeader>
-        <div className="space-y-4 py-4">
-          <div className="space-y-2">
-            <Label htmlFor="piece-title">Title</Label>
-            <Input
-              id="piece-title"
-              value={values.title}
-              onChange={(e) => {
-                updateField("title", e.target.value);
-              }}
+        <form
+          noValidate
+          onSubmit={(event) => {
+            void handleCreatePiece(event);
+          }}
+        >
+          <div className="space-y-4 py-4">
+            <PieceMetadataFields
+              idPrefix="create-piece"
+              values={values}
+              errors={errors}
+              touched={touched}
+              showAllErrors={hasSubmitted}
               disabled={isSubmitting}
+              onChange={updateField}
+              onBlur={markFieldTouched}
+            />
+            <VisibilityControls
+              idPrefix="create-piece"
+              resourceLabel="piece"
+              isPublic={values.isPublic}
+              isDiscoverable={values.isDiscoverable}
+              editable={true}
+              disabled={isSubmitting}
+              onChange={(next) => {
+                setValues((current) => ({
+                  ...current,
+                  isPublic: next.isPublic,
+                  isDiscoverable: next.isDiscoverable,
+                }));
+              }}
             />
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="piece-composer">Composer</Label>
-            <Input
-              id="piece-composer"
-              value={values.composer}
-              onChange={(e) => {
-                updateField("composer", e.target.value);
-              }}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleCancel}
               disabled={isSubmitting}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="piece-year">Year</Label>
-            <Input
-              id="piece-year"
-              value={values.year}
-              onChange={(e) => {
-                updateField("year", e.target.value);
-              }}
-              disabled={isSubmitting}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="piece-description">Description</Label>
-            <Input
-              id="piece-description"
-              value={values.description}
-              onChange={(e) => {
-                updateField("description", e.target.value);
-              }}
-              disabled={isSubmitting}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="piece-difficulty">Difficulty</Label>
-            <Input
-              id="piece-difficulty"
-              value={values.difficulty}
-              onChange={(e) => {
-                updateField("difficulty", e.target.value);
-              }}
-              disabled={isSubmitting}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="piece-bpm-range">BPM Range</Label>
-            <Input
-              id="piece-bpm-range"
-              value={values.bpmRange}
-              onChange={(e) => {
-                updateField("bpmRange", e.target.value);
-              }}
-              disabled={isSubmitting}
-            />
-          </div>
-          <VisibilityControls
-            idPrefix="create-piece"
-            resourceLabel="piece"
-            isPublic={values.isPublic}
-            isDiscoverable={values.isDiscoverable}
-            editable={true}
-            disabled={isSubmitting}
-            onChange={(next) => {
-              setValues((current) => ({
-                ...current,
-                isPublic: next.isPublic,
-                isDiscoverable: next.isDiscoverable,
-              }));
-            }}
-          />
-        </div>
-        <DialogFooter>
-          <Button
-            variant="outline"
-            onClick={handleCancel}
-            disabled={isSubmitting}
-          >
-            Cancel
-          </Button>
-          <Button
-            onClick={() => {
-              void handleCreatePiece();
-            }}
-            disabled={isSubmitting || !canCreate}
-          >
-            {isSubmitting ? "Creating..." : "Create"}
-          </Button>
-        </DialogFooter>
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={isSubmitting}>
+              {isSubmitting ? "Creating..." : "Create"}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );
