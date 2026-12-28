@@ -4,6 +4,8 @@
     "unknownPiece": "Unbekanntes Stück",
     "playInDialog": "Im Dialog wiedergeben",
     "permissions": "Berechtigungen",
+    "export": "Exportieren",
+    "exporting": "Exportiere...",
     "history": "Verlauf",
     "deleteConfirm": "Dieses Stück löschen?",
     "notFoundTitle": "Stück nicht gefunden",
@@ -12,6 +14,7 @@
   "toasts": {
     "deleted": "Stück gelöscht.",
     "deleteFailed": "Stück konnte nicht gelöscht werden.",
+    "exportFailed": "Stück konnte nicht exportiert werden.",
     "loadFailed": "Stück konnte nicht geladen werden.",
     "deletedWhileViewing": "Das Stück, das du gerade angesehen hast, wurde gelöscht.",
     "visibilityUpdateFailed": "Anfrage zur Aktualisierung der Sichtbarkeit konnte nicht gesendet werden.",

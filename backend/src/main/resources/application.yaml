@@ -4,6 +4,11 @@ app:
     client-id: 9hqglmXcUaCUv1ZyRWe2yFaELwlrrqO4UHZ1PNt8
     issuer: https://auth.cloud.rafaelurben.ch/application/o/sheetmusic-learner/
     scope: openid profile email roles offline_access
+  piece-transfer:
+    max-entries: ${PIECE_IMPORT_MAX_ENTRIES:200}
+    max-total-uncompressed-bytes: ${PIECE_IMPORT_MAX_TOTAL_UNCOMPRESSED_BYTES:104857600}
+    max-manifest-bytes: ${PIECE_IMPORT_MAX_MANIFEST_BYTES:5242880}
+    max-sheet-bytes: ${PIECE_IMPORT_MAX_SHEET_BYTES:20971520}
 
 spring:
   application:

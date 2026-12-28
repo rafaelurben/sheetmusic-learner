@@ -29,6 +29,7 @@
   "piecesOverview": {
     "subtitle": "Manage pieces shared directly with you or discover public sheet music.",
     "createButton": "Create Piece",
+    "importButton": "Import Piece",
     "searchPlaceholder": "Search pieces by title, composer, difficulty...",
     "directAccess": {
       "title": "Pieces with direct access",
@@ -75,6 +76,20 @@
       "title": "Create Piece",
       "success": "Successfully created new piece!",
       "error": "Failed to create piece!"
+    },
+    "importPiece": {
+      "title": "Import Piece",
+      "description": "Upload a previously exported piece ZIP archive to create a new private piece.",
+      "fileLabel": "Piece archive (.zip)",
+      "selectFileHint": "Choose a .zip archive exported from sheetmusic-learner (max 50 MB).",
+      "selectedFile": "Selected: {{name}} ({{size}})",
+      "fileRequired": "Please select a ZIP archive to import.",
+      "invalidFileType": "Only .zip archives are supported.",
+      "fileTooLarge": "The selected file exceeds the 50 MB upload limit.",
+      "submit": "Import",
+      "submitting": "Importing...",
+      "success": "Piece imported successfully!",
+      "error": "Failed to import piece."
     },
     "editPiece": {
       "title": "Edit Piece"

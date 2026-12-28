@@ -13,6 +13,10 @@ vi.mock("@/components/dialogs/CreatePieceDialog.tsx", () => ({
   CreatePieceDialog: () => null,
 }));
 
+vi.mock("@/components/dialogs/ImportPieceDialog.tsx", () => ({
+  ImportPieceDialog: () => null,
+}));
+
 function makePiece(
   overrides: Partial<PieceMetadataDto> & { id: string; title: string },
 ): PieceMetadataDto {

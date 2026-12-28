@@ -125,6 +125,36 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
+  /api/v1/pieces/import:
+    post:
+      summary: Import a piece from a ZIP archive
+      operationId: importPiece
+      tags:
+        - pieces
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+                - file
+      responses:
+        '201':
+          description: Imported piece
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PieceDto'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
   /api/v1/pieces/{id}:
     get:
       summary: Get a specific piece
@@ -194,6 +224,34 @@ paths:
                   $ref: '#/components/schemas/ScoreSheetDto'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/v1/pieces/{id}/export:
+    get:
+      summary: Export a piece as a ZIP archive
+      operationId: exportPiece
+      tags:
+        - pieces
+      parameters:
+        - $ref: '#/components/parameters/id'
+      responses:
+        '200':
+          description: Exported piece ZIP archive
+          headers:
+            Content-Disposition:
+              description: Attachment filename for the exported archive
+              schema:
+                type: string
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
