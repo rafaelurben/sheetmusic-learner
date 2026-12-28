@@ -1,19 +1,25 @@
 /*
  * (C) 2026. - Rafael Urben
  */
-import { useEffect, useState } from "react";
+import { type SubmitEvent, useEffect, useState } from "react";
 import { Button } from "@/shadcn/components/ui/button.tsx";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/shadcn/components/ui/dialog.tsx";
-import { Label } from "@/shadcn/components/ui/label.tsx";
-import { Input } from "@/shadcn/components/ui/input.tsx";
 import { stompPublishingService } from "@/service/stompPublishingService.ts";
 import type { PieceDto } from "@/api/generated/openapi";
+import { PieceMetadataFields } from "@/components/dialogs/PieceMetadataFields.tsx";
+import {
+  hasPieceMetadataErrors,
+  type PieceMetadataFieldKey,
+  type PieceMetadataFormValues,
+  validatePieceMetadata,
+} from "@/components/dialogs/pieceMetadataValidation.ts";
 
 interface EditPieceDialogProps {
   open: boolean;
@@ -21,63 +27,56 @@ interface EditPieceDialogProps {
   piece: PieceDto;
 }
 
-export default function EditPieceDialog({
-  open,
-  onOpenChange,
-  piece,
-}: Readonly<EditPieceDialogProps>) {
-  const [values, setValues] = useState({
+function toFormValues(piece: PieceDto): PieceMetadataFormValues {
+  return {
     title: piece.title,
     composer: piece.composer,
     year: piece.year,
     description: piece.description,
     difficulty: piece.difficulty,
     bpmRange: piece.bpmRange ?? "",
-  });
+  };
+}
+
+export default function EditPieceDialog({
+  open,
+  onOpenChange,
+  piece,
+}: Readonly<EditPieceDialogProps>) {
+  const [values, setValues] = useState<PieceMetadataFormValues>(() =>
+    toFormValues(piece),
+  );
+  const [touched, setTouched] = useState<
+    Partial<Record<PieceMetadataFieldKey, boolean>>
+  >({});
+  const [hasSubmitted, setHasSubmitted] = useState(false);
 
   useEffect(() => {
     if (open) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setValues({
-        title: piece.title,
-        composer: piece.composer,
-        year: piece.year,
-        description: piece.description,
-        difficulty: piece.difficulty,
-        bpmRange: piece.bpmRange ?? "",
-      });
+      setValues(toFormValues(piece));
+      setTouched({});
+      setHasSubmitted(false);
     }
   }, [open, piece]);
 
-  const trimmedValues = {
-    ...values,
-    title: values.title.trim(),
-    composer: values.composer.trim(),
-    year: values.year.trim(),
-    description: values.description.trim(),
-    difficulty: values.difficulty.trim(),
-    bpmRange: values.bpmRange.trim(),
-  };
+  const errors = validatePieceMetadata(values);
 
-  const canSave =
-    trimmedValues.title &&
-    trimmedValues.composer &&
-    trimmedValues.year &&
-    trimmedValues.description &&
-    trimmedValues.difficulty;
+  const handleSave = (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setHasSubmitted(true);
 
-  const handleSave = () => {
-    if (!canSave) return;
+    if (hasPieceMetadataErrors(errors)) return;
 
     onOpenChange(false);
 
     stompPublishingService.pieceUpdate(piece.id, {
-      title: trimmedValues.title,
-      composer: trimmedValues.composer,
-      year: trimmedValues.year,
-      description: trimmedValues.description,
-      difficulty: trimmedValues.difficulty,
-      bpmRange: trimmedValues.bpmRange || null,
+      title: values.title.trim(),
+      composer: values.composer.trim(),
+      year: values.year.trim(),
+      description: values.description.trim(),
+      difficulty: values.difficulty.trim(),
+      bpmRange: values.bpmRange.trim() || null,
       isPublic: piece.isPublic,
       isDiscoverable: piece.isDiscoverable,
     });
@@ -85,14 +84,9 @@ export default function EditPieceDialog({
 
   const handleCancel = () => {
     onOpenChange(false);
-    setValues({
-      title: piece.title,
-      composer: piece.composer,
-      year: piece.year,
-      description: piece.description,
-      difficulty: piece.difficulty,
-      bpmRange: piece.bpmRange ?? "",
-    });
+    setValues(toFormValues(piece));
+    setTouched({});
+    setHasSubmitted(false);
   };
 
   return (
@@ -100,89 +94,37 @@ export default function EditPieceDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Edit Piece</DialogTitle>
+          <DialogDescription>
+            Fields marked with{" "}
+            <span className="text-destructive" aria-hidden="true">
+              *
+            </span>{" "}
+            are required.
+          </DialogDescription>
         </DialogHeader>
-        <div className="space-y-4 py-4">
-          <div className="space-y-2">
-            <Label htmlFor="piece-title">Title</Label>
-            <Input
-              id="piece-title"
-              value={values.title}
-              onChange={(e) => {
-                setValues((current) => ({ ...current, title: e.target.value }));
+        <form noValidate onSubmit={handleSave}>
+          <div className="py-4">
+            <PieceMetadataFields
+              idPrefix="edit-piece"
+              values={values}
+              errors={errors}
+              touched={touched}
+              showAllErrors={hasSubmitted}
+              onChange={(key, value) => {
+                setValues((current) => ({ ...current, [key]: value }));
+              }}
+              onBlur={(key) => {
+                setTouched((current) => ({ ...current, [key]: true }));
               }}
             />
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="piece-composer">Composer</Label>
-            <Input
-              id="piece-composer"
-              value={values.composer}
-              onChange={(e) => {
-                setValues((current) => ({
-                  ...current,
-                  composer: e.target.value,
-                }));
-              }}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="piece-year">Year</Label>
-            <Input
-              id="piece-year"
-              value={values.year}
-              onChange={(e) => {
-                setValues((current) => ({ ...current, year: e.target.value }));
-              }}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="piece-description">Description</Label>
-            <Input
-              id="piece-description"
-              value={values.description}
-              onChange={(e) => {
-                setValues((current) => ({
-                  ...current,
-                  description: e.target.value,
-                }));
-              }}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="piece-difficulty">Difficulty</Label>
-            <Input
-              id="piece-difficulty"
-              value={values.difficulty}
-              onChange={(e) => {
-                setValues((current) => ({
-                  ...current,
-                  difficulty: e.target.value,
-                }));
-              }}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="piece-bpm-range">BPM Range</Label>
-            <Input
-              id="piece-bpm-range"
-              value={values.bpmRange}
-              onChange={(e) => {
-                setValues((current) => ({
-                  ...current,
-                  bpmRange: e.target.value,
-                }));
-              }}
-            />
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={handleCancel}>
-            Cancel
-          </Button>
-          <Button onClick={handleSave} disabled={!canSave}>
-            Save
-          </Button>
-        </DialogFooter>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={handleCancel}>
+              Cancel
+            </Button>
+            <Button type="submit">Save</Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );
