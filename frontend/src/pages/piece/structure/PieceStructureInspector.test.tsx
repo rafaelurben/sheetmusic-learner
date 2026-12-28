@@ -428,4 +428,74 @@ describe("PieceStructureInspector", () => {
     });
     expect(onClearSelection).toHaveBeenCalledTimes(1);
   });
+
+  it("selects an element on the timeline when starting to edit it in the sidebar", () => {
+    const piece = createTestPiece();
+    piece.structure.repeatRules = [
+      { id: "r1", startBar: 1, endBar: 6, repeatCount: 2, voltas: [] },
+    ];
+    usePieceStore.getState().setPiece(piece);
+    const onSelectElement = vi.fn();
+
+    act(() => {
+      root.render(
+        <PieceStructureInspector
+          pieceId={piece.id}
+          structure={piece.structure}
+          canEdit={true}
+          onSelectElement={onSelectElement}
+        />,
+      );
+    });
+
+    enableEditMode(container);
+
+    // Edit meter change
+    act(() => {
+      findButtonByText(container, /^Meter/)?.click();
+    });
+    act(() => {
+      container
+        .querySelector<HTMLButtonElement>(
+          'button[aria-label="Edit meter at bar 1"]',
+        )
+        ?.click();
+    });
+    expect(onSelectElement).toHaveBeenLastCalledWith({
+      type: "meter",
+      id: "m1",
+    });
+
+    // Edit tempo event
+    act(() => {
+      findButtonByText(container, /^Tempo/)?.click();
+    });
+    act(() => {
+      container
+        .querySelector<HTMLButtonElement>(
+          'button[aria-label="Edit tempo at bar 1"]',
+        )
+        ?.click();
+    });
+    expect(onSelectElement).toHaveBeenLastCalledWith({
+      type: "tempo",
+      id: "t1",
+    });
+
+    // Edit repeat rule
+    act(() => {
+      findButtonByText(container, /^Repeats/)?.click();
+    });
+    act(() => {
+      container
+        .querySelector<HTMLButtonElement>(
+          'button[aria-label="Edit repeat 1-6"]',
+        )
+        ?.click();
+    });
+    expect(onSelectElement).toHaveBeenLastCalledWith({
+      type: "repeat",
+      id: "r1",
+    });
+  });
 });

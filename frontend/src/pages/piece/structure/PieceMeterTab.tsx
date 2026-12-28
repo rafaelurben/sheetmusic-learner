@@ -26,6 +26,7 @@ interface PieceMeterTabProps {
   meterChanges: MeterChangeDto[];
   canEdit: boolean;
   selectedMeterId?: string | null;
+  onSelectMeter?: (id: string) => void;
 }
 
 export default function PieceMeterTab({
@@ -35,6 +36,7 @@ export default function PieceMeterTab({
   meterChanges,
   canEdit,
   selectedMeterId = null,
+  onSelectMeter,
 }: Readonly<PieceMeterTabProps>) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
@@ -64,6 +66,7 @@ export default function PieceMeterTab({
   const handleStartEdit = (mc: MeterChangeDto) => {
     setIsAdding(false);
     setEditingId(mc.id);
+    onSelectMeter?.(mc.id);
     setStartBar(mc.startBar);
     setNumerator(mc.numerator);
     setDenominator(mc.denominator);

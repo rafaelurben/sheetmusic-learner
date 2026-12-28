@@ -35,6 +35,7 @@ interface PieceRepeatsTabProps {
   canEdit: boolean;
   selectedRepeatId?: string | null;
   selectedVoltaId?: string | null;
+  onSelectRepeat?: (id: string) => void;
 }
 
 interface DraftVolta {
@@ -84,6 +85,7 @@ export default function PieceRepeatsTab({
   canEdit,
   selectedRepeatId = null,
   selectedVoltaId = null,
+  onSelectRepeat,
 }: Readonly<PieceRepeatsTabProps>) {
   // Repeat form state
   const [editingRepeatId, setEditingRepeatId] = useState<string | null>(null);
@@ -536,6 +538,7 @@ export default function PieceRepeatsTab({
                       onClick={() => {
                         setIsAddingRepeat(false);
                         setEditingRepeatId(rule.id);
+                        onSelectRepeat?.(rule.id);
                         setRepeatStartBar(rule.startBar);
                         setRepeatEndBar(rule.endBar);
                         setRepeatCount(rule.repeatCount);

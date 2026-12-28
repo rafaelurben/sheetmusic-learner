@@ -34,6 +34,7 @@ interface PieceTempoTabProps {
   structure: PieceStructureDto;
   canEdit: boolean;
   selectedTempoId?: string | null;
+  onSelectTempo?: (id: string) => void;
 }
 
 const CURVE_LABELS: Record<TempoCurve, string> = {
@@ -49,6 +50,7 @@ export default function PieceTempoTab({
   structure,
   canEdit,
   selectedTempoId = null,
+  onSelectTempo,
 }: Readonly<PieceTempoTabProps>) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
@@ -134,6 +136,7 @@ export default function PieceTempoTab({
   const startEdit = (event: TempoEventDto) => {
     setIsAdding(false);
     setEditingId(event.id);
+    onSelectTempo?.(event.id);
     setEventType(event.type);
     setStartBar(event.startBar);
     setStartBeat(event.startBeat);

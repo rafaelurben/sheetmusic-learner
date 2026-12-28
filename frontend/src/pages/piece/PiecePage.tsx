@@ -211,6 +211,7 @@ export default function PiecePage() {
               structure={piece.structure}
               canEdit={canEditPiece}
               selectedElement={timelineSelection}
+              onSelectElement={setTimelineSelection}
               onClearSelection={() => {
                 setTimelineSelection(null);
               }}

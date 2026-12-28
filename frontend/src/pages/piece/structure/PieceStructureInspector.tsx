@@ -33,6 +33,7 @@ interface PieceStructureInspectorProps {
   structure: PieceStructureDto;
   canEdit: boolean;
   selectedElement?: TimelineSelection | null;
+  onSelectElement?: (selection: TimelineSelection) => void;
   onClearSelection?: () => void;
 }
 
@@ -41,6 +42,7 @@ export default function PieceStructureInspector({
   structure,
   canEdit,
   selectedElement = null,
+  onSelectElement,
   onClearSelection,
 }: Readonly<PieceStructureInspectorProps>) {
   const [manualTab, setManualTab] = useState<InspectorTab>("sections");
@@ -167,6 +169,9 @@ export default function PieceStructureInspector({
             selectedSectionId={
               selectedElement?.type === "section" ? selectedElement.id : null
             }
+            onSelectSection={(id) => {
+              onSelectElement?.({ type: "section", id });
+            }}
           />
         ) : (
           <ScrollArea className="h-full pr-2">
@@ -180,6 +185,9 @@ export default function PieceStructureInspector({
                 selectedMeterId={
                   selectedElement?.type === "meter" ? selectedElement.id : null
                 }
+                onSelectMeter={(id) => {
+                  onSelectElement?.({ type: "meter", id });
+                }}
               />
             )}
             {activeTab === "tempo" && (
@@ -190,6 +198,9 @@ export default function PieceStructureInspector({
                 selectedTempoId={
                   selectedElement?.type === "tempo" ? selectedElement.id : null
                 }
+                onSelectTempo={(id) => {
+                  onSelectElement?.({ type: "tempo", id });
+                }}
               />
             )}
             {activeTab === "repeats" && (
@@ -210,6 +221,9 @@ export default function PieceStructureInspector({
                 selectedVoltaId={
                   selectedElement?.type === "volta" ? selectedElement.id : null
                 }
+                onSelectRepeat={(id) => {
+                  onSelectElement?.({ type: "repeat", id });
+                }}
               />
             )}
           </ScrollArea>
