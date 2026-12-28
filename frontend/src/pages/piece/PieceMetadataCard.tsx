@@ -59,10 +59,12 @@ export default function PieceMetadataCard({
           <GaugeIcon size="1rem" className="text-muted-foreground" />
           {piece.difficulty}
         </div>
-        <div className="flex gap-1.5 items-center">
-          <MetronomeIcon size="1rem" className="text-muted-foreground" />
-          {piece.bpmRange}
-        </div>
+        {piece.bpmRange ? (
+          <div className="flex gap-1.5 items-center">
+            <MetronomeIcon size="1rem" className="text-muted-foreground" />
+            {piece.bpmRange}
+          </div>
+        ) : null}
       </CardContent>
     </Card>
   );

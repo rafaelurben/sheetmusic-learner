@@ -47,8 +47,7 @@ export function CreatePieceDialog({
     values.composer.trim() &&
     values.year.trim() &&
     values.description.trim() &&
-    values.difficulty.trim() &&
-    values.bpmRange.trim();
+    values.difficulty.trim();
 
   const updateField = (
     key: Exclude<keyof typeof initialValues, "isPublic" | "isDiscoverable">,
@@ -73,7 +72,7 @@ export function CreatePieceDialog({
           year: values.year.trim(),
           description: values.description.trim(),
           difficulty: values.difficulty.trim(),
-          bpmRange: values.bpmRange.trim(),
+          bpmRange: values.bpmRange.trim() || null,
           isPublic: values.isPublic,
           isDiscoverable: values.isDiscoverable,
         },

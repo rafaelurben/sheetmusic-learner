@@ -32,7 +32,7 @@ export default function EditPieceDialog({
     year: piece.year,
     description: piece.description,
     difficulty: piece.difficulty,
-    bpmRange: piece.bpmRange,
+    bpmRange: piece.bpmRange ?? "",
   });
 
   useEffect(() => {
@@ -44,7 +44,7 @@ export default function EditPieceDialog({
         year: piece.year,
         description: piece.description,
         difficulty: piece.difficulty,
-        bpmRange: piece.bpmRange,
+        bpmRange: piece.bpmRange ?? "",
       });
     }
   }, [open, piece]);
@@ -64,8 +64,7 @@ export default function EditPieceDialog({
     trimmedValues.composer &&
     trimmedValues.year &&
     trimmedValues.description &&
-    trimmedValues.difficulty &&
-    trimmedValues.bpmRange;
+    trimmedValues.difficulty;
 
   const handleSave = () => {
     if (!canSave) return;
@@ -78,7 +77,7 @@ export default function EditPieceDialog({
       year: trimmedValues.year,
       description: trimmedValues.description,
       difficulty: trimmedValues.difficulty,
-      bpmRange: trimmedValues.bpmRange,
+      bpmRange: trimmedValues.bpmRange || null,
       isPublic: piece.isPublic,
       isDiscoverable: piece.isDiscoverable,
     });
@@ -92,7 +91,7 @@ export default function EditPieceDialog({
       year: piece.year,
       description: piece.description,
       difficulty: piece.difficulty,
-      bpmRange: piece.bpmRange,
+      bpmRange: piece.bpmRange ?? "",
     });
   };
 
