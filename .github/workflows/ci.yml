@@ -195,7 +195,7 @@ jobs:
       needs.build-backend.result == 'success' &&
       needs.build-frontend.result == 'success' &&
       (needs.github-release-draft.result == 'success' || needs.github-release-draft.result == 'skipped')
-    uses: rafaelurben/cloud-deployments/.github/workflows/release.yml@a0dc2a38f8b2c5405356fe2c386babebd15ff14b # workflows-v0.3.0
+    uses: rafaelurben/cloud-deployments/.github/workflows/release.yml@5ddc6b3e2695014938ef5d2c2e6762fec4ea6ef5 # workflows-v0.3.1
     with:
       config-file: deploy/config.json
     secrets:
