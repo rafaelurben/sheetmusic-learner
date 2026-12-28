@@ -80,8 +80,9 @@ export default function PiecePageContainer() {
       <ErrorPage
         title="Piece not found"
         description="This piece was not found."
-        /* eslint-disable-next-line @typescript-eslint/no-misused-promises */
-        action={() => navigate("/")}
+        action={() => {
+          void navigate("/");
+        }}
       />
     );
   } else if (notAllowed) {

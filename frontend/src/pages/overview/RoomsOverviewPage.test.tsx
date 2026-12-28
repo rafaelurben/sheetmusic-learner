@@ -156,13 +156,13 @@ describe("RoomsOverviewPage", () => {
       'input[aria-label="Search rooms"]',
     );
     act(() => {
-      // eslint-disable-next-line @typescript-eslint/unbound-method
-      const setter = Object.getOwnPropertyDescriptor(
-        HTMLInputElement.prototype,
-        "value",
-      )?.set;
-      setter?.call(searchInput, "clair");
-      searchInput?.dispatchEvent(new Event("input", { bubbles: true }));
+      if (searchInput) {
+        Object.getOwnPropertyDescriptor(
+          HTMLInputElement.prototype,
+          "value",
+        )?.set?.call(searchInput, "clair");
+        searchInput.dispatchEvent(new Event("input", { bubbles: true }));
+      }
     });
 
     expect(

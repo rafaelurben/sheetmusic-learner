@@ -11,8 +11,9 @@ export default function NotFoundPage() {
     <ErrorPage
       title="Page Not Found"
       description="Sorry, the page you're looking for doesn't exist. It may have been moved or deleted."
-      /* eslint-disable-next-line @typescript-eslint/no-misused-promises */
-      action={() => navigate("/")}
+      action={() => {
+        void navigate("/");
+      }}
     />
   );
 }

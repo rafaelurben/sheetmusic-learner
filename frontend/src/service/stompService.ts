@@ -51,8 +51,7 @@ class StompService {
       "StompService: Connecting with token:",
       initialToken ? initialToken.substring(0, 20) + "..." : "(none)",
     );
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment
-    this.client = new Client({
+    const stompConfig = Object.assign(new StompConfig(), {
       brokerURL:
         (globalThis.location.protocol === "https:" ? "wss://" : "ws://") +
         globalThis.location.host +
@@ -106,7 +105,8 @@ class StompService {
         console.error("=== STOMP ERROR ===", frame);
         config?.onStompError?.(frame);
       },
-    });
+    } satisfies Partial<StompConfig>);
+    this.client = new Client(stompConfig);
 
     console.log("StompService: Calling client.activate()");
     this.client.activate();

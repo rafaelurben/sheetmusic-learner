@@ -28,10 +28,11 @@ class MetronomeService {
       );
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-misused-promises
-    Object.entries(SOUND_FILES).forEach(async ([name, url]) => {
-      this.soundsMap[name as SoundName] = await this.loadSound(url);
-    });
+    for (const [name, url] of Object.entries(SOUND_FILES)) {
+      void this.loadSound(url).then((buffer) => {
+        this.soundsMap[name as SoundName] = buffer;
+      });
+    }
 
     // Fix for iOS/iPadOS not playing if mute switch is on
     if (

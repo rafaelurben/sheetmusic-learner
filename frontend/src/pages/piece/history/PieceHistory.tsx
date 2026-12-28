@@ -8,7 +8,7 @@ import {
 } from "@/api/generated/openapi";
 import { usePiecesApi } from "@/api/useAuthenticatedApiClient.ts";
 import { Button } from "@/shadcn/components/ui/button.tsx";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -43,7 +43,8 @@ export default function PieceHistory({ isOpen, pieceId }: Readonly<Props>) {
   const piecesApi = usePiecesApi();
 
   const [history, setHistory] = useState<PieceHistoryRevisionDto[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [refreshCount, setRefreshCount] = useState(0);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [expandedDays, setExpandedDays] = useState<Record<string, boolean>>({});
   const [selectedRevision, setSelectedRevision] =
     useState<PieceHistoryRevisionDto | null>(null);
@@ -53,6 +54,9 @@ export default function PieceHistory({ isOpen, pieceId }: Readonly<Props>) {
   const [isLoadingPreview, setIsLoadingPreview] = useState(false);
   const [previewPiece, setPreviewPiece] = useState<PieceDto | null>(null);
 
+  const currentLoadKey = `${pieceId}:${refreshCount}`;
+  const isLoading = isOpen && loadedKey !== currentLoadKey;
+
   const newestRevisionId = useMemo(
     () => (history.length > 0 ? history[0].revisionId : null),
     [history],
@@ -60,32 +64,40 @@ export default function PieceHistory({ isOpen, pieceId }: Readonly<Props>) {
 
   const dayGroups = useMemo(() => groupRevisionsByDay(history), [history]);
 
-  const fetchHistory = useCallback(async () => {
-    try {
-      setIsLoading(true);
-      const historyData = await piecesApi.getPieceHistory({ id: pieceId });
-      setHistory(historyData);
-    } catch (error: unknown) {
-      console.error("Failed to fetch piece history:", error);
-      if (error instanceof ResponseError) {
-        if (error.response.status === 403) {
-          toast.error(
-            "You don't have permission to view this piece's history.",
-          );
-        } else {
-          toast.error("Failed to fetch piece history.");
-        }
-      }
-    } finally {
-      setIsLoading(false);
-    }
-  }, [pieceId, piecesApi]);
-
   useEffect(() => {
     if (!isOpen) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void fetchHistory();
-  }, [fetchHistory, isOpen]);
+
+    let cancelled = false;
+
+    void piecesApi
+      .getPieceHistory({ id: pieceId })
+      .then((historyData) => {
+        if (!cancelled) {
+          setHistory(historyData);
+        }
+      })
+      .catch((error: unknown) => {
+        console.error("Failed to fetch piece history:", error);
+        if (!cancelled && error instanceof ResponseError) {
+          if (error.response.status === 403) {
+            toast.error(
+              "You don't have permission to view this piece's history.",
+            );
+          } else {
+            toast.error("Failed to fetch piece history.");
+          }
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoadedKey(currentLoadKey);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentLoadKey, isOpen, pieceId, piecesApi]);
 
   const handleRevertClick = (revision: PieceHistoryRevisionDto) => {
     setSelectedRevision(revision);
@@ -131,7 +143,7 @@ export default function PieceHistory({ isOpen, pieceId }: Readonly<Props>) {
       }
     } finally {
       setIsReverting(false);
-      void fetchHistory();
+      setRefreshCount((count) => count + 1);
     }
   };
 

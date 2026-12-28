@@ -51,18 +51,23 @@ export default function Player({
   const [isFullScreen, setIsFullScreen] = useState(false);
   const showTimeline = useMainStore((s) => s.showTimeline);
 
+  const effectiveSectionState = playbackState.playing
+    ? sectionStateOverride
+    : null;
+  const effectiveActiveBar = playbackState.playing ? activeBarOverride : null;
+
   const sortedSections = useSorted(piece.structure.sections);
   const baseBar =
     playbackState.lastPlayBar && playbackState.lastPlayBar >= 1
       ? playbackState.lastPlayBar
       : 1;
-  const currentBar = activeBarOverride ?? baseBar;
+  const currentBar = effectiveActiveBar ?? baseBar;
 
   const currentSection =
-    sectionStateOverride !== null
+    effectiveSectionState !== null
       ? sortedSections.find(
           (section) =>
-            section.position === sectionStateOverride.sectionPosition,
+            section.position === effectiveSectionState.sectionPosition,
         )
       : sortedSections.find(
           (section) =>
@@ -105,14 +110,6 @@ export default function Player({
     };
   }, [allowFullScreen]);
 
-  useEffect(() => {
-    if (!playbackState.playing) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setSectionStateOverride(null);
-      setActiveBarOverride(null);
-    }
-  }, [playbackState.playing]);
-
   return (
     <Card className="flex min-h-0 min-w-0 flex-1 flex-col py-3">
       <CardContent
@@ -125,7 +122,7 @@ export default function Player({
         <PlayerSheetDisplay
           piece={piece}
           currentSectionId={currentSection?.id}
-          sectionPlaybackState={sectionStateOverride}
+          sectionPlaybackState={effectiveSectionState}
         />
 
         <PlayerMetronome

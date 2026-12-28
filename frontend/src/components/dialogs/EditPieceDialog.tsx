@@ -1,7 +1,7 @@
 /*
  * (C) 2026. - Rafael Urben
  */
-import { type SubmitEvent, useEffect, useState } from "react";
+import { type SubmitEvent, useState } from "react";
 import { Button } from "@/shadcn/components/ui/button.tsx";
 import {
   Dialog,
@@ -38,11 +38,10 @@ function toFormValues(piece: PieceDto): PieceMetadataFormValues {
   };
 }
 
-export default function EditPieceDialog({
-  open,
-  onOpenChange,
+function EditPieceDialogForm({
   piece,
-}: Readonly<EditPieceDialogProps>) {
+  onClose,
+}: Readonly<{ piece: PieceDto; onClose: () => void }>) {
   const [values, setValues] = useState<PieceMetadataFormValues>(() =>
     toFormValues(piece),
   );
@@ -50,15 +49,6 @@ export default function EditPieceDialog({
     Partial<Record<PieceMetadataFieldKey, boolean>>
   >({});
   const [hasSubmitted, setHasSubmitted] = useState(false);
-
-  useEffect(() => {
-    if (open) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setValues(toFormValues(piece));
-      setTouched({});
-      setHasSubmitted(false);
-    }
-  }, [open, piece]);
 
   const errors = validatePieceMetadata(values);
 
@@ -68,7 +58,7 @@ export default function EditPieceDialog({
 
     if (hasPieceMetadataErrors(errors)) return;
 
-    onOpenChange(false);
+    onClose();
 
     stompPublishingService.pieceUpdate(piece.id, {
       title: values.title.trim(),
@@ -82,13 +72,38 @@ export default function EditPieceDialog({
     });
   };
 
-  const handleCancel = () => {
-    onOpenChange(false);
-    setValues(toFormValues(piece));
-    setTouched({});
-    setHasSubmitted(false);
-  };
+  return (
+    <form noValidate onSubmit={handleSave}>
+      <div className="py-4">
+        <PieceMetadataFields
+          idPrefix="edit-piece"
+          values={values}
+          errors={errors}
+          touched={touched}
+          showAllErrors={hasSubmitted}
+          onChange={(key, value) => {
+            setValues((current) => ({ ...current, [key]: value }));
+          }}
+          onBlur={(key) => {
+            setTouched((current) => ({ ...current, [key]: true }));
+          }}
+        />
+      </div>
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button type="submit">Save</Button>
+      </DialogFooter>
+    </form>
+  );
+}
 
+export default function EditPieceDialog({
+  open,
+  onOpenChange,
+  piece,
+}: Readonly<EditPieceDialogProps>) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
@@ -102,29 +117,14 @@ export default function EditPieceDialog({
             are required.
           </DialogDescription>
         </DialogHeader>
-        <form noValidate onSubmit={handleSave}>
-          <div className="py-4">
-            <PieceMetadataFields
-              idPrefix="edit-piece"
-              values={values}
-              errors={errors}
-              touched={touched}
-              showAllErrors={hasSubmitted}
-              onChange={(key, value) => {
-                setValues((current) => ({ ...current, [key]: value }));
-              }}
-              onBlur={(key) => {
-                setTouched((current) => ({ ...current, [key]: true }));
-              }}
-            />
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={handleCancel}>
-              Cancel
-            </Button>
-            <Button type="submit">Save</Button>
-          </DialogFooter>
-        </form>
+        {open ? (
+          <EditPieceDialogForm
+            piece={piece}
+            onClose={() => {
+              onOpenChange(false);
+            }}
+          />
+        ) : null}
       </DialogContent>
     </Dialog>
   );

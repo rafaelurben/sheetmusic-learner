@@ -21,15 +21,16 @@ function usePrevious<T>(value: T, initialValue: T) {
  * @param dependencies the actual dependencies
  * @param dependencyNames optional array of dependency names
  */
-// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
-export function useEffectDebugger<T>(
+export function useEffectDebugger(
   effectHook: (() => void) | (() => () => void),
-  dependencies: T[],
+  dependencies: unknown[],
   dependencyNames: string[] = [],
 ) {
-  const previousDeps: T[] = usePrevious(dependencies, []);
+  const previousDeps: unknown[] = usePrevious(dependencies, []);
 
-  const changedDeps = dependencies.reduce((accum, dependency, index) => {
+  const changedDeps = dependencies.reduce<
+    Record<string | number, { before: unknown; after: unknown }>
+  >((accum, dependency, index) => {
     if (dependency !== previousDeps[index]) {
       const keyName = dependencyNames[index] || index;
       return {
