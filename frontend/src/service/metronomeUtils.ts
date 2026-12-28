@@ -509,8 +509,8 @@ export function compilePlaybackTimeline(
       const beatDurationMs = beatDurationSec * 1000;
 
       playlist.push({
-        sound: "metronome",
-        gain: beatIdx === 0 ? 2 : 0.5,
+        sound: beatIdx === 0 ? "metronomeHigh" : "metronomeLow",
+        gain: 1,
         duration: beatDurationSec,
       });
       beatTimings.push({
@@ -611,8 +611,8 @@ export function createRampPreviewPlaylist(
         structure.tempoEvents,
       );
       playlist.push({
-        sound: "metronome",
-        gain: b === 0 ? 2 : 0.5,
+        sound: b === 0 ? "metronomeHigh" : "metronomeLow",
+        gain: 1,
         duration: 60 / bpm / tempoMultiplier,
       });
     }
