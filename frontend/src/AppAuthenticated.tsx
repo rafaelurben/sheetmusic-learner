@@ -1,6 +1,5 @@
 import { Route, Routes } from "react-router-dom";
 import Home from "./pages/Home.tsx";
-import RoomPageContainer from "./pages/room/RoomPageContainer.tsx";
 import {
   SidebarInset,
   SidebarProvider,
@@ -10,10 +9,6 @@ import { Separator } from "@/shadcn/components/ui/separator.tsx";
 import { AppSidebar } from "@/components/sidebar/AppSidebar.tsx";
 import type { CSSProperties } from "react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import PiecePageContainer from "@/pages/piece/PiecePageContainer.tsx";
-import PiecesOverviewPage from "@/pages/overview/PiecesOverviewPage.tsx";
-import RoomsOverviewPage from "@/pages/overview/RoomsOverviewPage.tsx";
-import DebugStompPage from "@/pages/debug/DebugStompPage.tsx";
 import { stompService } from "@/service/stompService.ts";
 import { useMainStore } from "@/zustand/mainStore.ts";
 import {
@@ -28,14 +23,27 @@ import type {
   GeneralEventDto,
   UserEventDto,
 } from "@/interfaces/async/EventDto.ts";
-import NotFoundPage from "./pages/error/NotFoundPage.tsx";
 import ErrorPage from "./pages/error/ErrorPage.tsx";
-import ForbiddenPage from "./pages/error/ForbiddenPage.tsx";
 import { Spinner } from "@/shadcn/components/ui/spinner.tsx";
 import { CloudAlertIcon, RefreshCcwIcon } from "lucide-react";
 import { useIsAdmin } from "@/service/hooks.ts";
 
+const RoomsOverviewPage = lazy(
+  () => import("@/pages/overview/RoomsOverviewPage.tsx"),
+);
+const RoomPageContainer = lazy(
+  () => import("@/pages/room/RoomPageContainer.tsx"),
+);
+const PiecesOverviewPage = lazy(
+  () => import("@/pages/overview/PiecesOverviewPage.tsx"),
+);
+const PiecePageContainer = lazy(
+  () => import("@/pages/piece/PiecePageContainer.tsx"),
+);
+const DebugStompPage = lazy(() => import("@/pages/debug/DebugStompPage.tsx"));
 const AdminRoutes = lazy(() => import("@/pages/admin/AdminRoutes.tsx"));
+const NotFoundPage = lazy(() => import("@/pages/error/NotFoundPage.tsx"));
+const ForbiddenPage = lazy(() => import("@/pages/error/ForbiddenPage.tsx"));
 
 const STOMP_CONNECTED_TOAST_ID = "stomp-connected";
 const STOMP_DISCONNECTED_TOAST_ID = "stomp-disconnected";
@@ -290,33 +298,27 @@ export default function AppAuthenticated() {
             <AppBreadcrumbs />
           </header>
           <main className="min-w-0 flex-1 p-1 md:p-2 lg:p-3">
-            <Routes>
-              <Route path="/" element={<Home />} />
-              <Route path="/rooms" element={<RoomsOverviewPage />} />
-              <Route path="/rooms/:id" element={<RoomPageContainer />} />
-              <Route path="/pieces" element={<PiecesOverviewPage />} />
-              <Route path="/pieces/:id" element={<PiecePageContainer />} />
-              <Route path="/debug/stomp" element={<DebugStompPage />} />
-              <Route
-                path="/admin/*"
-                element={
-                  isAdmin ? (
-                    <Suspense
-                      fallback={
-                        <div className="flex min-h-64 w-full items-center justify-center">
-                          <Spinner className="size-6" />
-                        </div>
-                      }
-                    >
-                      <AdminRoutes />
-                    </Suspense>
-                  ) : (
-                    <ForbiddenPage />
-                  )
-                }
-              />
-              <Route path="*" element={<NotFoundPage />} />
-            </Routes>
+            <Suspense
+              fallback={
+                <div className="flex min-h-64 w-full items-center justify-center">
+                  <Spinner className="size-6" />
+                </div>
+              }
+            >
+              <Routes>
+                <Route path="/" element={<Home />} />
+                <Route path="/rooms" element={<RoomsOverviewPage />} />
+                <Route path="/rooms/:id" element={<RoomPageContainer />} />
+                <Route path="/pieces" element={<PiecesOverviewPage />} />
+                <Route path="/pieces/:id" element={<PiecePageContainer />} />
+                <Route path="/debug/stomp" element={<DebugStompPage />} />
+                <Route
+                  path="/admin/*"
+                  element={isAdmin ? <AdminRoutes /> : <ForbiddenPage />}
+                />
+                <Route path="*" element={<NotFoundPage />} />
+              </Routes>
+            </Suspense>
           </main>
         </SidebarInset>
       </SidebarProvider>
