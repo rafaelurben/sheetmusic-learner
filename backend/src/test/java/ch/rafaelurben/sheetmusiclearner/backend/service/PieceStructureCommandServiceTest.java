@@ -330,40 +330,48 @@ class PieceStructureCommandServiceTest extends BaseSpringBootTest {
         commandService.applyCommand(owner, piece.getId(), new SetTotalBars(0, 8));
     UUID initialMeterId = v1.getMeterChanges().getFirst().getId();
 
-    // Valid 6/8 pattern with accents and silence
+    // Valid 6/8 pattern with accents, silence, and dotted quarter BPM display unit
     PieceStructureDto v2 =
         commandService.applyCommand(
-            owner, piece.getId(), new UpsertMeterChange(1, initialMeterId, 1, 6, 8, "B--x--"));
+            owner,
+            piece.getId(),
+            new UpsertMeterChange(
+                1, initialMeterId, 1, 6, 8, "B--x--", BpmDisplayUnit.DOTTED_QUARTER));
     assertEquals("B--x--", v2.getMeterChanges().getFirst().getBeatPattern());
+    assertEquals(
+        BpmDisplayUnit.DOTTED_QUARTER, v2.getMeterChanges().getFirst().getBpmDisplayUnit());
 
-    // Valid 4/4 pattern at bar 5 with accented half
+    // Valid 4/4 pattern at bar 5 with accented half and null bpmDisplayUnit
     PieceStructureDto v3 =
         commandService.applyCommand(
-            owner, piece.getId(), new UpsertMeterChange(2, null, 5, 4, 4, "BxXx"));
+            owner, piece.getId(), new UpsertMeterChange(2, null, 5, 4, 4, "BxXx", null));
     assertEquals(2, v3.getMeterChanges().size());
     assertEquals("BxXx", v3.getMeterChanges().get(1).getBeatPattern());
+    assertNull(v3.getMeterChanges().get(1).getBpmDisplayUnit());
 
     // Null beatPattern is allowed (uses frontend default)
     PieceStructureDto v4 =
         commandService.applyCommand(
             owner,
             piece.getId(),
-            new UpsertMeterChange(3, v3.getMeterChanges().get(1).getId(), 5, 4, 4, null));
+            new UpsertMeterChange(
+                3, v3.getMeterChanges().get(1).getId(), 5, 4, 4, null, BpmDisplayUnit.HALF));
     assertNull(v4.getMeterChanges().get(1).getBeatPattern());
+    assertEquals(BpmDisplayUnit.HALF, v4.getMeterChanges().get(1).getBpmDisplayUnit());
 
     // Wrong length rejected
     assertThrows(
         BadRequestException.class,
         () ->
             commandService.applyCommand(
-                owner, piece.getId(), new UpsertMeterChange(4, null, 7, 4, 4, "Bxx")));
+                owner, piece.getId(), new UpsertMeterChange(4, null, 7, 4, 4, "Bxx", null)));
 
     // Invalid character rejected
     assertThrows(
         BadRequestException.class,
         () ->
             commandService.applyCommand(
-                owner, piece.getId(), new UpsertMeterChange(4, null, 7, 4, 4, "BxxZ")));
+                owner, piece.getId(), new UpsertMeterChange(4, null, 7, 4, 4, "BxxZ", null)));
 
     getMessageAsserter()
         .assertSend(

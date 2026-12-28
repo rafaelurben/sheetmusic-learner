@@ -159,6 +159,18 @@
         "group322": "3 + 2 + 2",
         "allBeats": "All beats",
         "custom": "Custom"
+      },
+      "bpmDisplayUnit": "BPM display unit",
+      "bpmDisplayUnitDefault": "Default (meter denominator)",
+      "bpmUnits": {
+        "WHOLE": "Whole note",
+        "DOTTED_HALF": "Dotted half note",
+        "HALF": "Half note",
+        "DOTTED_QUARTER": "Dotted quarter note",
+        "QUARTER": "Quarter note",
+        "DOTTED_EIGHTH": "Dotted eighth note",
+        "EIGHTH": "Eighth note",
+        "SIXTEENTH": "Sixteenth note"
       }
     },
     "repeats": {

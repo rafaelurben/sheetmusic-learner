@@ -17,11 +17,19 @@ import {
   PopoverTrigger,
 } from "@/shadcn/components/ui/popover.tsx";
 import TimeSignatureSelector from "@/pages/piece/structure/TimeSignatureSelector.tsx";
+import NoteValueIcon from "@/components/NoteValueIcon.tsx";
 import {
   applyTempoCurve,
   evaluateBpmAt,
   getMeterAtBar,
 } from "@/service/metronomeUtils.ts";
+import {
+  formatDisplayBpm,
+  resolveBpmDisplayUnit,
+  roundEditableBpm,
+  toDisplayBpm,
+  toStoredBpm,
+} from "@/service/meterUtils.ts";
 import { parseNullableNumberFromInput } from "@/service/utils.ts";
 import { stompPublishingService } from "@/service/stompPublishingService.ts";
 import {
@@ -148,17 +156,29 @@ export default function PieceTimelineStrip({
         // Crisp vertical step at eventStartX
         currentBpm = event.targetBpm;
         points.push({ x: eventStartX, bpm: currentBpm });
+        const eventMeter = getMeterAtBar(
+          event.startBar,
+          structure.meterChanges,
+        );
+        const displayBpm = formatDisplayBpm(
+          toDisplayBpm(
+            event.targetBpm,
+            eventMeter.denominator,
+            eventMeter.bpmDisplayUnit,
+          ),
+        );
         rawMarkers.push({
           id: event.id,
           x: eventStartX,
           endX: eventStartX,
           bpm: currentBpm,
-          title: `${t("timeline.tempoSetTitle", { bpm: event.targetBpm, bar: event.startBar, beat: event.startBeat })}${event.label ? ` · ${event.label}` : ""}`,
+          title: `${t("timeline.tempoSetTitle", { bpm: displayBpm, bar: event.startBar, beat: event.startBeat })}${event.label ? ` · ${event.label}` : ""}`,
         });
         cursorX = eventStartX;
       } else {
+        const rampEndBar = event.endBar ?? event.startBar;
         const rampEndX = barBeatToX(
-          event.endBar ?? event.startBar,
+          rampEndBar,
           event.endBeat ?? event.startBeat,
           structure.meterChanges,
         );
@@ -178,17 +198,34 @@ export default function PieceTimelineStrip({
           );
           points.push({ x: sampleX, bpm: sampleBpm });
         }
+        const startMeter = getMeterAtBar(
+          event.startBar,
+          structure.meterChanges,
+        );
+        const endMeter = getMeterAtBar(rampEndBar, structure.meterChanges);
         rawMarkers.push({
           id: event.id,
           x: eventStartX,
           endX: rampEndX,
           bpm: startBpm,
           title: `${t("timeline.tempoRampTitle", {
-            startBpm,
-            targetBpm: event.targetBpm,
+            startBpm: formatDisplayBpm(
+              toDisplayBpm(
+                startBpm,
+                startMeter.denominator,
+                startMeter.bpmDisplayUnit,
+              ),
+            ),
+            targetBpm: formatDisplayBpm(
+              toDisplayBpm(
+                event.targetBpm,
+                endMeter.denominator,
+                endMeter.bpmDisplayUnit,
+              ),
+            ),
             startBar: event.startBar,
             startBeat: event.startBeat,
-            endBar: event.endBar ?? event.startBar,
+            endBar: rampEndBar,
             endBeat: event.endBeat ?? event.startBeat,
           })}${event.label ? ` · ${event.label}` : ""}`,
         });
@@ -284,7 +321,19 @@ export default function PieceTimelineStrip({
         structure.meterChanges,
         structure.tempoEvents,
       );
-      setQuickBpm(Math.round(activeBpm));
+      const activeMeter = getMeterAtBar(
+        selectionRange.start,
+        structure.meterChanges,
+      );
+      setQuickBpm(
+        roundEditableBpm(
+          toDisplayBpm(
+            activeBpm,
+            activeMeter.denominator,
+            activeMeter.bpmDisplayUnit,
+          ),
+        ),
+      );
       setQuickBeat(1);
       setQuickTempoLabel("");
     }
@@ -296,13 +345,21 @@ export default function PieceTimelineStrip({
       toast.error(t("timeline.invalidTempo"));
       return;
     }
+    const activeMeter = getMeterAtBar(
+      selectionRange.start,
+      structure.meterChanges,
+    );
     stompPublishingService.pieceStructureCommand(pieceId, {
       expectedVersion: structure.version,
       commandType: "UPSERT_TEMPO_EVENT",
       type: "SET",
       startBar: selectionRange.start,
       startBeat: quickBeat,
-      targetBpm: quickBpm,
+      targetBpm: toStoredBpm(
+        quickBpm,
+        activeMeter.denominator,
+        activeMeter.bpmDisplayUnit,
+      ),
       label: quickTempoLabel.trim() || null,
     });
     clearSelection();
@@ -386,13 +443,27 @@ export default function PieceTimelineStrip({
                       </div>
                       <div className="grid grid-cols-2 gap-2">
                         <div>
-                          <Label className="text-xs text-muted-foreground">
-                            {t("timeline.bpm")}
+                          <Label className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                            {(() => {
+                              const meter = getMeterAtBar(
+                                selectionRange.start,
+                                structure.meterChanges,
+                              );
+                              const unit = resolveBpmDisplayUnit(
+                                meter.denominator,
+                                meter.bpmDisplayUnit,
+                              );
+                              return unit ? (
+                                <NoteValueIcon unit={unit} />
+                              ) : null;
+                            })()}
+                            <span>{t("timeline.bpm")}</span>
                           </Label>
                           <Input
                             className="mt-1 h-8"
                             type="number"
                             min={1}
+                            step="any"
                             value={quickBpm ?? ""}
                             onChange={(e) => {
                               setQuickBpm(

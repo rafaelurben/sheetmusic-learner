@@ -22,6 +22,7 @@ import { toast } from "sonner";
 import { useMainStore } from "@/zustand/mainStore.ts";
 import { useTranslation } from "react-i18next";
 import BeatPatternBars from "@/components/BeatPatternBars.tsx";
+import BpmDisplay from "@/components/BpmDisplay.tsx";
 
 interface PlayerMetronomeProps {
   playing: boolean;
@@ -277,32 +278,27 @@ export default function PlayerMetronome({
   const numerator = visibleActiveBeat?.numerator ?? idleMeter.numerator;
   const denominator = visibleActiveBeat?.denominator ?? idleMeter.denominator;
   const beatPattern = visibleActiveBeat?.beatPattern ?? idleMeter.beatPattern;
+  const bpmDisplayUnit =
+    visibleActiveBeat?.bpmDisplayUnit ?? idleMeter.bpmDisplayUnit;
   const bpm = visibleActiveBeat?.bpm ?? idleBpm;
-  const effectiveBpm = Math.round(bpm * tempoMultiplier);
+  const effectiveStoredBpm = bpm * tempoMultiplier;
 
-  const statusBarParts = [
-    `${numerator}/${denominator}`,
-    t("metronome.bpm", { bpm: effectiveBpm }),
-    visibleActiveBeat?.isCountIn
-      ? t("metronome.countIn")
-      : t("metronome.bar", {
-          current: visibleActiveBeat?.bar ?? idleBar,
-          total: structure.totalBars,
-        }),
-  ];
+  const barLabel = visibleActiveBeat?.isCountIn
+    ? t("metronome.countIn")
+    : t("metronome.bar", {
+        current: visibleActiveBeat?.bar ?? idleBar,
+        total: structure.totalBars,
+      });
 
-  if (
+  const repeatLabel =
     visibleActiveBeat &&
     !visibleActiveBeat.isCountIn &&
     (visibleActiveBeat.willRepeat || visibleActiveBeat.passCount > 1)
-  ) {
-    statusBarParts.push(
-      t("metronome.repeat", {
-        current: visibleActiveBeat.passIndex + 1,
-        total: visibleActiveBeat.passCount,
-      }),
-    );
-  }
+      ? t("metronome.repeat", {
+          current: visibleActiveBeat.passIndex + 1,
+          total: visibleActiveBeat.passCount,
+        })
+      : null;
 
   const flashAnimationDuration = Math.min(
     (60000 / bpm / tempoMultiplier) * 0.7,
@@ -312,7 +308,23 @@ export default function PlayerMetronome({
   return (
     <div className="flex items-center gap-4 justify-center flex-wrap">
       <div className="flex items-center gap-2 text-sm text-muted-foreground flex-wrap justify-center">
-        {statusBarParts.join(" · ")}
+        <span>
+          {numerator}/{denominator}
+        </span>
+        <span>·</span>
+        <BpmDisplay
+          bpm={effectiveStoredBpm}
+          denominator={denominator}
+          bpmDisplayUnit={bpmDisplayUnit}
+        />
+        <span>·</span>
+        <span>{barLabel}</span>
+        {repeatLabel && (
+          <>
+            <span>·</span>
+            <span>{repeatLabel}</span>
+          </>
+        )}
       </div>
       <span>·</span>
       <BeatPatternBars

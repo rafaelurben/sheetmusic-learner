@@ -3,7 +3,7 @@
  */
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { MeterChangeDto } from "@/api/generated/openapi";
+import type { BpmDisplayUnit, MeterChangeDto } from "@/api/generated/openapi";
 import { Button } from "@/shadcn/components/ui/button.tsx";
 import { Card, CardContent } from "@/shadcn/components/ui/card.tsx";
 import { Input } from "@/shadcn/components/ui/input.tsx";
@@ -16,10 +16,13 @@ import {
   SelectValue,
 } from "@/shadcn/components/ui/select.tsx";
 import BeatPatternBars from "@/components/BeatPatternBars.tsx";
+import NoteValueIcon from "@/components/NoteValueIcon.tsx";
 import TimeSignatureSelector from "@/pages/piece/structure/TimeSignatureSelector.tsx";
 import {
+  BPM_DISPLAY_UNITS,
   getBeatPatternPresets,
   getDefaultBeatPattern,
+  getDefaultBpmDisplayUnit,
   resolveBeatPattern,
 } from "@/service/meterUtils.ts";
 import { parseNullableNumberFromInput } from "@/service/utils.ts";
@@ -34,6 +37,18 @@ import {
 import { toast } from "sonner";
 
 const CUSTOM_PATTERN_VALUE = "__custom__";
+const DEFAULT_BPM_UNIT_VALUE = "__default__";
+
+const BPM_UNIT_LABEL_KEY = {
+  WHOLE: "structure.meter.bpmUnits.WHOLE",
+  DOTTED_HALF: "structure.meter.bpmUnits.DOTTED_HALF",
+  HALF: "structure.meter.bpmUnits.HALF",
+  DOTTED_QUARTER: "structure.meter.bpmUnits.DOTTED_QUARTER",
+  QUARTER: "structure.meter.bpmUnits.QUARTER",
+  DOTTED_EIGHTH: "structure.meter.bpmUnits.DOTTED_EIGHTH",
+  EIGHTH: "structure.meter.bpmUnits.EIGHTH",
+  SIXTEENTH: "structure.meter.bpmUnits.SIXTEENTH",
+} as const satisfies Record<BpmDisplayUnit, string>;
 
 interface PieceMeterTabProps {
   pieceId: string;
@@ -61,6 +76,9 @@ export default function PieceMeterTab({
   const [numerator, setNumerator] = useState<number | null>(4);
   const [denominator, setDenominator] = useState<number | null>(4);
   const [beatPattern, setBeatPattern] = useState<string>("Bxxx");
+  const [bpmDisplayUnit, setBpmDisplayUnit] = useState<BpmDisplayUnit | null>(
+    null,
+  );
 
   const sorted = [...meterChanges].sort((a, b) => a.startBar - b.startBar);
 
@@ -80,6 +98,7 @@ export default function PieceMeterTab({
     setNumerator(4);
     setDenominator(4);
     setBeatPattern(getDefaultBeatPattern(4));
+    setBpmDisplayUnit(null);
   };
 
   const handleStartEdit = (mc: MeterChangeDto) => {
@@ -90,6 +109,7 @@ export default function PieceMeterTab({
     setNumerator(mc.numerator);
     setDenominator(mc.denominator);
     setBeatPattern(resolveBeatPattern(mc.numerator, mc.beatPattern));
+    setBpmDisplayUnit(mc.bpmDisplayUnit ?? null);
   };
 
   const handleSignatureChange = (val: {
@@ -150,6 +170,7 @@ export default function PieceMeterTab({
       numerator,
       denominator,
       beatPattern: resolvedPattern === defaultPattern ? null : resolvedPattern,
+      bpmDisplayUnit,
     });
     resetForm();
   };
@@ -170,6 +191,7 @@ export default function PieceMeterTab({
     const presets = getBeatPatternPresets(numerator, denominator);
     const matchedPreset = presets.find((p) => p.pattern === currentPattern);
     const selectValue = matchedPreset ? matchedPreset.id : CUSTOM_PATTERN_VALUE;
+    const defaultBpmUnit = getDefaultBpmDisplayUnit(denominator);
 
     return (
       <div className="space-y-2">
@@ -213,6 +235,42 @@ export default function PieceMeterTab({
           <p className="text-[11px] text-muted-foreground">
             {t("structure.meter.beatPatternHint")}
           </p>
+        </div>
+
+        <div>
+          <Label className="text-xs text-muted-foreground">
+            {t("structure.meter.bpmDisplayUnit")}
+          </Label>
+          <Select
+            value={bpmDisplayUnit ?? DEFAULT_BPM_UNIT_VALUE}
+            onValueChange={(value) => {
+              setBpmDisplayUnit(
+                value === DEFAULT_BPM_UNIT_VALUE
+                  ? null
+                  : (value as BpmDisplayUnit),
+              );
+            }}
+          >
+            <SelectTrigger className="mt-1 w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={DEFAULT_BPM_UNIT_VALUE}>
+                <span className="inline-flex items-center gap-1.5">
+                  {defaultBpmUnit && <NoteValueIcon unit={defaultBpmUnit} />}
+                  <span>{t("structure.meter.bpmDisplayUnitDefault")}</span>
+                </span>
+              </SelectItem>
+              {BPM_DISPLAY_UNITS.map((unit) => (
+                <SelectItem key={unit} value={unit}>
+                  <span className="inline-flex items-center gap-1.5">
+                    <NoteValueIcon unit={unit} />
+                    <span>{t(BPM_UNIT_LABEL_KEY[unit])}</span>
+                  </span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
       </div>
     );
@@ -283,6 +341,14 @@ export default function PieceMeterTab({
                     pattern={resolveBeatPattern(mc.numerator, mc.beatPattern)}
                     size="compact"
                   />
+                  {mc.bpmDisplayUnit && (
+                    <span
+                      className="inline-flex items-center text-xs text-muted-foreground"
+                      title={t(BPM_UNIT_LABEL_KEY[mc.bpmDisplayUnit])}
+                    >
+                      <NoteValueIcon unit={mc.bpmDisplayUnit} />
+                    </span>
+                  )}
                 </div>
                 <div className="text-xs text-muted-foreground">
                   {mc.startBar === 1

@@ -159,6 +159,18 @@
         "group322": "3 + 2 + 2",
         "allBeats": "Alle Zählzeiten",
         "custom": "Benutzerdefiniert"
+      },
+      "bpmDisplayUnit": "BPM-Anzeigeeinheit",
+      "bpmDisplayUnitDefault": "Standard (Taktart-Nenner)",
+      "bpmUnits": {
+        "WHOLE": "Ganze Note",
+        "DOTTED_HALF": "Punktierte halbe Note",
+        "HALF": "Halbe Note",
+        "DOTTED_QUARTER": "Punktierte Viertelnote",
+        "QUARTER": "Viertelnote",
+        "DOTTED_EIGHTH": "Punktierte Achtelnote",
+        "EIGHTH": "Achtelnote",
+        "SIXTEENTH": "Sechzehntelnote"
       }
     },
     "repeats": {

@@ -2,7 +2,104 @@
  * (C) 2026. - Rafael Urben
  */
 
+import type { BpmDisplayUnit } from "@/api/generated/openapi";
+
 export type BeatLevel = "B" | "X" | "x" | "-";
+
+export const BPM_DISPLAY_UNITS: readonly BpmDisplayUnit[] = [
+  "WHOLE",
+  "DOTTED_HALF",
+  "HALF",
+  "DOTTED_QUARTER",
+  "QUARTER",
+  "DOTTED_EIGHTH",
+  "EIGHTH",
+  "SIXTEENTH",
+];
+
+export const BPM_DISPLAY_UNIT_WHOLE_NOTE_VALUE: Record<BpmDisplayUnit, number> =
+  {
+    WHOLE: 1,
+    DOTTED_HALF: 3 / 4,
+    HALF: 1 / 2,
+    DOTTED_QUARTER: 3 / 8,
+    QUARTER: 1 / 4,
+    DOTTED_EIGHTH: 3 / 16,
+    EIGHTH: 1 / 8,
+    SIXTEENTH: 1 / 16,
+  };
+
+export function getDefaultBpmDisplayUnit(
+  denominator: number,
+): BpmDisplayUnit | null {
+  switch (denominator) {
+    case 1:
+      return "WHOLE";
+    case 2:
+      return "HALF";
+    case 4:
+      return "QUARTER";
+    case 8:
+      return "EIGHTH";
+    case 16:
+      return "SIXTEENTH";
+    default:
+      return null;
+  }
+}
+
+export function resolveBpmDisplayUnit(
+  denominator: number,
+  bpmDisplayUnit?: BpmDisplayUnit | null,
+): BpmDisplayUnit | null {
+  return bpmDisplayUnit ?? getDefaultBpmDisplayUnit(denominator);
+}
+
+export function getBpmUnitFactor(
+  denominator: number,
+  bpmDisplayUnit?: BpmDisplayUnit | null,
+): number {
+  const unit = resolveBpmDisplayUnit(denominator, bpmDisplayUnit);
+  if (!unit || denominator <= 0) {
+    return 1;
+  }
+  return denominator * BPM_DISPLAY_UNIT_WHOLE_NOTE_VALUE[unit];
+}
+
+export function toDisplayBpm(
+  storedBpm: number,
+  denominator: number,
+  bpmDisplayUnit?: BpmDisplayUnit | null,
+): number {
+  return storedBpm / getBpmUnitFactor(denominator, bpmDisplayUnit);
+}
+
+export function toStoredBpm(
+  displayBpm: number,
+  denominator: number,
+  bpmDisplayUnit?: BpmDisplayUnit | null,
+): number {
+  return displayBpm * getBpmUnitFactor(denominator, bpmDisplayUnit);
+}
+
+export function formatDisplayBpm(value: number): string {
+  if (!Number.isFinite(value)) {
+    return "0";
+  }
+  const rounded = Math.round(value);
+  if (Math.abs(value - rounded) < 0.05) {
+    return String(rounded);
+  }
+  return String(Number(value.toFixed(1)));
+}
+
+export function roundEditableBpm(value: number): number {
+  const rounded = Math.round(value);
+  if (Math.abs(value - rounded) < 0.05) {
+    return rounded;
+  }
+  return Number(value.toFixed(1));
+}
 
 export const BEAT_LEVEL_CYCLE: readonly BeatLevel[] = ["B", "X", "x", "-"];
 

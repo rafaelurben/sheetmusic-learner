@@ -109,8 +109,9 @@ musical structure is decoupled into independent tracks anchored to a 1-indexed `
 persisted in a dedicated 1-to-1 table **`piece_structures`** (`piece_id` PK/FK -> `pieces.id`, `version` integer for
 optimistic locking, `structure` `JSONB`):
 
-- **`meterChanges`**: time signature definitions (`startBar`, `numerator`, `denominator`, optional `beatPattern`),
-  sorted by `startBar`. Each entry remains active until the next `startBar` (or `totalBars`).
+- **`meterChanges`**: time signature definitions (`startBar`, `numerator`, `denominator`, optional `beatPattern`,
+  optional `bpmDisplayUnit`), sorted by `startBar`. Each entry remains active until the next `startBar` (or
+  `totalBars`).
 - **`tempoEvents`**: step tempo changes (`type = SET` at `(startBar, startBeat)`) and gradual ramps (`type = RAMP` from
   `(startBar, startBeat)` to `(endBar, endBeat)`) supporting fixed curve templates (`LINEAR`, `EASE_IN`, `EASE_OUT`,
   `EASE_IN_OUT`, `EXPONENTIAL`) for *accelerandi* and *ritardandi*, including mid-bar start/end positions.

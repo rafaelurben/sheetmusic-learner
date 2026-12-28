@@ -1,6 +1,7 @@
 /* (C) 2026 - Rafael Urben */
 package ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request;
 
+import ch.rafaelurben.sheetmusiclearner.backend.api.dto.BpmDisplayUnit;
 import ch.rafaelurben.sheetmusiclearner.backend.api.dto.TempoCurve;
 import ch.rafaelurben.sheetmusiclearner.backend.api.dto.TempoEventType;
 import ch.rafaelurben.sheetmusiclearner.backend.model.structure.Volta;
@@ -106,7 +107,8 @@ public sealed interface PieceStructureCommandRequestDto {
       @NotNull @Min(1) Integer startBar,
       @NotNull @Min(1) Integer numerator,
       @NotNull @Min(1) Integer denominator,
-      String beatPattern)
+      String beatPattern,
+      BpmDisplayUnit bpmDisplayUnit)
       implements PieceStructureCommandRequestDto {}
 
   record RemoveMeterChange(@NotNull @Min(0) Integer expectedVersion, @NotNull UUID id)

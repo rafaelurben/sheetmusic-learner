@@ -3,6 +3,7 @@
  */
 
 import type {
+  BpmDisplayUnit,
   MeterChangeDto,
   PauseRuleDto,
   PieceStructureDto,
@@ -25,6 +26,7 @@ export interface MeterInfo {
   numerator: number;
   denominator: number;
   beatPattern: string;
+  bpmDisplayUnit: BpmDisplayUnit | null;
 }
 
 export interface UnrolledBar {
@@ -42,6 +44,7 @@ export interface CompiledBeatTiming {
   numerator: number;
   denominator: number;
   beatPattern: string;
+  bpmDisplayUnit: BpmDisplayUnit | null;
   beatLevel: BeatLevel;
   bpm: number;
   isCountIn: boolean;
@@ -68,11 +71,13 @@ export function getMeterAtBar(
   let numerator = 4;
   let denominator = 4;
   let rawBeatPattern: string | null | undefined;
+  let bpmDisplayUnit: BpmDisplayUnit | null = null;
   for (const mc of meterChanges) {
     if (mc.startBar <= bar) {
       numerator = mc.numerator;
       denominator = mc.denominator;
       rawBeatPattern = mc.beatPattern;
+      bpmDisplayUnit = mc.bpmDisplayUnit ?? null;
     } else {
       break;
     }
@@ -81,6 +86,7 @@ export function getMeterAtBar(
     numerator,
     denominator,
     beatPattern: resolveBeatPattern(numerator, rawBeatPattern),
+    bpmDisplayUnit,
   };
 }
 
@@ -512,6 +518,7 @@ export function compilePlaybackTimeline(
         numerator: meter.numerator,
         denominator: meter.denominator,
         beatPattern: meter.beatPattern,
+        bpmDisplayUnit: meter.bpmDisplayUnit,
         beatLevel,
         bpm: startBpm,
         isCountIn: true,
@@ -582,6 +589,7 @@ export function compilePlaybackTimeline(
         numerator: meter.numerator,
         denominator: meter.denominator,
         beatPattern: meter.beatPattern,
+        bpmDisplayUnit: meter.bpmDisplayUnit,
         beatLevel,
         bpm,
         isCountIn: false,

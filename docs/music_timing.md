@@ -25,10 +25,24 @@ room's `lastPlayTimestamp`.
 
 ## Decision: bpm
 
-The bpm is defined as the number of beats per minute. I made the **decision** to use the time signature denominator as
-the beat unit. For example, in a 4/4 time signature, the beat unit is a quarter note, so the bpm would indicate how
-many quarter notes are played per minute. In a 6/8 time signature, the beat unit is an eighth note, so the bpm would
-indicate how many eighth notes are played per minute.
+The bpm is defined as the number of beats per minute. I made the **decision** to always store BPM relative to the time
+signature denominator as the beat unit. For example, in a 4/4 time signature, the stored beat unit is a quarter note, so
+the stored BPM indicates how many quarter notes are played per minute. In a 6/8 time signature, the stored beat unit is
+an eighth note, so the stored BPM indicates how many eighth notes are played per minute.
+
+### BPM display unit (`bpmDisplayUnit`)
+
+Each `meterChange` may optionally specify a `bpmDisplayUnit` (`WHOLE`, `DOTTED_HALF`, `HALF`, `DOTTED_QUARTER`,
+`QUARTER`, `DOTTED_EIGHTH`, `EIGHTH`, `SIXTEENTH`) to control how BPM is displayed and edited in the UI (for example,
+dotted quarters in `6/8` or quarters in `7/16`). When `null`, it defaults to the meter's denominator.
+
+Because BPM is always stored in denominator-relative units, changing `bpmDisplayUnit` never alters playback speed—only
+presentation and editor input conversion:
+
+$$\text{displayBpm} = \frac{\text{storedBpm}}{\text{denominator} \times U}, \qquad \text{storedBpm} = \text{displayBpm} \times (\text{denominator} \times U)$$
+
+where $U$ is the selected display unit's duration in whole notes (e.g. $U = \frac{3}{8}$ for `DOTTED_QUARTER`, so in
+`6/8` a stored tempo of `180` eighth-note BPM is displayed and edited as `60` dotted-quarter BPM).
 
 ## Decision: synchronization
 

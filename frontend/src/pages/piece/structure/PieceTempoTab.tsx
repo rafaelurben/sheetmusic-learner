@@ -15,9 +15,20 @@ import { Card, CardContent } from "@/shadcn/components/ui/card.tsx";
 import { Input } from "@/shadcn/components/ui/input.tsx";
 import { Label } from "@/shadcn/components/ui/label.tsx";
 import TempoCurvePicker from "@/pages/piece/structure/TempoCurvePicker.tsx";
+import BpmDisplay from "@/components/BpmDisplay.tsx";
+import NoteValueIcon from "@/components/NoteValueIcon.tsx";
 import { parseNullableNumberFromInput } from "@/service/utils.ts";
 import { stompPublishingService } from "@/service/stompPublishingService.ts";
-import { createRampPreviewPlaylist } from "@/service/metronomeUtils.ts";
+import {
+  createRampPreviewPlaylist,
+  getMeterAtBar,
+} from "@/service/metronomeUtils.ts";
+import {
+  resolveBpmDisplayUnit,
+  roundEditableBpm,
+  toDisplayBpm,
+  toStoredBpm,
+} from "@/service/meterUtils.ts";
 import { metronomeService } from "@/service/metronomeService.ts";
 import {
   CheckIcon,
@@ -134,10 +145,34 @@ export default function PieceTempoTab({
     setEventType(event.type);
     setStartBar(event.startBar);
     setStartBeat(event.startBeat);
-    setEndBar(event.endBar ?? event.startBar + 1);
+    const resolvedEndBar = event.endBar ?? event.startBar + 1;
+    setEndBar(resolvedEndBar);
     setEndBeat(event.endBeat ?? 1);
-    setStartBpm(event.startBpm ?? null);
-    setTargetBpm(event.targetBpm);
+    const startMeter = getMeterAtBar(event.startBar, structure.meterChanges);
+    const targetMeter = getMeterAtBar(
+      event.type === "RAMP" ? (event.endBar ?? event.startBar) : event.startBar,
+      structure.meterChanges,
+    );
+    setStartBpm(
+      event.startBpm != null
+        ? roundEditableBpm(
+            toDisplayBpm(
+              event.startBpm,
+              startMeter.denominator,
+              startMeter.bpmDisplayUnit,
+            ),
+          )
+        : null,
+    );
+    setTargetBpm(
+      roundEditableBpm(
+        toDisplayBpm(
+          event.targetBpm,
+          targetMeter.denominator,
+          targetMeter.bpmDisplayUnit,
+        ),
+      ),
+    );
     setCurve(event.curve ?? "LINEAR");
     setLabel(event.label ?? "");
   };
@@ -151,6 +186,12 @@ export default function PieceTempoTab({
     const trimmedLabel = label.trim() || null;
 
     if (eventType === "SET") {
+      const meter = getMeterAtBar(startBar, structure.meterChanges);
+      const storedTargetBpm = toStoredBpm(
+        targetBpm,
+        meter.denominator,
+        meter.bpmDisplayUnit,
+      );
       stompPublishingService.pieceStructureCommand(pieceId, {
         expectedVersion: structure.version,
         commandType: "UPSERT_TEMPO_EVENT",
@@ -158,7 +199,7 @@ export default function PieceTempoTab({
         type: "SET",
         startBar,
         startBeat,
-        targetBpm,
+        targetBpm: storedTargetBpm,
         label: trimmedLabel,
       });
     } else {
@@ -166,6 +207,21 @@ export default function PieceTempoTab({
         toast.error(t("structure.tempo.validationRampEnd"));
         return;
       }
+      const startMeter = getMeterAtBar(startBar, structure.meterChanges);
+      const endMeter = getMeterAtBar(endBar, structure.meterChanges);
+      const storedStartBpm =
+        startBpm != null
+          ? toStoredBpm(
+              startBpm,
+              startMeter.denominator,
+              startMeter.bpmDisplayUnit,
+            )
+          : null;
+      const storedTargetBpm = toStoredBpm(
+        targetBpm,
+        endMeter.denominator,
+        endMeter.bpmDisplayUnit,
+      );
       stompPublishingService.pieceStructureCommand(pieceId, {
         expectedVersion: structure.version,
         commandType: "UPSERT_TEMPO_EVENT",
@@ -175,8 +231,8 @@ export default function PieceTempoTab({
         startBeat,
         endBar,
         endBeat,
-        startBpm,
-        targetBpm,
+        startBpm: storedStartBpm,
+        targetBpm: storedTargetBpm,
         curve,
         label: trimmedLabel,
       });
@@ -187,180 +243,202 @@ export default function PieceTempoTab({
   const isInitialTempo = (event: TempoEventDto) =>
     event.type === "SET" && event.startBar === 1 && event.startBeat === 1;
 
-  const renderForm = (submitLabel: string, lockInitial = false) => (
-    <Card className="py-3 border-primary/50">
-      <CardContent className="space-y-3 px-3">
-        {!lockInitial && (
-          <div className="grid grid-cols-2 gap-1.5">
-            <Button
-              type="button"
-              size="sm"
-              variant={eventType === "SET" ? "default" : "outline"}
-              onClick={() => {
-                setEventType("SET");
-              }}
-            >
-              {t("structure.tempo.stepChange")}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={eventType === "RAMP" ? "default" : "outline"}
-              onClick={() => {
-                setEventType("RAMP");
-              }}
-            >
-              {t("structure.tempo.ramp")}
-            </Button>
-          </div>
-        )}
+  const renderForm = (submitLabel: string, lockInitial = false) => {
+    const startMeter = getMeterAtBar(startBar ?? 1, structure.meterChanges);
+    const targetMeter = getMeterAtBar(
+      eventType === "RAMP" ? (endBar ?? startBar ?? 1) : (startBar ?? 1),
+      structure.meterChanges,
+    );
+    const startUnit = resolveBpmDisplayUnit(
+      startMeter.denominator,
+      startMeter.bpmDisplayUnit,
+    );
+    const targetUnit = resolveBpmDisplayUnit(
+      targetMeter.denominator,
+      targetMeter.bpmDisplayUnit,
+    );
 
-        <div className="grid grid-cols-2 gap-2">
-          <div>
-            <Label className="text-xs text-muted-foreground">
-              {t("structure.tempo.startBar")}
-            </Label>
-            <Input
-              className="mt-1"
-              type="number"
-              min={1}
-              max={Math.max(1, structure.totalBars)}
-              disabled={lockInitial}
-              value={startBar ?? ""}
-              onChange={(e) => {
-                setStartBar(parseNullableNumberFromInput(e.target.value));
-              }}
-            />
-          </div>
-          <div>
-            <Label className="text-xs text-muted-foreground">
-              {t("structure.tempo.startBeat")}
-            </Label>
-            <Input
-              className="mt-1"
-              type="number"
-              min={1}
-              step={0.25}
-              disabled={lockInitial}
-              value={startBeat ?? ""}
-              onChange={(e) => {
-                setStartBeat(parseNullableNumberFromInput(e.target.value));
-              }}
-            />
-          </div>
-        </div>
+    return (
+      <Card className="py-3 border-primary/50">
+        <CardContent className="space-y-3 px-3">
+          {!lockInitial && (
+            <div className="grid grid-cols-2 gap-1.5">
+              <Button
+                type="button"
+                size="sm"
+                variant={eventType === "SET" ? "default" : "outline"}
+                onClick={() => {
+                  setEventType("SET");
+                }}
+              >
+                {t("structure.tempo.stepChange")}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={eventType === "RAMP" ? "default" : "outline"}
+                onClick={() => {
+                  setEventType("RAMP");
+                }}
+              >
+                {t("structure.tempo.ramp")}
+              </Button>
+            </div>
+          )}
 
-        {eventType === "RAMP" && (
           <div className="grid grid-cols-2 gap-2">
             <div>
               <Label className="text-xs text-muted-foreground">
-                {t("structure.tempo.endBar")}
+                {t("structure.tempo.startBar")}
               </Label>
               <Input
                 className="mt-1"
                 type="number"
-                min={startBar ?? 1}
+                min={1}
                 max={Math.max(1, structure.totalBars)}
-                value={endBar ?? ""}
+                disabled={lockInitial}
+                value={startBar ?? ""}
                 onChange={(e) => {
-                  setEndBar(parseNullableNumberFromInput(e.target.value));
+                  setStartBar(parseNullableNumberFromInput(e.target.value));
                 }}
               />
             </div>
             <div>
               <Label className="text-xs text-muted-foreground">
-                {t("structure.tempo.endBeat")}
+                {t("structure.tempo.startBeat")}
               </Label>
               <Input
                 className="mt-1"
                 type="number"
                 min={1}
                 step={0.25}
-                value={endBeat ?? ""}
+                disabled={lockInitial}
+                value={startBeat ?? ""}
                 onChange={(e) => {
-                  setEndBeat(parseNullableNumberFromInput(e.target.value));
+                  setStartBeat(parseNullableNumberFromInput(e.target.value));
                 }}
               />
             </div>
           </div>
-        )}
 
-        <div className="grid grid-cols-2 gap-2">
           {eventType === "RAMP" && (
-            <div>
-              <Label className="text-xs text-muted-foreground">
-                {t("structure.tempo.startBpmAuto")}
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <Label className="text-xs text-muted-foreground">
+                  {t("structure.tempo.endBar")}
+                </Label>
+                <Input
+                  className="mt-1"
+                  type="number"
+                  min={startBar ?? 1}
+                  max={Math.max(1, structure.totalBars)}
+                  value={endBar ?? ""}
+                  onChange={(e) => {
+                    setEndBar(parseNullableNumberFromInput(e.target.value));
+                  }}
+                />
+              </div>
+              <div>
+                <Label className="text-xs text-muted-foreground">
+                  {t("structure.tempo.endBeat")}
+                </Label>
+                <Input
+                  className="mt-1"
+                  type="number"
+                  min={1}
+                  step={0.25}
+                  value={endBeat ?? ""}
+                  onChange={(e) => {
+                    setEndBeat(parseNullableNumberFromInput(e.target.value));
+                  }}
+                />
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-2">
+            {eventType === "RAMP" && (
+              <div>
+                <Label className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                  {startUnit && <NoteValueIcon unit={startUnit} />}
+                  <span>{t("structure.tempo.startBpmAuto")}</span>
+                </Label>
+                <Input
+                  className="mt-1"
+                  type="number"
+                  min={1}
+                  step="any"
+                  placeholder={t("structure.tempo.inheritPlaceholder")}
+                  value={startBpm ?? ""}
+                  onChange={(e) => {
+                    setStartBpm(parseNullableNumberFromInput(e.target.value));
+                  }}
+                />
+              </div>
+            )}
+            <div className={eventType === "SET" ? "col-span-2" : ""}>
+              <Label className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                {targetUnit && <NoteValueIcon unit={targetUnit} />}
+                <span>
+                  {eventType === "RAMP"
+                    ? t("structure.tempo.targetBpm")
+                    : t("structure.tempo.bpm")}
+                </span>
               </Label>
               <Input
                 className="mt-1"
                 type="number"
                 min={1}
-                placeholder={t("structure.tempo.inheritPlaceholder")}
-                value={startBpm ?? ""}
+                step="any"
+                value={targetBpm ?? ""}
                 onChange={(e) => {
-                  setStartBpm(parseNullableNumberFromInput(e.target.value));
+                  setTargetBpm(parseNullableNumberFromInput(e.target.value));
                 }}
               />
             </div>
+          </div>
+
+          {eventType === "RAMP" && (
+            <div className="space-y-1">
+              <Label className="text-xs text-muted-foreground">
+                {t("structure.tempo.accelerationCurve")}
+              </Label>
+              <TempoCurvePicker value={curve} onChange={setCurve} />
+            </div>
           )}
-          <div className={eventType === "SET" ? "col-span-2" : ""}>
+
+          <div>
             <Label className="text-xs text-muted-foreground">
-              {eventType === "RAMP"
-                ? t("structure.tempo.targetBpm")
-                : t("structure.tempo.bpm")}
+              {t("structure.tempo.labelOptional")}
             </Label>
             <Input
               className="mt-1"
-              type="number"
-              min={1}
-              value={targetBpm ?? ""}
+              maxLength={40}
+              placeholder={
+                eventType === "RAMP"
+                  ? t("structure.tempo.rampLabelPlaceholder")
+                  : t("structure.tempo.setLabelPlaceholder")
+              }
+              value={label}
               onChange={(e) => {
-                setTargetBpm(parseNullableNumberFromInput(e.target.value));
+                setLabel(e.target.value);
               }}
             />
           </div>
-        </div>
 
-        {eventType === "RAMP" && (
-          <div className="space-y-1">
-            <Label className="text-xs text-muted-foreground">
-              {t("structure.tempo.accelerationCurve")}
-            </Label>
-            <TempoCurvePicker value={curve} onChange={setCurve} />
+          <div className="flex justify-end gap-1">
+            <Button size="sm" variant="outline" onClick={resetForm}>
+              <XIcon className="size-3.5" />
+            </Button>
+            <Button size="sm" onClick={handleSave}>
+              <CheckIcon className="size-3.5 mr-1" />
+              {submitLabel}
+            </Button>
           </div>
-        )}
-
-        <div>
-          <Label className="text-xs text-muted-foreground">
-            {t("structure.tempo.labelOptional")}
-          </Label>
-          <Input
-            className="mt-1"
-            maxLength={40}
-            placeholder={
-              eventType === "RAMP"
-                ? t("structure.tempo.rampLabelPlaceholder")
-                : t("structure.tempo.setLabelPlaceholder")
-            }
-            value={label}
-            onChange={(e) => {
-              setLabel(e.target.value);
-            }}
-          />
-        </div>
-
-        <div className="flex justify-end gap-1">
-          <Button size="sm" variant="outline" onClick={resetForm}>
-            <XIcon className="size-3.5" />
-          </Button>
-          <Button size="sm" onClick={handleSave}>
-            <CheckIcon className="size-3.5 mr-1" />
-            {submitLabel}
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
-  );
+        </CardContent>
+      </Card>
+    );
+  };
 
   return (
     <div className="space-y-2">
@@ -370,8 +448,16 @@ export default function PieceTempoTab({
         </p>
       )}
 
-      {structure.tempoEvents.map((event) =>
-        editingId === event.id ? (
+      {structure.tempoEvents.map((event) => {
+        const startMeter = getMeterAtBar(
+          event.startBar,
+          structure.meterChanges,
+        );
+        const endMeter = getMeterAtBar(
+          event.endBar ?? event.startBar,
+          structure.meterChanges,
+        );
+        return editingId === event.id ? (
           <div key={event.id}>
             {renderForm(t("structure.tempo.saveTempo"), isInitialTempo(event))}
           </div>
@@ -388,10 +474,31 @@ export default function PieceTempoTab({
             <CardContent className="flex items-center justify-between gap-2 px-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-sm font-medium">
-                    {event.type === "RAMP"
-                      ? `${event.startBpm ? `${event.startBpm} → ` : "→ "}${event.targetBpm} ${t("structure.tempo.bpm")}`
-                      : `${event.targetBpm} ${t("structure.tempo.bpm")}`}
+                  <span className="inline-flex items-center gap-1 text-sm font-medium">
+                    {event.type === "RAMP" ? (
+                      <>
+                        {event.startBpm != null && (
+                          <BpmDisplay
+                            bpm={event.startBpm}
+                            denominator={startMeter.denominator}
+                            bpmDisplayUnit={startMeter.bpmDisplayUnit}
+                            showBpmSuffix={false}
+                          />
+                        )}
+                        <span>→</span>
+                        <BpmDisplay
+                          bpm={event.targetBpm}
+                          denominator={endMeter.denominator}
+                          bpmDisplayUnit={endMeter.bpmDisplayUnit}
+                        />
+                      </>
+                    ) : (
+                      <BpmDisplay
+                        bpm={event.targetBpm}
+                        denominator={startMeter.denominator}
+                        bpmDisplayUnit={startMeter.bpmDisplayUnit}
+                      />
+                    )}
                   </span>
                   {event.type === "RAMP" && event.curve && (
                     <Badge variant="secondary" className="text-[10px]">
@@ -483,8 +590,8 @@ export default function PieceTempoTab({
               </div>
             </CardContent>
           </Card>
-        ),
-      )}
+        );
+      })}
 
       {isAdding && renderForm(t("structure.tempo.addTempo"))}
 

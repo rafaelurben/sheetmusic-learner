@@ -464,6 +464,7 @@ public class PieceStructureCommandServiceImpl implements PieceStructureCommandSe
                 .numerator(p.numerator())
                 .denominator(p.denominator())
                 .beatPattern(p.beatPattern())
+                .bpmDisplayUnit(p.bpmDisplayUnit())
                 .build());
   }
 
