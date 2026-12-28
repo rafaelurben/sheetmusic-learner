@@ -21,6 +21,7 @@ import type { PlayerSectionState } from "@/interfaces/player/playerSectionState.
 import { toast } from "sonner";
 import { useMainStore } from "@/zustand/mainStore.ts";
 import { useTranslation } from "react-i18next";
+import BeatPatternBars from "@/components/BeatPatternBars.tsx";
 
 interface PlayerMetronomeProps {
   playing: boolean;
@@ -275,6 +276,7 @@ export default function PlayerMetronome({
 
   const numerator = visibleActiveBeat?.numerator ?? idleMeter.numerator;
   const denominator = visibleActiveBeat?.denominator ?? idleMeter.denominator;
+  const beatPattern = visibleActiveBeat?.beatPattern ?? idleMeter.beatPattern;
   const bpm = visibleActiveBeat?.bpm ?? idleBpm;
   const effectiveBpm = Math.round(bpm * tempoMultiplier);
 
@@ -307,35 +309,22 @@ export default function PlayerMetronome({
     200,
   ).toFixed(0);
 
-  const beatSlots = Array.from({ length: numerator }, (_, idx) => idx);
-
   return (
     <div className="flex items-center gap-4 justify-center flex-wrap">
       <div className="flex items-center gap-2 text-sm text-muted-foreground flex-wrap justify-center">
         {statusBarParts.join(" · ")}
       </div>
       <span>·</span>
-      <div
-        className="flex items-center gap-2 flex-wrap"
+      <BeatPatternBars
+        pattern={beatPattern}
+        size="live"
+        activeBeatIndex={visibleActiveBeat?.beatIndex ?? null}
         style={
           {
             "--metronome-animation-duration": `${flashAnimationDuration}ms`,
           } as CSSProperties
         }
-      >
-        {beatSlots.map((beatIndex) => {
-          const isActive = visibleActiveBeat?.beatIndex === beatIndex;
-          const activeClasses = isActive
-            ? "metronome-beat metronome-beat-active"
-            : "metronome-beat";
-          return (
-            <div
-              key={`beat-${beatIndex}`}
-              className={`w-3 h-3 rounded-sm transition-transform duration-100 ${activeClasses}`}
-            />
-          );
-        })}
-      </div>
+      />
     </div>
   );
 }

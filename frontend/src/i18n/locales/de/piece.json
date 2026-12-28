@@ -134,7 +134,32 @@
       "deleteAriaLabel": "Taktart bei Takt {{bar}} löschen",
       "add": "Taktart hinzufügen",
       "addChange": "Taktwechsel hinzufügen",
-      "invalidInput": "Eine gültige Taktnummer und Taktart sind erforderlich."
+      "invalidInput": "Eine gültige Taktnummer und Taktart sind erforderlich.",
+      "metronomePattern": "Metronom-Muster",
+      "beatPatternHint": "Zählzeiten anklicken, um die Betonung zu wechseln.",
+      "beatButtonAriaLabel": "Zählzeit {{beat}}: {{level}}",
+      "beatLevel": {
+        "high": "Stark betont (hoch)",
+        "accented": "Betont",
+        "normal": "Normal",
+        "silent": "Stumm"
+      },
+      "presets": {
+        "barOnly": "Nur Taktanfang",
+        "halves": "Halbe",
+        "quarters": "Viertel",
+        "quartersAccentedHalves": "Viertel (betonte Halbe)",
+        "dottedQuarters": "Punktierte Viertel",
+        "eighths": "Achtel",
+        "eighthsAccentedDottedQuarters": "Achtel (betonte punktierte Viertel)",
+        "eighthsAccentedQuarters": "Achtel (betonte Viertel)",
+        "group32": "3 + 2",
+        "group23": "2 + 3",
+        "group223": "2 + 2 + 3",
+        "group322": "3 + 2 + 2",
+        "allBeats": "Alle Zählzeiten",
+        "custom": "Benutzerdefiniert"
+      }
     },
     "repeats": {
       "empty": "Noch keine Wiederholungsbereiche. Füge hier einen hinzu oder ziehe über Takte in der Zeitachse.",

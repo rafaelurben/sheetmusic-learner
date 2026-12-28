@@ -5,7 +5,7 @@
 import type { SoundName } from "@/interfaces/player/soundName.ts";
 
 export interface PlayerPlaylistItem {
-  sound: SoundName;
+  sound: SoundName | null;
   gain: number;
   duration: number;
 }

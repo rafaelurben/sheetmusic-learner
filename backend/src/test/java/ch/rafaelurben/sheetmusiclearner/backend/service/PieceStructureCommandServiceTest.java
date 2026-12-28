@@ -320,4 +320,53 @@ class PieceStructureCommandServiceTest extends BaseSpringBootTest {
         InsufficientPermissionException.class,
         () -> commandService.applyCommand(outsider, piece.getId(), new SetTotalBars(1, 8)));
   }
+
+  @Test
+  void testUpsertMeterChangeBeatPatternValidationAndPersistence() {
+    User owner = createUser("owner");
+    PieceDto piece = createPiece(owner);
+
+    PieceStructureDto v1 =
+        commandService.applyCommand(owner, piece.getId(), new SetTotalBars(0, 8));
+    UUID initialMeterId = v1.getMeterChanges().getFirst().getId();
+
+    // Valid 6/8 pattern with accents and silence
+    PieceStructureDto v2 =
+        commandService.applyCommand(
+            owner, piece.getId(), new UpsertMeterChange(1, initialMeterId, 1, 6, 8, "B--x--"));
+    assertEquals("B--x--", v2.getMeterChanges().getFirst().getBeatPattern());
+
+    // Valid 4/4 pattern at bar 5 with accented half
+    PieceStructureDto v3 =
+        commandService.applyCommand(
+            owner, piece.getId(), new UpsertMeterChange(2, null, 5, 4, 4, "BxXx"));
+    assertEquals(2, v3.getMeterChanges().size());
+    assertEquals("BxXx", v3.getMeterChanges().get(1).getBeatPattern());
+
+    // Null beatPattern is allowed (uses frontend default)
+    PieceStructureDto v4 =
+        commandService.applyCommand(
+            owner,
+            piece.getId(),
+            new UpsertMeterChange(3, v3.getMeterChanges().get(1).getId(), 5, 4, 4, null));
+    assertNull(v4.getMeterChanges().get(1).getBeatPattern());
+
+    // Wrong length rejected
+    assertThrows(
+        BadRequestException.class,
+        () ->
+            commandService.applyCommand(
+                owner, piece.getId(), new UpsertMeterChange(4, null, 7, 4, 4, "Bxx")));
+
+    // Invalid character rejected
+    assertThrows(
+        BadRequestException.class,
+        () ->
+            commandService.applyCommand(
+                owner, piece.getId(), new UpsertMeterChange(4, null, 7, 4, 4, "BxxZ")));
+
+    getMessageAsserter()
+        .assertSend(
+            Destinations.topicPiece(piece.getId()), 4, PieceStructureUpdatedEvent.class, e -> {});
+  }
 }

@@ -105,7 +105,8 @@ public sealed interface PieceStructureCommandRequestDto {
       UUID id,
       @NotNull @Min(1) Integer startBar,
       @NotNull @Min(1) Integer numerator,
-      @NotNull @Min(1) Integer denominator)
+      @NotNull @Min(1) Integer denominator,
+      String beatPattern)
       implements PieceStructureCommandRequestDto {}
 
   record RemoveMeterChange(@NotNull @Min(0) Integer expectedVersion, @NotNull UUID id)

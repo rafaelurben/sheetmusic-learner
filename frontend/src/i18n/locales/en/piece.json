@@ -134,7 +134,32 @@
       "deleteAriaLabel": "Delete meter at bar {{bar}}",
       "add": "Add meter",
       "addChange": "Add meter change",
-      "invalidInput": "Valid bar number and time signature are required."
+      "invalidInput": "Valid bar number and time signature are required.",
+      "metronomePattern": "Metronome pattern",
+      "beatPatternHint": "Click beats to cycle accent level.",
+      "beatButtonAriaLabel": "Beat {{beat}}: {{level}}",
+      "beatLevel": {
+        "high": "High accent",
+        "accented": "Accented",
+        "normal": "Normal",
+        "silent": "Silent"
+      },
+      "presets": {
+        "barOnly": "Bar only",
+        "halves": "Halves",
+        "quarters": "Quarters",
+        "quartersAccentedHalves": "Quarters (accented halves)",
+        "dottedQuarters": "Dotted quarters",
+        "eighths": "Eighths",
+        "eighthsAccentedDottedQuarters": "Eighths (accented dotted quarters)",
+        "eighthsAccentedQuarters": "Eighths (accented quarters)",
+        "group32": "3 + 2",
+        "group23": "2 + 3",
+        "group223": "2 + 2 + 3",
+        "group322": "3 + 2 + 2",
+        "allBeats": "All beats",
+        "custom": "Custom"
+      }
     },
     "repeats": {
       "empty": "No repeat ranges yet. Add one here or drag across bars in the timeline.",

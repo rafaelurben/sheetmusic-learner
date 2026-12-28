@@ -14,10 +14,17 @@ import type {
 } from "@/api/generated/openapi";
 import type { PlayerPlaylistItem } from "@/interfaces/player/playerPlaylistItem.ts";
 import type { PlayerSectionTiming } from "@/interfaces/player/playerSectionTiming.ts";
+import type { SoundName } from "@/interfaces/player/soundName.ts";
+import {
+  type BeatLevel,
+  getBeatLevelAt,
+  resolveBeatPattern,
+} from "@/service/meterUtils.ts";
 
 export interface MeterInfo {
   numerator: number;
   denominator: number;
+  beatPattern: string;
 }
 
 export interface UnrolledBar {
@@ -34,6 +41,8 @@ export interface CompiledBeatTiming {
   beatIndex: number; // 0-indexed within bar
   numerator: number;
   denominator: number;
+  beatPattern: string;
+  beatLevel: BeatLevel;
   bpm: number;
   isCountIn: boolean;
   sectionId: string | null;
@@ -58,15 +67,59 @@ export function getMeterAtBar(
 ): MeterInfo {
   let numerator = 4;
   let denominator = 4;
+  let rawBeatPattern: string | null | undefined;
   for (const mc of meterChanges) {
     if (mc.startBar <= bar) {
       numerator = mc.numerator;
       denominator = mc.denominator;
+      rawBeatPattern = mc.beatPattern;
     } else {
       break;
     }
   }
-  return { numerator, denominator };
+  return {
+    numerator,
+    denominator,
+    beatPattern: resolveBeatPattern(numerator, rawBeatPattern),
+  };
+}
+
+function getBeatAudio(level: BeatLevel): {
+  sound: SoundName | null;
+  gain: number;
+} {
+  switch (level) {
+    case "B":
+      return { sound: "metronomeHigh", gain: 1 };
+    case "X":
+      return { sound: "metronomeLow", gain: 1 };
+    case "x":
+      return { sound: "metronomeLow", gain: 0.5 };
+    case "-":
+      return { sound: null, gain: 0 };
+  }
+}
+
+function getCountInAudio(
+  level: BeatLevel,
+  beatIdx: number,
+  allSilent: boolean,
+): { sound: SoundName | null; gain: number } {
+  if (allSilent) {
+    return beatIdx === 0
+      ? { sound: "metronome", gain: 2 }
+      : { sound: null, gain: 0 };
+  }
+  switch (level) {
+    case "B":
+      return { sound: "metronome", gain: 2 };
+    case "X":
+      return { sound: "metronome", gain: 1 };
+    case "x":
+      return { sound: "metronome", gain: 0.5 };
+    case "-":
+      return { sound: null, gain: 0 };
+  }
 }
 
 export function applyTempoCurve(
@@ -441,10 +494,14 @@ export function compilePlaybackTimeline(
     const beatDurationMs = beatDurationSec * 1000;
     const firstSection = findSectionForBar(firstBar, sortedSections);
 
+    const allSilent = !/[BXx]/.test(meter.beatPattern);
+
     for (let beatIdx = 0; beatIdx < meter.numerator; beatIdx++) {
+      const beatLevel = getBeatLevelAt(meter.beatPattern, beatIdx);
+      const { sound, gain } = getCountInAudio(beatLevel, beatIdx, allSilent);
       playlist.push({
-        sound: "metronome",
-        gain: beatIdx === 0 ? 2 : 0.5,
+        sound,
+        gain,
         duration: beatDurationSec,
       });
       beatTimings.push({
@@ -454,6 +511,8 @@ export function compilePlaybackTimeline(
         beatIndex: beatIdx,
         numerator: meter.numerator,
         denominator: meter.denominator,
+        beatPattern: meter.beatPattern,
+        beatLevel,
         bpm: startBpm,
         isCountIn: true,
         sectionId: firstSection?.id ?? null,
@@ -507,10 +566,12 @@ export function compilePlaybackTimeline(
       );
       const beatDurationSec = 60 / bpm / tempoMultiplier;
       const beatDurationMs = beatDurationSec * 1000;
+      const beatLevel = getBeatLevelAt(meter.beatPattern, beatIdx);
+      const { sound, gain } = getBeatAudio(beatLevel);
 
       playlist.push({
-        sound: beatIdx === 0 ? "metronomeHigh" : "metronomeLow",
-        gain: 1,
+        sound,
+        gain,
         duration: beatDurationSec,
       });
       beatTimings.push({
@@ -520,6 +581,8 @@ export function compilePlaybackTimeline(
         beatIndex: beatIdx,
         numerator: meter.numerator,
         denominator: meter.denominator,
+        beatPattern: meter.beatPattern,
+        beatLevel,
         bpm,
         isCountIn: false,
         sectionId: section?.id ?? null,
@@ -593,10 +656,13 @@ export function createRampPreviewPlaylist(
     structure.tempoEvents,
   );
   const countInBeatSec = 60 / initialBpm / tempoMultiplier;
+  const countInAllSilent = !/[BXx]/.test(startMeter.beatPattern);
   for (let b = 0; b < startMeter.numerator; b++) {
+    const level = getBeatLevelAt(startMeter.beatPattern, b);
+    const { sound, gain } = getCountInAudio(level, b, countInAllSilent);
     playlist.push({
-      sound: "metronome",
-      gain: b === 0 ? 2 : 0.5,
+      sound,
+      gain,
       duration: countInBeatSec,
     });
   }
@@ -610,9 +676,11 @@ export function createRampPreviewPlaylist(
         structure.meterChanges,
         structure.tempoEvents,
       );
+      const level = getBeatLevelAt(meter.beatPattern, b);
+      const { sound, gain } = getBeatAudio(level);
       playlist.push({
-        sound: b === 0 ? "metronomeHigh" : "metronomeLow",
-        gain: 1,
+        sound,
+        gain,
         duration: 60 / bpm / tempoMultiplier,
       });
     }

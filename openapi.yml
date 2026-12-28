@@ -761,6 +761,15 @@ components:
         denominator:
           type: integer
           minimum: 1
+        beatPattern:
+          type:
+            - string
+            - 'null'
+          pattern: '^[BXx-]+$'
+          description: >
+            Optional metronome beat accent pattern with length equal to numerator.
+            B = downbeat (high), X = accented beat (low), x = unaccented beat (low), - = silent.
+            When null, defaults to B followed by (numerator - 1) x beats.
       required: [ id, startBar, numerator, denominator ]
 
     TempoEventType:

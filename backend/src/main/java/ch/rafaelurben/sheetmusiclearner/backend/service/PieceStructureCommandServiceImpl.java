@@ -463,6 +463,7 @@ public class PieceStructureCommandServiceImpl implements PieceStructureCommandSe
                 .startBar(p.startBar())
                 .numerator(p.numerator())
                 .denominator(p.denominator())
+                .beatPattern(p.beatPattern())
                 .build());
   }
 

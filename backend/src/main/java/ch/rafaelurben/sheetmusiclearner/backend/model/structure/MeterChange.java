@@ -20,6 +20,7 @@ public class MeterChange implements Serializable {
   private int startBar;
   private int numerator;
   private int denominator;
+  private String beatPattern;
 
   public MeterChange copy() {
     return MeterChange.builder()
@@ -27,6 +28,7 @@ public class MeterChange implements Serializable {
         .startBar(startBar)
         .numerator(numerator)
         .denominator(denominator)
+        .beatPattern(beatPattern)
         .build();
   }
 }

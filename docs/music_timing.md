@@ -15,6 +15,10 @@ section-highlight timing schedule:
   *accelerandi* / *ritardandi* (`RAMP`) starting or ending at any bar and fractional beat. For ramps, each beat's BPM is
   sampled at the beat midpoint ($u = (i + 0.5) / B$) using the selected `TempoCurve` template (`LINEAR`, `EASE_IN`,
   `EASE_OUT`, `EASE_IN_OUT`, `EXPONENTIAL`).
+- **Beat accent patterns (`beatPattern`)**: each `meterChange` may optionally specify a string of length `numerator`
+  composed of `B` (high downbeat), `X` (accented low click), `x` (normal low click), and `-` (silent beat). When
+  omitted, it defaults to `B` followed by `numerator - 1` `x` beats. Both main playback and count-in respect the active
+  pattern, and the UI displays each beat as a level bar (full, two-thirds, one-third, or empty).
 
 `frontend/src/service/metronomeService.ts` uses the compiled playlist to schedule Web Audio API ticks relative to the
 room's `lastPlayTimestamp`.

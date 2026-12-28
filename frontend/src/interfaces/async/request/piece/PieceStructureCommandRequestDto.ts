@@ -56,6 +56,7 @@ export type PieceStructureCommandRequestDto =
       startBar: number;
       numerator: number;
       denominator: number;
+      beatPattern?: string | null;
     }
   | {
       commandType: "REMOVE_METER_CHANGE";

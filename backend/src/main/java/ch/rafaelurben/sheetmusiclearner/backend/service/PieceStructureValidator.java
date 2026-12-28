@@ -8,6 +8,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 
 /** Validates all musical and referential invariants of a {@link PieceStructureDocument}. */
@@ -16,6 +17,7 @@ public class PieceStructureValidator {
 
   private static final int MAX_SECTION_NAME_LENGTH = 25;
   private static final int MAX_TEMPO_LABEL_LENGTH = 40;
+  private static final Pattern BEAT_PATTERN_REGEX = Pattern.compile("^[BXx-]+$");
 
   public void validate(PieceStructureDocument doc, Set<UUID> validScoreSheetIds) {
     if (doc == null) {
@@ -70,6 +72,13 @@ public class PieceStructureValidator {
       }
       if (mc.getNumerator() < 1 || mc.getDenominator() < 1) {
         throw new BadRequestException("Time signature numerator and denominator must be >= 1");
+      }
+      if (mc.getBeatPattern() != null) {
+        if (mc.getBeatPattern().length() != mc.getNumerator()
+            || !BEAT_PATTERN_REGEX.matcher(mc.getBeatPattern()).matches()) {
+          throw new BadRequestException(
+              "Meter change beatPattern must match ^[BXx-]+$ and have length equal to numerator");
+        }
       }
       prevBar = mc.getStartBar();
     }
