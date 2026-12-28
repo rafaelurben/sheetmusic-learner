@@ -93,7 +93,7 @@ requirements and are not listed separately to avoid redundancy.
     - [FR-11 — Visual cursor](#fr-11--visual-cursor)
     - [OFR-05 — Staff view](#ofr-05--staff-view)
     - [OFR-06 — Visual metronome](#ofr-06--visual-metronome)
-    - [OFR-07 — Audio metronome](#ofr-07--audio-metronome)
+    - [OFR-07 — Auditive metronome](#ofr-07--auditive-metronome)
     - [OFR-08 — Full-screen view](#ofr-08--full-screen-view)
 - Rooms
     - [FR-12 — Create room](#fr-12--create-room)
@@ -310,11 +310,11 @@ Categories: Player
 
 The user can enable a visual metronome that shows the current beat and tempo.
 
-#### OFR-07 — Audio metronome
+#### OFR-07 — Auditive metronome
 
 Categories: Player
 
-The user can enable an audio metronome that plays a click sound on the current beat.
+The user can enable an auditive metronome that plays a click sound on the current beat.
 
 #### OFR-08 — Full-screen view
 
@@ -354,16 +354,7 @@ Code should be written with testability in mind, reducing coupling as much as po
 
 ## Dictionary
 
-| DE       | EN          | Description                                               |
-|----------|-------------|-----------------------------------------------------------|
-| Stück    | Piece       | A piece of musical work.                                  |
-| Partitur | Score       | The sheet music of a piece.                               |
-| Zeile    | Staff/Stave | A single instrument's part in a score (en: [1] / de: [2]) |
-| Raum     | Room        | A virtual place where collaborative learning happens.     |
-
-[1]: https://en.wikipedia.org/wiki/Staff_(music)#Ensemble_staves
-
-[2]: https://de.wikipedia.org/wiki/Notensystem_(Musik)
+The domain glossary (English & German) is maintained in [docs/dictionary.md](../dictionary.md).
 
 ## Completion status
 
@@ -397,7 +388,7 @@ Code should be written with testability in mind, reducing coupling as much as po
 | OFR-04  | ✅     | Repeat sections - repeat count field in sections                                                      |
 | OFR-05  | ❌     | Staff view - not implemented as OFR-02 is missing                                                     |
 | OFR-06  | ✅     | Visual metronome - animated beat indicator during playback                                            |
-| OFR-07  | ✅     | Audio metronome - Web Audio API with click sounds                                                     |
+| OFR-07  | ✅     | Auditive metronome - Web Audio API with click sounds                                                  |
 | OFR-08  | ✅     | Full-screen view - available in room viewer                                                           |
 | ONFR-01 | ✅     | User avatars - implemented via OIDC picture property                                                  |
 | QR-01   | ✅     | No redundancy - OpenAPI specification ensures single source of truth                                  |

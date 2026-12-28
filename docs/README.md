@@ -11,6 +11,8 @@
 - [Data structure](data-structure.md)
   - Database schema
   - Audit via Hibernate Envers
+- [Dictionary](dictionary.md)
+  - Domain glossary (English & German)
 - [Music Timing](music_timing.md)
   - Metronome logic
   - Decisions: bpm definition & timing accuracy
