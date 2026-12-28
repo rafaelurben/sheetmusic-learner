@@ -542,11 +542,19 @@ components:
   schemas:
     ErrorDto:
       type: object
+      description: Structured error payload with machine-readable code for frontend i18n and fallback message
       properties:
         code:
-          type: integer
+          type: string
+          description: Machine-readable error code for frontend translation lookup
         message:
           type: string
+          description: Original human-readable fallback message
+        params:
+          type: object
+          additionalProperties: true
+          description: Optional interpolation parameters for frontend translation
+      required: [ code, message ]
 
     FrontendConfigDto:
       type: object

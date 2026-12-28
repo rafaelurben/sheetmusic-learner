@@ -5,6 +5,7 @@ import static org.hibernate.Hibernate.initialize;
 
 import ch.rafaelurben.sheetmusiclearner.backend.api.dto.*;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.BadRequestException;
+import ch.rafaelurben.sheetmusiclearner.backend.exceptions.ErrorCode;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.ObjectNotFoundException;
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.*;
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.request.*;
@@ -289,6 +290,7 @@ public class RoomServiceImpl implements RoomService {
 
     if (room.isPlaying()) {
       throw new BadRequestException(
+          ErrorCode.PLAYBACK_CONFIG_REQUIRES_PAUSED,
           "Playback configuration can only be changed while playback is paused");
     }
 

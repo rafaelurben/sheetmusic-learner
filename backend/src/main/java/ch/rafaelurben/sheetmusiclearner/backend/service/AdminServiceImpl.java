@@ -10,6 +10,7 @@ import ch.rafaelurben.sheetmusiclearner.backend.api.dto.RoomMetadataDto;
 import ch.rafaelurben.sheetmusiclearner.backend.api.dto.UserDto;
 import ch.rafaelurben.sheetmusiclearner.backend.config.auditing.AuditRevisionListener;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.BadRequestException;
+import ch.rafaelurben.sheetmusiclearner.backend.exceptions.ErrorCode;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.ObjectNotFoundException;
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.GeneralPieceNowAvailableEvent;
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.GeneralRoomNowAvailableEvent;
@@ -216,7 +217,8 @@ public class AdminServiceImpl implements AdminService {
   @Transactional
   public PieceMetadataDto restorePiece(User adminUser, UUID pieceId) {
     if (pieceRepository.existsById(pieceId)) {
-      throw new BadRequestException("Piece already exists and cannot be restored");
+      throw new BadRequestException(
+          ErrorCode.PIECE_ALREADY_EXISTS_RESTORE, "Piece already exists and cannot be restored");
     }
 
     AuditReader auditReader = AuditReaderFactory.get(entityManager);
@@ -400,7 +402,8 @@ public class AdminServiceImpl implements AdminService {
   @Transactional
   public RoomMetadataDto restoreRoom(User adminUser, UUID roomId) {
     if (roomRepository.existsById(roomId)) {
-      throw new BadRequestException("Room already exists and cannot be restored");
+      throw new BadRequestException(
+          ErrorCode.ROOM_ALREADY_EXISTS_RESTORE, "Room already exists and cannot be restored");
     }
 
     AuditReader auditReader = AuditReaderFactory.get(entityManager);

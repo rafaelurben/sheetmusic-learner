@@ -6,6 +6,7 @@ import static ch.rafaelurben.sheetmusiclearner.backend.utils.JwtUtils.getJwtPrin
 
 import ch.rafaelurben.sheetmusiclearner.backend.api.dto.UserDto;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.BadRequestException;
+import ch.rafaelurben.sheetmusiclearner.backend.exceptions.ErrorCode;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.ObjectNotFoundException;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.UserNotInitializedException;
 import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.UserMapper;
@@ -167,7 +168,7 @@ public class UserServiceImpl implements UserService {
   @Transactional(readOnly = true)
   public UserDto getUserDtoByEmail(String email) {
     if (email == null || email.isBlank()) {
-      throw new BadRequestException("Email must not be blank");
+      throw new BadRequestException(ErrorCode.EMAIL_BLANK, "Email must not be blank");
     }
 
     User user =
