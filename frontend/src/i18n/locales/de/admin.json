@@ -1,1 +1,84 @@
-{}
+{
+  "layout": {
+    "description": "Alle Benutzer:innen, Stücke und Räume einsehen und gelöschte Ressourcen wiederherstellen.",
+    "navAriaLabel": "Verwaltungsbereiche"
+  },
+  "columns": {
+    "title": "Titel",
+    "visibility": "Sichtbarkeit",
+    "id": "ID",
+    "actions": "Aktionen",
+    "deletedAt": "Gelöscht am",
+    "deletedBy": "Gelöscht von"
+  },
+  "users": {
+    "pageTitle": "Verwaltung - Benutzer:innen",
+    "title": "Alle Benutzer:innen",
+    "description": "Alle mit dem Backend synchronisierten Benutzerkonten.",
+    "searchPlaceholder": "Benutzer:innen nach Name, E-Mail oder ID suchen...",
+    "searchAriaLabel": "Benutzer:innen suchen",
+    "empty": "Keine Benutzer:innen gefunden.",
+    "columns": {
+      "user": "Benutzer:in",
+      "email": "E-Mail"
+    },
+    "toast": {
+      "loadError": "Benutzer:innen konnten nicht geladen werden."
+    }
+  },
+  "pieces": {
+    "pageTitle": "Verwaltung - Stücke",
+    "searchPlaceholder": "Stücke nach Titel, Komponist:in oder ID suchen...",
+    "searchAriaLabel": "Stücke suchen",
+    "columns": {
+      "composer": "Komponist:in",
+      "year": "Jahr"
+    },
+    "active": {
+      "title": "Alle Stücke",
+      "description": "Alle derzeit aktiven Stücke aller Benutzer:innen, einschliesslich privater Stücke.",
+      "empty": "Keine aktiven Stücke gefunden."
+    },
+    "restorable": {
+      "title": "Wiederherstellbare (gelöschte) Stücke",
+      "description": "Gelöschte Stücke, die aus dem Verlauf mit ihrer ursprünglichen ID, ihren Notenblättern, Abschnitten und Berechtigungen wiederhergestellt werden können.",
+      "empty": "Keine wiederherstellbaren Stücke gefunden."
+    },
+    "restoreDialog": {
+      "title": "Stück wiederherstellen",
+      "description": "Möchtest du <title>{{title}}</title> wirklich wiederherstellen? Seine Notenblätter, Abschnitte und bisherigen Berechtigungen werden wiederhergestellt."
+    },
+    "toast": {
+      "loadError": "Stücke konnten nicht geladen werden.",
+      "restoreSuccess": "Stück „{{title}}“ wurde wiederhergestellt.",
+      "restoreError": "Stück konnte nicht wiederhergestellt werden."
+    }
+  },
+  "rooms": {
+    "pageTitle": "Verwaltung - Räume",
+    "searchPlaceholder": "Räume nach Titel oder ID suchen...",
+    "searchAriaLabel": "Räume suchen",
+    "columns": {
+      "pieceId": "Stück-ID"
+    },
+    "active": {
+      "title": "Alle Räume",
+      "description": "Alle derzeit aktiven Räume aller Benutzer:innen, einschliesslich privater Räume.",
+      "empty": "Keine aktiven Räume gefunden."
+    },
+    "restorable": {
+      "title": "Wiederherstellbare (gelöschte) Räume",
+      "description": "Gelöschte Räume, die aus dem Verlauf mit ihrer ursprünglichen ID und ihren Berechtigungen wiederhergestellt werden können.",
+      "empty": "Keine wiederherstellbaren Räume gefunden."
+    },
+    "restoreDialog": {
+      "title": "Raum wiederherstellen",
+      "description": "Möchtest du <title>{{title}}</title> wirklich wiederherstellen? Seine Konfiguration und bisherigen Berechtigungen werden wiederhergestellt. Falls das zuvor ausgewählte Stück gelöscht wurde, wird der Raum ohne ausgewähltes Stück geöffnet."
+    },
+    "toast": {
+      "loadError": "Räume konnten nicht geladen werden.",
+      "restoreSuccess": "Raum „{{title}}“ wurde wiederhergestellt.",
+      "restoreError": "Raum konnte nicht wiederhergestellt werden."
+    }
+  }
+}

@@ -8,6 +8,7 @@ import {
 } from "@/shadcn/components/ui/dialog";
 import { useMainStore } from "@/zustand/mainStore.ts";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 
 interface PlaybackState {
   playing: boolean;
@@ -26,6 +27,7 @@ export default function PiecePlayerDialog({
   piece,
   onClosePlayer,
 }: Readonly<PiecePlayerDialogProps>) {
+  const { t } = useTranslation("piece");
   const globalCountIn = useMainStore((state) => state.countIn);
   const setGlobalCountIn = useMainStore((state) => state.setCountIn);
 
@@ -89,7 +91,9 @@ export default function PiecePlayerDialog({
     <Dialog open={true} onOpenChange={onClosePlayer}>
       <DialogContent className="flex h-screen w-screen flex-col overflow-scroll p-4 max-w-[unset] sm:max-w-[unset]">
         <DialogHeader>
-          <DialogTitle>Play: {piece.title}</DialogTitle>
+          <DialogTitle>
+            {t("playerDialog.title", { title: piece.title })}
+          </DialogTitle>
         </DialogHeader>
         <div className="flex min-h-0 min-w-0 flex-1">
           <Player

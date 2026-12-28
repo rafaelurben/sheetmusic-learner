@@ -1,6 +1,7 @@
 import { Button } from "@/shadcn/components/ui/button";
-import { type PermissionType, ResponseError } from "@/api/generated/openapi";
+import { type PermissionType } from "@/api/generated/openapi";
 import { usePiecesApi } from "@/api/useAuthenticatedApiClient.ts";
+import { extractRestError } from "@/i18n/errorTranslation.ts";
 import EditPieceDialog from "@/components/dialogs/EditPieceDialog.tsx";
 import PermissionsPanel from "@/components/permissions/PermissionsPanel.tsx";
 import PieceHistory from "@/pages/piece/history/PieceHistory.tsx";
@@ -27,11 +28,13 @@ import { usePieceStore } from "@/zustand/pieceStore.ts";
 import { usePageTitle } from "@/zustand/pageTitleStore.ts";
 import { HistoryIcon, PlayIcon, UsersIcon } from "lucide-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import PiecePlayerDialog from "@/pages/piece/PiecePlayerDialog.tsx";
 import DeleteButton from "@/components/deleteButton.tsx";
 
 export default function PiecePage() {
+  const { t } = useTranslation("piece");
   const piece = usePieceStore((state) => state.piece);
   const currentUserId = useMainStore((state) => state.currentUser?.id);
   const removePiece = useMainStore((state) => state.removePiece);
@@ -65,12 +68,10 @@ export default function PiecePage() {
     try {
       await piecesApi.deletePiece({ id: piece.id });
       removePiece(piece.id);
-      toast.success("Piece deleted.");
+      toast.success(t("toasts.deleted"));
     } catch (error) {
       console.error("Failed to delete piece:", error);
-      if (error instanceof ResponseError) {
-        toast.error("Failed to delete piece: " + (await error.response.text()));
-      }
+      toast.error(await extractRestError(error, "piece:toasts.deleteFailed"));
     } finally {
       setIsDeletingPiece(false);
     }
@@ -92,7 +93,7 @@ export default function PiecePage() {
       });
     } catch (error) {
       console.error("Failed to publish visibility update request:", error);
-      toast.error("Failed to send visibility update request.");
+      toast.error(t("toasts.visibilityUpdateFailed"));
     }
   };
 
@@ -105,10 +106,10 @@ export default function PiecePage() {
         userId,
         permissionType,
       });
-      toast.success("Permission add request sent.");
+      toast.success(t("toasts.permissionAddSent"));
     } catch (error) {
       console.error("Failed to publish add permission request:", error);
-      toast.error("Failed to send add permission request.");
+      toast.error(t("toasts.permissionAddFailed"));
     }
   };
 
@@ -121,20 +122,20 @@ export default function PiecePage() {
         userId,
         permissionType,
       });
-      toast.success("Permission update request sent.");
+      toast.success(t("toasts.permissionUpdateSent"));
     } catch (error) {
       console.error("Failed to publish update permission request:", error);
-      toast.error("Failed to send permission update request.");
+      toast.error(t("toasts.permissionUpdateFailed"));
     }
   };
 
   const handleRemovePermission = (userId: string) => {
     try {
       stompPublishingService.permissionRemove("piece", piece.id, { userId });
-      toast.success("Permission remove request sent.");
+      toast.success(t("toasts.permissionRemoveSent"));
     } catch (error) {
       console.error("Failed to publish remove permission request:", error);
-      toast.error("Failed to send permission remove request.");
+      toast.error(t("toasts.permissionRemoveFailed"));
     }
   };
 
@@ -145,7 +146,7 @@ export default function PiecePage() {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 p-2 pt-0">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h1 className="text-xl font-bold sm:text-2xl">
-            Piece: {piece.title}
+            {t("page.heading", { title: piece.title })}
           </h1>
           <div className="flex items-center gap-2">
             <Button
@@ -153,7 +154,7 @@ export default function PiecePage() {
               onClick={() => {
                 setIsPlayerOpen(true);
               }}
-              aria-description="Play in dialog"
+              aria-description={t("page.playInDialog")}
             >
               <PlayIcon className="size-4" />
             </Button>
@@ -165,7 +166,7 @@ export default function PiecePage() {
               }}
             >
               <UsersIcon className="size-4" />
-              Permissions
+              {t("page.permissions")}
             </Button>
             {canEditPiece && (
               <Button
@@ -176,12 +177,12 @@ export default function PiecePage() {
                 }}
               >
                 <HistoryIcon className="size-4" />
-                History
+                {t("page.history")}
               </Button>
             )}
             {isOwner && (
               <DeleteButton
-                title="Delete this piece?"
+                title={t("page.deleteConfirm")}
                 disabled={isDeletingPiece}
                 variant="destructive"
                 action={() => void handleDeletePiece()}
@@ -231,7 +232,7 @@ export default function PiecePage() {
       <Sheet open={isPermissionsOpen} onOpenChange={setIsPermissionsOpen}>
         <SheetContent className="w-auto sm:max-w-full md:max-w-lg">
           <SheetHeader>
-            <SheetTitle>Permissions</SheetTitle>
+            <SheetTitle>{t("page.permissions")}</SheetTitle>
           </SheetHeader>
           <PermissionsPanel
             resourceLabel="piece"
@@ -250,7 +251,7 @@ export default function PiecePage() {
         <Sheet open={isHistoryOpen} onOpenChange={setIsHistoryOpen}>
           <SheetContent className="w-auto sm:max-w-full md:max-w-lg">
             <SheetHeader>
-              <SheetTitle>History</SheetTitle>
+              <SheetTitle>{t("page.history")}</SheetTitle>
             </SheetHeader>
             <PieceHistory pieceId={piece.id} isOpen={isHistoryOpen} />
           </SheetContent>

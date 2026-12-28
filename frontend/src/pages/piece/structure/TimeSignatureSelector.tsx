@@ -11,6 +11,7 @@ import {
   SelectValue,
 } from "@/shadcn/components/ui/select.tsx";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 
 import { parseNullableNumberFromInput } from "@/service/utils.ts";
 
@@ -39,6 +40,7 @@ export default function TimeSignatureSelector({
   denominator,
   onSignatureChange,
 }: Readonly<TimeSignatureSelectorProps>) {
+  const { t } = useTranslation("piece");
   const timeValue = `${String(numerator ?? "")}/${String(denominator ?? "")}`;
 
   const [useCustom, setUseCustom] = useState(
@@ -49,7 +51,9 @@ export default function TimeSignatureSelector({
 
   return (
     <div>
-      <Label className="text-xs text-muted-foreground">Time</Label>
+      <Label className="text-xs text-muted-foreground">
+        {t("structure.timeSignature.label")}
+      </Label>
 
       {useCustom ? (
         <div className="mt-1 flex">
@@ -58,7 +62,7 @@ export default function TimeSignatureSelector({
             min={0}
             step={1}
             value={numerator ?? ""}
-            placeholder="Numerator"
+            placeholder={t("structure.timeSignature.numeratorPlaceholder")}
             required={true}
             onChange={(event) => {
               onSignatureChange({
@@ -72,7 +76,7 @@ export default function TimeSignatureSelector({
             min={0}
             step={1}
             value={denominator ?? ""}
-            placeholder="Denominator"
+            placeholder={t("structure.timeSignature.denominatorPlaceholder")}
             required={true}
             onChange={(event) => {
               onSignatureChange({
@@ -107,7 +111,9 @@ export default function TimeSignatureSelector({
                 {timeSignature.label}
               </SelectItem>
             ))}
-            <SelectItem value={CUSTOM_TIME_SIGNATURE_VALUE}>Custom</SelectItem>
+            <SelectItem value={CUSTOM_TIME_SIGNATURE_VALUE}>
+              {t("structure.timeSignature.custom")}
+            </SelectItem>
           </SelectContent>
         </Select>
       )}

@@ -1,1 +1,154 @@
-{}
+{
+  "welcome": {
+    "title": "Welcome",
+    "description": "Welcome back! Browse your pieces and rooms, or create a new one to get started."
+  },
+  "actions": {
+    "viewAll": "View all"
+  },
+  "piecesList": {
+    "searchPlaceholder": "Search pieces",
+    "emptyList": "No pieces available.",
+    "emptySearch": "No pieces match your search.",
+    "createAriaLabel": "Create piece"
+  },
+  "roomsList": {
+    "searchPlaceholder": "Search rooms",
+    "emptyList": "No rooms available.",
+    "emptySearch": "No rooms match your search.",
+    "createAriaLabel": "Create room"
+  },
+  "overview": {
+    "itemCount_one": "{{count}} item",
+    "itemCount_other": "{{count}} items",
+    "filterByRole": "Filter by role",
+    "roleFilter": {
+      "all": "All"
+    }
+  },
+  "piecesOverview": {
+    "subtitle": "Manage pieces shared directly with you or discover public sheet music.",
+    "createButton": "Create Piece",
+    "searchPlaceholder": "Search pieces by title, composer, difficulty...",
+    "directAccess": {
+      "title": "Pieces with direct access",
+      "description": "Pieces where you hold an explicit Owner, Editor, or Reader role.",
+      "emptyTitle": "No direct-access pieces",
+      "emptyDescription": "Create your first piece or ask someone to share one with you.",
+      "filteredEmptyDescription": "No direct-access pieces match your current search or role filter."
+    },
+    "publicDiscoverable": {
+      "title": "Public discoverable pieces",
+      "description": "Publicly listed pieces you can browse without an explicit role.",
+      "emptyTitle": "No public discoverable pieces",
+      "emptyDescription": "There are no other public discoverable pieces right now.",
+      "filteredEmptyDescription": "No public discoverable pieces match your search."
+    }
+  },
+  "roomsOverview": {
+    "subtitle": "Open your practice rooms or join publicly discoverable sessions.",
+    "createButton": "Create Room",
+    "searchPlaceholder": "Search rooms by title or piece...",
+    "pieceSelected": "Piece selected",
+    "noPieceSelected": "No piece selected",
+    "directAccess": {
+      "title": "Rooms with direct access",
+      "description": "Rooms where you hold an explicit Owner, Editor, or Reader role.",
+      "emptyTitle": "No direct-access rooms",
+      "emptyDescription": "Create a new practice room or ask someone to invite you.",
+      "filteredEmptyDescription": "No direct-access rooms match your current search or role filter."
+    },
+    "publicDiscoverable": {
+      "title": "Public discoverable rooms",
+      "description": "Publicly listed practice rooms you can join without an explicit role.",
+      "emptyTitle": "No public discoverable rooms",
+      "emptyDescription": "There are no other public discoverable rooms right now.",
+      "filteredEmptyDescription": "No public discoverable rooms match your search."
+    }
+  },
+  "deleteButton": {
+    "defaultDescription": "This action cannot be undone."
+  },
+  "dialogs": {
+    "requiredFieldsHint": "Fields marked with <asterisk>*</asterisk> are required.",
+    "createPiece": {
+      "title": "Create Piece",
+      "success": "Successfully created new piece!",
+      "error": "Failed to create piece!"
+    },
+    "editPiece": {
+      "title": "Edit Piece"
+    },
+    "createRoom": {
+      "title": "Create Room",
+      "success": "Successfully created new room!",
+      "error": "Failed to create room!"
+    },
+    "editRoom": {
+      "title": "Edit Room"
+    },
+    "roomFields": {
+      "titleLabel": "Title",
+      "titlePlaceholder": "Enter room title...",
+      "pieceLabel": "Piece",
+      "piecePlaceholder": "Select a piece"
+    }
+  },
+  "pieceMetadata": {
+    "optional": "(optional)",
+    "requiredError": "{{field}} is required.",
+    "fields": {
+      "title": {
+        "label": "Title"
+      },
+      "composer": {
+        "label": "Composer"
+      },
+      "year": {
+        "label": "Year"
+      },
+      "description": {
+        "label": "Description"
+      },
+      "difficulty": {
+        "label": "Difficulty"
+      },
+      "bpmRange": {
+        "label": "BPM Range",
+        "placeholder": "e.g. 80-120"
+      }
+    }
+  },
+  "visibility": {
+    "unlisted": "Unlisted",
+    "publicDescription": {
+      "piece": "Anyone with the link can access this piece.",
+      "room": "Anyone with the link can access this room."
+    },
+    "privateDescription": {
+      "piece": "Only people with access below can open this piece.",
+      "room": "Only people with access below can open this room."
+    },
+    "discoverableDescription": {
+      "piece": "Shown in the public piece list for all users.",
+      "room": "Shown in the public room list for all users."
+    },
+    "unlistedDescription": "Hidden from the public list; accessible via direct link.",
+    "discoverableRequiresPublic": "Requires public access to be enabled first."
+  },
+  "permissions": {
+    "addMember": "Add member",
+    "emailPlaceholder": "name@example.com",
+    "selectRole": "Select role",
+    "removeUserTitle": "Remove this user?",
+    "enterEmailFirst": "Enter an email address first.",
+    "userAlreadyHasAccess": "User found but already has access.",
+    "userFound": "User found.",
+    "userNotFound": "No user found with that email address.",
+    "searchFailed": "Failed to search user.",
+    "alreadyHasRole": {
+      "piece": "This user already has a role on this piece.",
+      "room": "This user already has a role on this room."
+    }
+  }
+}

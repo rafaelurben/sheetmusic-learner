@@ -3,6 +3,7 @@
  */
 import type { TempoCurve } from "@/api/generated/openapi";
 import { cn } from "@/shadcn/lib/utils.ts";
+import { useTranslation } from "react-i18next";
 
 interface TempoCurvePickerProps {
   value: TempoCurve;
@@ -11,38 +12,26 @@ interface TempoCurvePickerProps {
 
 const CURVE_OPTIONS: {
   value: TempoCurve;
-  label: string;
-  description: string;
   path: string;
 }[] = [
   {
     value: "LINEAR",
-    label: "Linear",
-    description: "Steady change per beat",
     path: "M 4 24 L 36 4",
   },
   {
     value: "EASE_IN",
-    label: "Ease In",
-    description: "Starts gradual, speeds up at end",
     path: "M 4 24 Q 26 24 36 4",
   },
   {
     value: "EASE_OUT",
-    label: "Ease Out",
-    description: "Changes quickly, settles smoothly",
     path: "M 4 24 Q 14 4 36 4",
   },
   {
     value: "EASE_IN_OUT",
-    label: "S-Curve",
-    description: "Smooth acceleration and arrival",
     path: "M 4 24 C 18 24, 22 4, 36 4",
   },
   {
     value: "EXPONENTIAL",
-    label: "Exp",
-    description: "Constant % tempo change per beat",
     path: "M 4 24 Q 24 20 36 4",
   },
 ];
@@ -51,6 +40,8 @@ export default function TempoCurvePicker({
   value,
   onChange,
 }: Readonly<TempoCurvePickerProps>) {
+  const { t } = useTranslation("piece");
+
   return (
     <div className="grid grid-cols-5 gap-1">
       {CURVE_OPTIONS.map((opt) => {
@@ -59,7 +50,7 @@ export default function TempoCurvePicker({
           <button
             key={opt.value}
             type="button"
-            title={opt.description}
+            title={t(`structure.tempoCurve.${opt.value}.description`)}
             aria-pressed={selected}
             onClick={() => {
               onChange(opt.value);
@@ -84,7 +75,9 @@ export default function TempoCurvePicker({
                 strokeLinecap="round"
               />
             </svg>
-            <span className="truncate">{opt.label}</span>
+            <span className="truncate">
+              {t(`structure.tempoCurve.${opt.value}.label`)}
+            </span>
           </button>
         );
       })}

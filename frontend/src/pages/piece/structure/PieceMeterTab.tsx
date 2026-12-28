@@ -2,6 +2,7 @@
  * (C) 2026. - Rafael Urben
  */
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { MeterChangeDto } from "@/api/generated/openapi";
 import { Button } from "@/shadcn/components/ui/button.tsx";
 import { Card, CardContent } from "@/shadcn/components/ui/card.tsx";
@@ -38,6 +39,7 @@ export default function PieceMeterTab({
   selectedMeterId = null,
   onSelectMeter,
 }: Readonly<PieceMeterTabProps>) {
+  const { t } = useTranslation(["piece", "common"]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const [startBar, setStartBar] = useState<number | null>(1);
@@ -81,7 +83,7 @@ export default function PieceMeterTab({
       numerator < 1 ||
       denominator < 1
     ) {
-      toast.error("Valid bar number and time signature are required.");
+      toast.error(t("structure.meter.invalidInput"));
       return;
     }
     stompPublishingService.pieceStructureCommand(pieceId, {
@@ -107,8 +109,7 @@ export default function PieceMeterTab({
     <div className="space-y-2">
       {sorted.length === 0 && !isAdding && (
         <p className="text-sm text-muted-foreground">
-          No meter defined yet. Adding a section or meter change will initialize
-          bar 1.
+          {t("structure.meter.empty")}
         </p>
       )}
 
@@ -119,7 +120,7 @@ export default function PieceMeterTab({
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <Label className="text-xs text-muted-foreground">
-                    Start bar
+                    {t("structure.fields.startBar")}
                   </Label>
                   <Input
                     className="mt-1"
@@ -170,8 +171,8 @@ export default function PieceMeterTab({
                 </div>
                 <div className="text-xs text-muted-foreground">
                   {mc.startBar === 1
-                    ? "Initial meter (from bar 1)"
-                    : `From bar ${mc.startBar}`}
+                    ? t("structure.meter.initialMeter")
+                    : t("structure.meter.fromBar", { bar: mc.startBar })}
                 </div>
               </div>
               {canEdit && (
@@ -179,7 +180,9 @@ export default function PieceMeterTab({
                   <Button
                     size="icon-sm"
                     variant="ghost"
-                    aria-label={`Edit meter at bar ${mc.startBar}`}
+                    aria-label={t("structure.meter.editAriaLabel", {
+                      bar: mc.startBar,
+                    })}
                     onClick={() => {
                       handleStartEdit(mc);
                     }}
@@ -190,7 +193,9 @@ export default function PieceMeterTab({
                     <Button
                       size="icon-sm"
                       variant="ghost"
-                      aria-label={`Delete meter at bar ${mc.startBar}`}
+                      aria-label={t("structure.meter.deleteAriaLabel", {
+                        bar: mc.startBar,
+                      })}
                       onClick={() => {
                         handleRemove(mc.id);
                       }}
@@ -211,7 +216,7 @@ export default function PieceMeterTab({
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <Label className="text-xs text-muted-foreground">
-                  Start bar
+                  {t("structure.fields.startBar")}
                 </Label>
                 <Input
                   className="mt-1"
@@ -235,10 +240,10 @@ export default function PieceMeterTab({
             </div>
             <div className="flex justify-end gap-1">
               <Button size="sm" variant="outline" onClick={resetForm}>
-                Cancel
+                {t("common:actions.cancel")}
               </Button>
               <Button size="sm" onClick={handleSave}>
-                Add meter
+                {t("structure.meter.add")}
               </Button>
             </div>
           </CardContent>
@@ -253,7 +258,7 @@ export default function PieceMeterTab({
           onClick={handleStartAdd}
         >
           <PlusIcon className="size-4" />
-          Add meter change
+          {t("structure.meter.addChange")}
         </Button>
       )}
     </div>

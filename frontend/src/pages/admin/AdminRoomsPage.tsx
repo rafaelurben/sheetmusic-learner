@@ -2,6 +2,7 @@
  * (C) 2026. - Rafael Urben
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import {
   DoorOpenIcon,
@@ -17,6 +18,8 @@ import type {
   UserDto,
 } from "@/api/generated/openapi";
 import { useAdminApi } from "@/api/useAuthenticatedApiClient.ts";
+import { extractRestError } from "@/i18n/errorTranslation.ts";
+import { formatDateTime } from "@/i18n/format.ts";
 import { VisibilityBadge } from "@/pages/overview/OverviewBadges.tsx";
 import { matchesSearch } from "@/pages/overview/overviewUtils.ts";
 import { Badge } from "@/shadcn/components/ui/badge.tsx";
@@ -41,9 +44,12 @@ import { Spinner } from "@/shadcn/components/ui/spinner.tsx";
 import { usePageTitle } from "@/zustand/pageTitleStore.ts";
 import { toast } from "sonner";
 
-function formatUserLabel(user?: UserDto): string {
+function formatUserLabel(
+  user: UserDto | undefined,
+  unknownLabel: string,
+): string {
   if (!user) {
-    return "Unknown";
+    return unknownLabel;
   }
   const fullName = [user.firstName, user.lastName].filter(Boolean).join(" ");
   if (fullName) {
@@ -53,7 +59,9 @@ function formatUserLabel(user?: UserDto): string {
 }
 
 export default function AdminRoomsPage() {
-  usePageTitle("Admin - Rooms");
+  const { t } = useTranslation(["admin", "common"]);
+  usePageTitle(t("rooms.pageTitle"));
+  const unknownUserLabel = t("common:navigation.unknownUser");
 
   const adminApi = useAdminApi();
   const [rooms, setRooms] = useState<RoomMetadataDto[]>([]);
@@ -81,7 +89,13 @@ export default function AdminRoomsPage() {
       .catch((error: unknown) => {
         console.error("Failed to fetch admin rooms:", error);
         if (!cancelled) {
-          toast.error("Failed to load rooms.");
+          void extractRestError(error, "admin:rooms.toast.loadError").then(
+            (message) => {
+              if (!cancelled) {
+                toast.error(message);
+              }
+            },
+          );
         }
       })
       .finally(() => {
@@ -116,12 +130,12 @@ export default function AdminRoomsPage() {
             room.title,
             room.id,
             room.pieceId ?? "",
-            formatUserLabel(room.deletedBy),
+            formatUserLabel(room.deletedBy, unknownUserLabel),
           ],
           searchTerm,
         ),
       ),
-    [restorableRooms, searchTerm],
+    [restorableRooms, searchTerm, unknownUserLabel],
   );
 
   const handleConfirmRestore = async () => {
@@ -132,12 +146,18 @@ export default function AdminRoomsPage() {
     setIsRestoring(true);
     try {
       await adminApi.adminRestoreRoom({ id: roomToRestore.id });
-      toast.success(`Restored room "${roomToRestore.title}".`);
+      toast.success(
+        t("rooms.toast.restoreSuccess", { title: roomToRestore.title }),
+      );
       setRoomToRestore(null);
       handleRefresh();
     } catch (error: unknown) {
       console.error("Failed to restore room:", error);
-      toast.error("Failed to restore room.");
+      const message = await extractRestError(
+        error,
+        "admin:rooms.toast.restoreError",
+      );
+      toast.error(message);
     } finally {
       setIsRestoring(false);
     }
@@ -154,8 +174,8 @@ export default function AdminRoomsPage() {
             onChange={(event) => {
               setSearchTerm(event.target.value);
             }}
-            placeholder="Search rooms by title or ID..."
-            aria-label="Search rooms"
+            placeholder={t("rooms.searchPlaceholder")}
+            aria-label={t("rooms.searchAriaLabel")}
             className="pl-9"
           />
         </div>
@@ -166,7 +186,7 @@ export default function AdminRoomsPage() {
           disabled={isLoading}
         >
           <RefreshCcwIcon className="size-4" />
-          Refresh
+          {t("common:actions.refresh")}
         </Button>
       </div>
 
@@ -174,13 +194,10 @@ export default function AdminRoomsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <DoorOpenIcon className="size-5" />
-            <span>All Rooms</span>
+            <span>{t("rooms.active.title")}</span>
             <Badge variant="secondary">{filteredRooms.length}</Badge>
           </CardTitle>
-          <CardDescription>
-            All currently active rooms across all users, including private
-            rooms.
-          </CardDescription>
+          <CardDescription>{t("rooms.active.description")}</CardDescription>
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -189,18 +206,20 @@ export default function AdminRoomsPage() {
             </div>
           ) : filteredRooms.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
-              No active rooms found.
+              {t("rooms.active.empty")}
             </p>
           ) : (
             <div className="overflow-x-auto rounded-md border">
               <table className="w-full text-sm">
                 <thead className="border-b bg-muted/50 text-left text-xs font-medium text-muted-foreground">
                   <tr>
-                    <th className="px-4 py-3">Title</th>
-                    <th className="px-4 py-3">Piece ID</th>
-                    <th className="px-4 py-3">Visibility</th>
-                    <th className="px-4 py-3">ID</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
+                    <th className="px-4 py-3">{t("columns.title")}</th>
+                    <th className="px-4 py-3">{t("rooms.columns.pieceId")}</th>
+                    <th className="px-4 py-3">{t("columns.visibility")}</th>
+                    <th className="px-4 py-3">{t("columns.id")}</th>
+                    <th className="px-4 py-3 text-right">
+                      {t("columns.actions")}
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -223,7 +242,7 @@ export default function AdminRoomsPage() {
                         <Button variant="ghost" size="sm" asChild>
                           <Link to={`/rooms/${room.id}`}>
                             <ExternalLinkIcon className="size-4" />
-                            Open
+                            {t("common:actions.open")}
                           </Link>
                         </Button>
                       </td>
@@ -240,13 +259,10 @@ export default function AdminRoomsPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Trash2Icon className="size-5" />
-            <span>Restorable (Deleted) Rooms</span>
+            <span>{t("rooms.restorable.title")}</span>
             <Badge variant="secondary">{filteredRestorableRooms.length}</Badge>
           </CardTitle>
-          <CardDescription>
-            Deleted rooms that can be restored from audit history with their
-            original ID and permissions.
-          </CardDescription>
+          <CardDescription>{t("rooms.restorable.description")}</CardDescription>
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -255,19 +271,21 @@ export default function AdminRoomsPage() {
             </div>
           ) : filteredRestorableRooms.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
-              No restorable rooms found.
+              {t("rooms.restorable.empty")}
             </p>
           ) : (
             <div className="overflow-x-auto rounded-md border">
               <table className="w-full text-sm">
                 <thead className="border-b bg-muted/50 text-left text-xs font-medium text-muted-foreground">
                   <tr>
-                    <th className="px-4 py-3">Title</th>
-                    <th className="px-4 py-3">Piece ID</th>
-                    <th className="px-4 py-3">Deleted At</th>
-                    <th className="px-4 py-3">Deleted By</th>
-                    <th className="px-4 py-3">ID</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
+                    <th className="px-4 py-3">{t("columns.title")}</th>
+                    <th className="px-4 py-3">{t("rooms.columns.pieceId")}</th>
+                    <th className="px-4 py-3">{t("columns.deletedAt")}</th>
+                    <th className="px-4 py-3">{t("columns.deletedBy")}</th>
+                    <th className="px-4 py-3">{t("columns.id")}</th>
+                    <th className="px-4 py-3 text-right">
+                      {t("columns.actions")}
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -278,10 +296,13 @@ export default function AdminRoomsPage() {
                         {room.pieceId ?? "—"}
                       </td>
                       <td className="px-4 py-3 text-muted-foreground">
-                        {new Date(room.deletedAt).toLocaleString()}
+                        {formatDateTime(room.deletedAt, {
+                          dateStyle: "medium",
+                          timeStyle: "short",
+                        })}
                       </td>
                       <td className="px-4 py-3 text-muted-foreground">
-                        {formatUserLabel(room.deletedBy)}
+                        {formatUserLabel(room.deletedBy, unknownUserLabel)}
                       </td>
                       <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
                         {room.id}
@@ -295,7 +316,7 @@ export default function AdminRoomsPage() {
                           }}
                         >
                           <RotateCcwIcon className="size-4" />
-                          Restore
+                          {t("common:actions.restore")}
                         </Button>
                       </td>
                     </tr>
@@ -317,15 +338,16 @@ export default function AdminRoomsPage() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Restore Room</DialogTitle>
+            <DialogTitle>{t("rooms.restoreDialog.title")}</DialogTitle>
             <DialogDescription>
-              Are you sure you want to restore{" "}
-              <span className="font-medium text-foreground">
-                {roomToRestore?.title}
-              </span>
-              ? Its configuration and previous permissions will be restored. If
-              the previously selected piece was deleted, the room will open
-              without a selected piece.
+              <Trans
+                i18nKey="rooms.restoreDialog.description"
+                ns="admin"
+                values={{ title: roomToRestore?.title ?? "" }}
+                components={{
+                  title: <span className="font-medium text-foreground" />,
+                }}
+              />
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -336,7 +358,7 @@ export default function AdminRoomsPage() {
               }}
               disabled={isRestoring}
             >
-              Cancel
+              {t("common:actions.cancel")}
             </Button>
             <Button
               onClick={() => {
@@ -344,7 +366,9 @@ export default function AdminRoomsPage() {
               }}
               disabled={isRestoring}
             >
-              {isRestoring ? "Restoring..." : "Restore"}
+              {isRestoring
+                ? t("common:actions.restoring")
+                : t("common:actions.restore")}
             </Button>
           </DialogFooter>
         </DialogContent>

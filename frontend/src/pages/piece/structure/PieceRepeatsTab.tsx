@@ -2,6 +2,7 @@
  * (C) 2026. - Rafael Urben
  */
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import type {
   PauseRuleDto,
   RepeatRuleDto,
@@ -87,6 +88,7 @@ export default function PieceRepeatsTab({
   selectedVoltaId = null,
   onSelectRepeat,
 }: Readonly<PieceRepeatsTabProps>) {
+  const { t } = useTranslation("piece");
   // Repeat form state
   const [editingRepeatId, setEditingRepeatId] = useState<string | null>(null);
   const [isAddingRepeat, setIsAddingRepeat] = useState(false);
@@ -174,9 +176,7 @@ export default function PieceRepeatsTab({
       repeatEndBar > totalBars ||
       repeatCount < 2
     ) {
-      toast.error(
-        `Valid bar range (1–${totalBars}) and repeat count (>= 2) are required.`,
-      );
+      toast.error(t("structure.repeats.invalidRange", { totalBars }));
       return;
     }
     if (
@@ -187,9 +187,7 @@ export default function PieceRepeatsTab({
         editingRepeatId,
       )
     ) {
-      toast.error(
-        "Repeats must be disjoint or strictly nested (crossing repeats are not allowed).",
-      );
+      toast.error(t("structure.repeats.crossingError"));
       return;
     }
 
@@ -197,7 +195,7 @@ export default function PieceRepeatsTab({
     for (const v of voltasDraft) {
       const validPasses = v.passes.filter((p) => p >= 1 && p <= repeatCount);
       if (validPasses.length === 0) {
-        toast.error("Each ending must have at least one pass selected.");
+        toast.error(t("structure.repeats.voltaNoPassError"));
         return;
       }
       if (
@@ -208,7 +206,10 @@ export default function PieceRepeatsTab({
         v.startBar > v.endBar
       ) {
         toast.error(
-          `Ending bars must lie within repeat range ${repeatStartBar}–${repeatEndBar}.`,
+          t("structure.repeats.voltaRangeError", {
+            startBar: repeatStartBar,
+            endBar: repeatEndBar,
+          }),
         );
         return;
       }
@@ -225,7 +226,7 @@ export default function PieceRepeatsTab({
         const a = validatedVoltas[i];
         const b = validatedVoltas[j];
         if (!(a.endBar < b.startBar || b.endBar < a.startBar)) {
-          toast.error("Endings within the same repeat must not overlap.");
+          toast.error(t("structure.repeats.voltaOverlapError"));
           return;
         }
       }
@@ -245,11 +246,11 @@ export default function PieceRepeatsTab({
 
   const handleSavePause = () => {
     if (!pauseAfterBar || pauseAfterBar < 1 || pauseAfterBar > totalBars) {
-      toast.error(`Pause bar must be between 1 and ${totalBars}.`);
+      toast.error(t("structure.pauses.invalidBar", { totalBars }));
       return;
     }
     if (pauseOnPass !== null && pauseOnPass < 1) {
-      toast.error("Pass number must be >= 1 when specified.");
+      toast.error(t("structure.pauses.invalidPass"));
       return;
     }
 
@@ -270,7 +271,9 @@ export default function PieceRepeatsTab({
         <CardContent className="space-y-3 px-3">
           <div className="grid grid-cols-3 gap-2">
             <div>
-              <Label className="text-xs text-muted-foreground">Start bar</Label>
+              <Label className="text-xs text-muted-foreground">
+                {t("structure.fields.startBar")}
+              </Label>
               <Input
                 className="mt-1"
                 type="number"
@@ -285,7 +288,9 @@ export default function PieceRepeatsTab({
               />
             </div>
             <div>
-              <Label className="text-xs text-muted-foreground">End bar</Label>
+              <Label className="text-xs text-muted-foreground">
+                {t("structure.fields.endBar")}
+              </Label>
               <Input
                 className="mt-1"
                 type="number"
@@ -298,7 +303,9 @@ export default function PieceRepeatsTab({
               />
             </div>
             <div>
-              <Label className="text-xs text-muted-foreground">Plays</Label>
+              <Label className="text-xs text-muted-foreground">
+                {t("structure.repeats.plays")}
+              </Label>
               <Input
                 className="mt-1"
                 type="number"
@@ -314,7 +321,7 @@ export default function PieceRepeatsTab({
           <div className="space-y-2 rounded-md border border-border/60 p-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-muted-foreground">
-                Endings (Voltas)
+                {t("structure.repeats.voltas")}
               </span>
               <Button
                 type="button"
@@ -324,7 +331,7 @@ export default function PieceRepeatsTab({
                 onClick={handleAddDraftVolta}
               >
                 <PlusIcon className="size-3" />
-                Add ending
+                {t("structure.repeats.addVolta")}
               </Button>
             </div>
 
@@ -361,7 +368,7 @@ export default function PieceRepeatsTab({
                     size="icon-sm"
                     variant="ghost"
                     className="h-6 w-6"
-                    aria-label="Remove ending"
+                    aria-label={t("structure.repeats.removeVoltaAriaLabel")}
                     onClick={() => {
                       setVoltasDraft((prev) =>
                         prev.filter((item) => item.key !== volta.key),
@@ -377,7 +384,7 @@ export default function PieceRepeatsTab({
                     type="number"
                     min={repeatStartBar ?? 1}
                     max={repeatEndBar ?? totalBars}
-                    placeholder="Start bar"
+                    placeholder={t("structure.fields.startBar")}
                     value={volta.startBar ?? ""}
                     onChange={(e) => {
                       const val = parseNullableNumberFromInput(e.target.value);
@@ -395,7 +402,7 @@ export default function PieceRepeatsTab({
                     type="number"
                     min={volta.startBar ?? repeatStartBar ?? 1}
                     max={repeatEndBar ?? totalBars}
-                    placeholder="End bar"
+                    placeholder={t("structure.fields.endBar")}
                     value={volta.endBar ?? ""}
                     onChange={(e) => {
                       const val = parseNullableNumberFromInput(e.target.value);
@@ -432,7 +439,9 @@ export default function PieceRepeatsTab({
       <CardContent className="space-y-3 px-3">
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <Label className="text-xs text-muted-foreground">After bar</Label>
+            <Label className="text-xs text-muted-foreground">
+              {t("structure.pauses.afterBar")}
+            </Label>
             <Input
               className="mt-1"
               type="number"
@@ -446,13 +455,13 @@ export default function PieceRepeatsTab({
           </div>
           <div>
             <Label className="text-xs text-muted-foreground">
-              On pass (optional)
+              {t("structure.pauses.onPassOptional")}
             </Label>
             <Input
               className="mt-1"
               type="number"
               min={1}
-              placeholder="Every pass"
+              placeholder={t("structure.pauses.everyPassPlaceholder")}
               value={pauseOnPass ?? ""}
               onChange={(e) => {
                 setPauseOnPass(parseNullableNumberFromInput(e.target.value));
@@ -479,19 +488,20 @@ export default function PieceRepeatsTab({
       <div className="space-y-2">
         <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           <RepeatIcon className="size-3.5" />
-          Repeats
+          {t("structure.tabs.repeats")}
         </div>
 
         {repeatRules.length === 0 && !isAddingRepeat && (
           <p className="text-xs text-muted-foreground">
-            No repeat ranges yet. Add one here or drag across bars in the
-            timeline.
+            {t("structure.repeats.empty")}
           </p>
         )}
 
         {repeatRules.map((rule) =>
           editingRepeatId === rule.id ? (
-            <div key={rule.id}>{renderRepeatForm("Save repeat")}</div>
+            <div key={rule.id}>
+              {renderRepeatForm(t("structure.repeats.saveRepeat"))}
+            </div>
           ) : (
             <Card
               key={rule.id}
@@ -505,15 +515,24 @@ export default function PieceRepeatsTab({
               <CardContent className="flex items-center justify-between gap-2 px-3">
                 <div className="min-w-0 space-y-1">
                   <div className="text-sm font-medium">
-                    Bars {rule.startBar}–{rule.endBar}
+                    {t("structure.barRange", {
+                      startBar: rule.startBar,
+                      endBar: rule.endBar,
+                    })}
                   </div>
                   <div className="text-xs text-muted-foreground">
-                    Play {rule.repeatCount}×
+                    {t("structure.repeats.playCount", {
+                      count: rule.repeatCount,
+                    })}
                   </div>
                   {rule.voltas && rule.voltas.length > 0 && (
                     <div className="flex flex-wrap gap-1 pt-0.5">
                       {rule.voltas.map((v) => {
                         const isVoltaSelected = selectedVoltaId === v.id;
+                        const range =
+                          v.endBar !== v.startBar
+                            ? `${v.startBar}–${v.endBar}`
+                            : String(v.startBar);
                         return (
                           <Badge
                             key={v.id}
@@ -521,8 +540,10 @@ export default function PieceRepeatsTab({
                             variant={isVoltaSelected ? "default" : "secondary"}
                             className="text-[10px]"
                           >
-                            {formatVoltaPasses(v.passes)} Bars {v.startBar}
-                            {v.endBar !== v.startBar ? `–${v.endBar}` : ""}
+                            {t("structure.repeats.voltaBadge", {
+                              passes: formatVoltaPasses(v.passes),
+                              range,
+                            })}
                           </Badge>
                         );
                       })}
@@ -534,7 +555,10 @@ export default function PieceRepeatsTab({
                     <Button
                       size="icon-sm"
                       variant="ghost"
-                      aria-label={`Edit repeat ${rule.startBar}-${rule.endBar}`}
+                      aria-label={t("structure.repeats.editAriaLabel", {
+                        startBar: rule.startBar,
+                        endBar: rule.endBar,
+                      })}
                       onClick={() => {
                         setIsAddingRepeat(false);
                         setEditingRepeatId(rule.id);
@@ -558,7 +582,10 @@ export default function PieceRepeatsTab({
                     <Button
                       size="icon-sm"
                       variant="ghost"
-                      aria-label={`Delete repeat ${rule.startBar}-${rule.endBar}`}
+                      aria-label={t("structure.repeats.deleteAriaLabel", {
+                        startBar: rule.startBar,
+                        endBar: rule.endBar,
+                      })}
                       onClick={() => {
                         stompPublishingService.pieceStructureCommand(pieceId, {
                           expectedVersion: structureVersion,
@@ -576,7 +603,7 @@ export default function PieceRepeatsTab({
           ),
         )}
 
-        {isAddingRepeat && renderRepeatForm("Add repeat")}
+        {isAddingRepeat && renderRepeatForm(t("structure.repeats.addRepeat"))}
 
         {canEdit && !isAddingRepeat && totalBars > 0 && (
           <Button
@@ -593,7 +620,7 @@ export default function PieceRepeatsTab({
             }}
           >
             <PlusIcon className="size-4" />
-            Add repeat range
+            {t("structure.repeats.addRange")}
           </Button>
         )}
       </div>
@@ -604,27 +631,33 @@ export default function PieceRepeatsTab({
       <div className="space-y-2">
         <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           <PauseIcon className="size-3.5" />
-          Rehearsal pauses
+          {t("structure.pauses.heading")}
         </div>
 
         {pauseRules.length === 0 && !isAddingPause && (
           <p className="text-xs text-muted-foreground">
-            No pause points configured.
+            {t("structure.pauses.empty")}
           </p>
         )}
 
         {pauseRules.map((rule) =>
           editingPauseId === rule.id ? (
-            <div key={rule.id}>{renderPauseForm("Save pause")}</div>
+            <div key={rule.id}>
+              {renderPauseForm(t("structure.pauses.savePause"))}
+            </div>
           ) : (
             <Card key={rule.id} className="py-2">
               <CardContent className="flex items-center justify-between px-3">
                 <div>
                   <div className="text-sm font-medium">
-                    Pause after bar {rule.afterBar}
+                    {t("structure.pauses.pauseAfterBar", {
+                      bar: rule.afterBar,
+                    })}
                   </div>
                   <div className="text-xs text-muted-foreground">
-                    {rule.onPass ? `On pass ${rule.onPass}` : "On every pass"}
+                    {rule.onPass
+                      ? t("structure.pauses.onPass", { pass: rule.onPass })
+                      : t("structure.pauses.onEveryPass")}
                   </div>
                 </div>
                 {canEdit && (
@@ -632,7 +665,9 @@ export default function PieceRepeatsTab({
                     <Button
                       size="icon-sm"
                       variant="ghost"
-                      aria-label={`Edit pause after bar ${rule.afterBar}`}
+                      aria-label={t("structure.pauses.editAriaLabel", {
+                        bar: rule.afterBar,
+                      })}
                       onClick={() => {
                         setIsAddingPause(false);
                         setEditingPauseId(rule.id);
@@ -645,7 +680,9 @@ export default function PieceRepeatsTab({
                     <Button
                       size="icon-sm"
                       variant="ghost"
-                      aria-label={`Delete pause after bar ${rule.afterBar}`}
+                      aria-label={t("structure.pauses.deleteAriaLabel", {
+                        bar: rule.afterBar,
+                      })}
                       onClick={() => {
                         stompPublishingService.pieceStructureCommand(pieceId, {
                           expectedVersion: structureVersion,
@@ -663,7 +700,7 @@ export default function PieceRepeatsTab({
           ),
         )}
 
-        {isAddingPause && renderPauseForm("Add pause")}
+        {isAddingPause && renderPauseForm(t("structure.pauses.addPause"))}
 
         {canEdit && !isAddingPause && totalBars > 0 && (
           <Button
@@ -678,7 +715,7 @@ export default function PieceRepeatsTab({
             }}
           >
             <PlusIcon className="size-4" />
-            Add pause point
+            {t("structure.pauses.addPoint")}
           </Button>
         )}
       </div>

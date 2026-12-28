@@ -4,11 +4,13 @@
 import {
   type PieceDto,
   type PieceHistoryRevisionDto,
-  ResponseError,
 } from "@/api/generated/openapi";
 import { usePiecesApi } from "@/api/useAuthenticatedApiClient.ts";
+import { extractRestError } from "@/i18n/errorTranslation.ts";
+import { formatDateTime } from "@/i18n/format.ts";
 import { Button } from "@/shadcn/components/ui/button.tsx";
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -40,6 +42,7 @@ interface Props {
 }
 
 export default function PieceHistory({ isOpen, pieceId }: Readonly<Props>) {
+  const { t } = useTranslation(["piece", "common"]);
   const piecesApi = usePiecesApi();
 
   const [history, setHistory] = useState<PieceHistoryRevisionDto[]>([]);
@@ -78,14 +81,12 @@ export default function PieceHistory({ isOpen, pieceId }: Readonly<Props>) {
       })
       .catch((error: unknown) => {
         console.error("Failed to fetch piece history:", error);
-        if (!cancelled && error instanceof ResponseError) {
-          if (error.response.status === 403) {
-            toast.error(
-              "You don't have permission to view this piece's history.",
-            );
-          } else {
-            toast.error("Failed to fetch piece history.");
-          }
+        if (!cancelled) {
+          void extractRestError(error, "piece:history.fetchFailed").then(
+            (message) => {
+              toast.error(message);
+            },
+          );
         }
       })
       .finally(() => {
@@ -126,21 +127,13 @@ export default function PieceHistory({ isOpen, pieceId }: Readonly<Props>) {
         revisionId: selectedRevision.revisionId,
       });
       toast.success(
-        `Piece reverted to revision ${selectedRevision.revisionId}.`,
+        t("history.reverted", { revisionId: selectedRevision.revisionId }),
       );
       setShowConfirmDialog(false);
       setSelectedRevision(null);
     } catch (error: unknown) {
       console.error("Failed to revert piece:", error);
-      if (error instanceof ResponseError) {
-        if (error.response.status === 403) {
-          toast.error("You don't have permission to revert this piece.");
-        } else if (error.response.status === 404) {
-          toast.error("This revision does not exist.");
-        } else {
-          toast.error("Failed to revert piece.");
-        }
-      }
+      toast.error(await extractRestError(error, "piece:history.revertFailed"));
     } finally {
       setIsReverting(false);
       setRefreshCount((count) => count + 1);
@@ -148,22 +141,35 @@ export default function PieceHistory({ isOpen, pieceId }: Readonly<Props>) {
   };
 
   if (isLoading) {
-    return <div className="text-center py-8">Loading history...</div>;
+    return <div className="text-center py-8">{t("history.loading")}</div>;
   }
 
   if (history.length === 0) {
     return (
       <div className="text-center py-8 px-24 text-muted-foreground w-full">
-        No history available
+        {t("history.empty")}
       </div>
     );
   }
 
+  const getLocalizedDayLabel = (label: string, date: Date): string => {
+    if (label === "Today") return t("history.today");
+    if (label === "Yesterday") return t("history.yesterday");
+    return formatDateTime(date, {
+      weekday: "short",
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    });
+  };
+
   return (
     <div className="space-y-3 px-4 overflow-y-scroll">
       <div className="text-sm text-muted-foreground">
-        {history.length} {history.length === 1 ? "revision" : "revisions"}{" "}
-        across {dayGroups.length} {dayGroups.length === 1 ? "day" : "days"}
+        {t("history.summary", {
+          revisions: t("history.revisionCount", { count: history.length }),
+          days: t("history.dayCount", { count: dayGroups.length }),
+        })}
       </div>
 
       <div className="space-y-3">
@@ -192,11 +198,12 @@ export default function PieceHistory({ isOpen, pieceId }: Readonly<Props>) {
                     ) : (
                       <ChevronRightIcon className="size-4 text-muted-foreground" />
                     )}
-                    <span>{group.label}</span>
+                    <span>{getLocalizedDayLabel(group.label, group.date)}</span>
                   </span>
                   <Badge variant="secondary">
-                    {group.revisions.length}{" "}
-                    {group.revisions.length === 1 ? "change" : "changes"}
+                    {t("history.changeCount", {
+                      count: group.revisions.length,
+                    })}
                   </Badge>
                 </button>
               </CollapsibleTrigger>
@@ -211,32 +218,34 @@ export default function PieceHistory({ isOpen, pieceId }: Readonly<Props>) {
                     >
                       <div className="flex-1">
                         <div className="font-medium">
-                          Revision {revision.revisionId}{" "}
+                          {t("history.revisionTitle", {
+                            revisionId: revision.revisionId,
+                          })}{" "}
                           {revision.revisionId === newestRevisionId && (
                             <Badge
                               className="ms-1"
                               variant="default"
-                              title="This is the current revision."
+                              title={t("history.currentTooltip")}
                             >
-                              Current
+                              {t("history.current")}
                             </Badge>
                           )}
                           {revision.revisionKind === "REVERT" && (
                             <Badge
                               className="ms-1"
                               variant="destructive"
-                              title="This revision was created by reverting to another revision."
+                              title={t("history.revertTooltip")}
                             >
-                              Revert
+                              {t("common:actions.revert")}
                             </Badge>
                           )}
                           {revision.revisionKind === "RESTORE" && (
                             <Badge
                               className="ms-1"
                               variant="secondary"
-                              title="This revision was created by restoring a deleted piece."
+                              title={t("history.restoreTooltip")}
                             >
-                              Restore
+                              {t("common:actions.restore")}
                             </Badge>
                           )}
                         </div>
@@ -245,9 +254,16 @@ export default function PieceHistory({ isOpen, pieceId }: Readonly<Props>) {
                         </div>
                         <div
                           className="text-xs text-muted-foreground"
-                          title={revisionDate.toLocaleString()}
+                          title={formatDateTime(revisionDate, {
+                            dateStyle: "medium",
+                            timeStyle: "medium",
+                          })}
                         >
-                          {revisionDate.toLocaleTimeString()}
+                          {formatDateTime(revisionDate, {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                            second: "2-digit",
+                          })}
                         </div>
                       </div>
 
@@ -266,7 +282,7 @@ export default function PieceHistory({ isOpen, pieceId }: Readonly<Props>) {
                         ) : (
                           <EyeIcon className="mr-2 h-4 w-4" />
                         )}
-                        Preview
+                        {t("history.preview")}
                       </Button>
                       <Button
                         variant="outline"
@@ -278,7 +294,7 @@ export default function PieceHistory({ isOpen, pieceId }: Readonly<Props>) {
                         className="ml-2"
                       >
                         <RotateCcw className="mr-2 h-4 w-4" />
-                        Revert
+                        {t("common:actions.revert")}
                       </Button>
                     </div>
                   );
@@ -292,12 +308,11 @@ export default function PieceHistory({ isOpen, pieceId }: Readonly<Props>) {
       <Dialog open={showConfirmDialog} onOpenChange={setShowConfirmDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Confirm Revert</DialogTitle>
+            <DialogTitle>{t("history.confirmRevertTitle")}</DialogTitle>
             <DialogDescription>
-              Are you sure you want to revert to revision{" "}
-              {selectedRevision?.revisionId}? This will restore all metadata,
-              score sheets and sections to their state at that revision. User
-              permissions will NOT be reverted.
+              {t("history.confirmRevertDescription", {
+                revisionId: selectedRevision?.revisionId ?? "",
+              })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -307,7 +322,7 @@ export default function PieceHistory({ isOpen, pieceId }: Readonly<Props>) {
                 setShowConfirmDialog(false);
               }}
             >
-              Cancel
+              {t("common:actions.cancel")}
             </Button>
             <Button
               onClick={() => {
@@ -315,7 +330,9 @@ export default function PieceHistory({ isOpen, pieceId }: Readonly<Props>) {
               }}
               disabled={isReverting}
             >
-              {isReverting ? "Reverting..." : "Revert"}
+              {isReverting
+                ? t("common:actions.reverting")
+                : t("common:actions.revert")}
             </Button>
           </DialogFooter>
         </DialogContent>

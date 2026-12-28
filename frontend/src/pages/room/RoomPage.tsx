@@ -42,8 +42,11 @@ import {
 } from "@/shadcn/components/ui/tooltip.tsx";
 import ChatToggle from "@/pages/room/ChatToggle.tsx";
 import DeleteButton from "@/components/deleteButton.tsx";
+import { useTranslation } from "react-i18next";
+import { extractRestError } from "@/i18n/errorTranslation.ts";
 
 export default function RoomPage() {
+  const { t } = useTranslation("room");
   const room = useRoomStore((store) => store.room);
   const piece = usePieceStore((state) => state.piece);
   const userId = useMainStore((state) => state.currentUser?.id);
@@ -72,10 +75,10 @@ export default function RoomPage() {
     try {
       await roomsApi.deleteRoom({ id: room.id });
       removeRoom(room.id);
-      toast.success("Room deleted.");
+      toast.success(t("toasts.deleted"));
     } catch (error) {
       console.error("Failed to delete room:", error);
-      toast.error("Failed to delete room.");
+      toast.error(await extractRestError(error, "room:toasts.deleteFailed"));
     } finally {
       setIsDeletingRoom(false);
     }
@@ -92,7 +95,7 @@ export default function RoomPage() {
       });
     } catch (error) {
       console.error("Failed to publish visibility update request:", error);
-      toast.error("Failed to send visibility update request.");
+      toast.error(t("toasts.visibilityUpdateFailed"));
     }
   };
 
@@ -105,10 +108,10 @@ export default function RoomPage() {
         userId: targetUserId,
         permissionType,
       });
-      toast.success("Permission add request sent.");
+      toast.success(t("toasts.permissionAddSent"));
     } catch (error) {
       console.error("Failed to publish add permission request:", error);
-      toast.error("Failed to send add permission request.");
+      toast.error(t("toasts.permissionAddFailed"));
     }
   };
 
@@ -121,10 +124,10 @@ export default function RoomPage() {
         userId: targetUserId,
         permissionType,
       });
-      toast.success("Permission update request sent.");
+      toast.success(t("toasts.permissionUpdateSent"));
     } catch (error) {
       console.error("Failed to publish update permission request:", error);
-      toast.error("Failed to send permission update request.");
+      toast.error(t("toasts.permissionUpdateFailed"));
     }
   };
 
@@ -133,10 +136,10 @@ export default function RoomPage() {
       stompPublishingService.permissionRemove("room", room.id, {
         userId: targetUserId,
       });
-      toast.success("Permission remove request sent.");
+      toast.success(t("toasts.permissionRemoveSent"));
     } catch (error) {
       console.error("Failed to publish remove permission request:", error);
-      toast.error("Failed to send permission remove request.");
+      toast.error(t("toasts.permissionRemoveFailed"));
     }
   };
 
@@ -157,7 +160,7 @@ export default function RoomPage() {
           {/* Header */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <h1 className="text-xl font-bold sm:text-2xl">
-              Room: {room.title}
+              {t("header.title", { title: room.title })}
             </h1>
             <div className="flex items-center gap-3">
               {/* Users */}
@@ -194,7 +197,7 @@ export default function RoomPage() {
                 }}
               >
                 <ShieldIcon className="size-4" />
-                Permissions
+                {t("header.permissions")}
               </Button>
               {/* Chat */}
               <ChatToggle />
@@ -213,7 +216,7 @@ export default function RoomPage() {
               {isOwner && (
                 <DeleteButton
                   variant="destructive"
-                  title="Delete this room?"
+                  title={t("deleteConfirm.title")}
                   disabled={isDeletingRoom}
                   action={() => void handleDeleteRoom()}
                 />
@@ -232,7 +235,7 @@ export default function RoomPage() {
             ) : (
               <Card className="flex flex-1 flex-col">
                 <CardContent className="flex flex-1 items-center justify-center text-center text-muted-foreground">
-                  No piece loaded for this room.
+                  {t("emptyPiece")}
                 </CardContent>
               </Card>
             )}
@@ -245,7 +248,7 @@ export default function RoomPage() {
       <Sheet open={isPermissionsOpen} onOpenChange={setIsPermissionsOpen}>
         <SheetContent className="w-auto sm:max-w-full md:max-w-lg">
           <SheetHeader>
-            <SheetTitle>Permissions</SheetTitle>
+            <SheetTitle>{t("permissionsSheet.title")}</SheetTitle>
           </SheetHeader>
           <PermissionsPanel
             resourceLabel="room"

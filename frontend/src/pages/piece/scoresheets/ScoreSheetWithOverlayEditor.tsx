@@ -4,6 +4,7 @@
 
 import type { ScoreSheetDto } from "@/api/generated/openapi";
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type SectionCoordinates from "@/interfaces/SectionCoordinates.ts";
 
 type DragCorner = "top-left" | "bottom-right";
@@ -23,6 +24,7 @@ export default function ScoreSheetWithOverlayEditor({
   sectionOverlayCoordinates,
   onSectionOverlayCoordinatesChange,
 }: Readonly<ScoreSheetWithOverlayEditorProps>) {
+  const { t } = useTranslation("piece");
   const imageRef = useRef<HTMLImageElement | null>(null);
   const [draggingCorner, setDraggingCorner] = useState<DragCorner | null>(null);
   const [aspectRatio, setAspectRatio] = useState(1);
@@ -122,7 +124,7 @@ export default function ScoreSheetWithOverlayEditor({
               event.preventDefault();
               setDraggingCorner("top-left");
             }}
-            aria-label="Move top-left corner"
+            aria-label={t("scoreSheets.overlay.moveTopLeft")}
           />
           <button
             type="button"
@@ -135,7 +137,7 @@ export default function ScoreSheetWithOverlayEditor({
               event.preventDefault();
               setDraggingCorner("bottom-right");
             }}
-            aria-label="Move bottom-right corner"
+            aria-label={t("scoreSheets.overlay.moveBottomRight")}
           />
         </>
       )}

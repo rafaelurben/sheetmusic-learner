@@ -31,6 +31,7 @@ import {
   XIcon,
 } from "lucide-react";
 import type { Dispatch, DragEvent, SetStateAction } from "react";
+import { useTranslation } from "react-i18next";
 import { parseNullableNumberFromInput } from "@/service/utils.ts";
 import { ButtonGroup } from "@/shadcn/components/ui/button-group.tsx";
 import {
@@ -87,6 +88,7 @@ export default function PieceSectionItem({
   onDuplicate,
   onCancelEdit,
 }: Readonly<PieceSectionItemProps>) {
+  const { t } = useTranslation(["piece", "common"]);
   const pieceId = usePieceStore((state) => state.piece.id);
   const structureVersion = usePieceStore(
     (state) => state.piece.structure.version,
@@ -149,7 +151,7 @@ export default function PieceSectionItem({
             <Input
               value={sectionForm.name}
               maxLength={25}
-              placeholder="Section name"
+              placeholder={t("structure.sections.namePlaceholder")}
               onChange={(event) => {
                 updateEditingForm({ name: event.target.value });
               }}
@@ -159,7 +161,7 @@ export default function PieceSectionItem({
                 size="icon-sm"
                 variant="default"
                 onClick={handleSaveEditedSection}
-                title="Save section"
+                title={t("structure.sections.saveTitle")}
               >
                 <CheckIcon className="size-4" />
               </Button>
@@ -167,7 +169,7 @@ export default function PieceSectionItem({
                 size="icon-sm"
                 variant="outline"
                 onClick={onCancelEdit}
-                title="Cancel"
+                title={t("common:actions.cancel")}
               >
                 <XIcon className="size-4" />
               </Button>
@@ -176,7 +178,9 @@ export default function PieceSectionItem({
 
           <div className="grid grid-cols-3 gap-2">
             <div>
-              <Label className="text-xs text-muted-foreground">Start bar</Label>
+              <Label className="text-xs text-muted-foreground">
+                {t("structure.fields.startBar")}
+              </Label>
               <Input
                 className="mt-1"
                 type="number"
@@ -201,7 +205,9 @@ export default function PieceSectionItem({
               />
             </div>
             <div>
-              <Label className="text-xs text-muted-foreground">End bar</Label>
+              <Label className="text-xs text-muted-foreground">
+                {t("structure.fields.endBar")}
+              </Label>
               <Input
                 className="mt-1"
                 type="number"
@@ -216,7 +222,9 @@ export default function PieceSectionItem({
               />
             </div>
             <div>
-              <Label className="text-xs text-muted-foreground">Bars</Label>
+              <Label className="text-xs text-muted-foreground">
+                {t("structure.fields.bars")}
+              </Label>
               <Input
                 className="mt-1"
                 type="number"
@@ -238,7 +246,9 @@ export default function PieceSectionItem({
           </div>
 
           <div>
-            <Label className="text-xs text-muted-foreground">Score sheet</Label>
+            <Label className="text-xs text-muted-foreground">
+              {t("structure.sections.scoreSheet")}
+            </Label>
             <Select
               value={sectionForm.scoreSheetId}
               onValueChange={(value) => {
@@ -246,11 +256,13 @@ export default function PieceSectionItem({
               }}
             >
               <SelectTrigger className="mt-1 w-full">
-                <SelectValue placeholder="Select score sheet" />
+                <SelectValue
+                  placeholder={t("structure.sections.selectScoreSheet")}
+                />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={UNASSIGNED_SCORE_SHEET_VALUE}>
-                  Unassigned
+                  {t("structure.sections.unassigned")}
                 </SelectItem>
                 {scoreSheets.map((sheet) => (
                   <SelectItem key={sheet.id} value={sheet.id}>
@@ -286,7 +298,9 @@ export default function PieceSectionItem({
               onDragStart={onDragStart}
               onDragEnd={onDragEnd}
               className="cursor-grab text-muted-foreground hover:text-foreground"
-              aria-label={`Reorder ${section.name}`}
+              aria-label={t("structure.sections.reorderAriaLabel", {
+                name: section.name,
+              })}
             >
               <GripVerticalIcon className="size-4" />
             </button>
@@ -294,8 +308,11 @@ export default function PieceSectionItem({
           <div className="min-w-0">
             <div className="truncate text-sm font-medium">{section.name}</div>
             <div className="text-xs text-muted-foreground">
-              Bars {section.startBar}–{section.endBar} ({barCount}{" "}
-              {barCount === 1 ? "bar" : "bars"})
+              {t("structure.sections.barSummary", {
+                startBar: section.startBar,
+                endBar: section.endBar,
+                barCount: t("structure.barCount", { count: barCount }),
+              })}
               {assignedSheet ? ` · ${assignedSheet.title}` : ""}
             </div>
           </div>
@@ -307,7 +324,7 @@ export default function PieceSectionItem({
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label="Section actions"
+                aria-label={t("structure.sections.actionsAriaLabel")}
               >
                 <MoreHorizontalIcon className="size-4" />
               </Button>
@@ -316,11 +333,11 @@ export default function PieceSectionItem({
               <DropdownMenuGroup>
                 <DropdownMenuItem onClick={onStartEdit}>
                   <PencilIcon className="size-4" />
-                  Edit
+                  {t("common:actions.edit")}
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={onDuplicate}>
                   <CopyIcon className="size-4" />
-                  Duplicate
+                  {t("structure.sections.duplicate")}
                 </DropdownMenuItem>
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
@@ -329,7 +346,7 @@ export default function PieceSectionItem({
                 onClick={handleRemoveSection}
               >
                 <Trash2Icon className="size-4" />
-                Delete
+                {t("common:actions.delete")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

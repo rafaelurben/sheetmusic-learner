@@ -2,6 +2,7 @@
  * (C) 2026. - Rafael Urben
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import {
   ExternalLinkIcon,
@@ -17,6 +18,8 @@ import type {
   UserDto,
 } from "@/api/generated/openapi";
 import { useAdminApi } from "@/api/useAuthenticatedApiClient.ts";
+import { extractRestError } from "@/i18n/errorTranslation.ts";
+import { formatDateTime } from "@/i18n/format.ts";
 import { VisibilityBadge } from "@/pages/overview/OverviewBadges.tsx";
 import { matchesSearch } from "@/pages/overview/overviewUtils.ts";
 import { Badge } from "@/shadcn/components/ui/badge.tsx";
@@ -41,9 +44,12 @@ import { Spinner } from "@/shadcn/components/ui/spinner.tsx";
 import { usePageTitle } from "@/zustand/pageTitleStore.ts";
 import { toast } from "sonner";
 
-function formatUserLabel(user?: UserDto): string {
+function formatUserLabel(
+  user: UserDto | undefined,
+  unknownLabel: string,
+): string {
   if (!user) {
-    return "Unknown";
+    return unknownLabel;
   }
   const fullName = [user.firstName, user.lastName].filter(Boolean).join(" ");
   if (fullName) {
@@ -53,7 +59,9 @@ function formatUserLabel(user?: UserDto): string {
 }
 
 export default function AdminPiecesPage() {
-  usePageTitle("Admin - Pieces");
+  const { t } = useTranslation(["admin", "common"]);
+  usePageTitle(t("pieces.pageTitle"));
+  const unknownUserLabel = t("common:navigation.unknownUser");
 
   const adminApi = useAdminApi();
   const [pieces, setPieces] = useState<PieceMetadataDto[]>([]);
@@ -83,7 +91,13 @@ export default function AdminPiecesPage() {
       .catch((error: unknown) => {
         console.error("Failed to fetch admin pieces:", error);
         if (!cancelled) {
-          toast.error("Failed to load pieces.");
+          void extractRestError(error, "admin:pieces.toast.loadError").then(
+            (message) => {
+              if (!cancelled) {
+                toast.error(message);
+              }
+            },
+          );
         }
       })
       .finally(() => {
@@ -123,12 +137,12 @@ export default function AdminPiecesPage() {
             piece.year,
             piece.difficulty,
             piece.id,
-            formatUserLabel(piece.deletedBy),
+            formatUserLabel(piece.deletedBy, unknownUserLabel),
           ],
           searchTerm,
         ),
       ),
-    [restorablePieces, searchTerm],
+    [restorablePieces, searchTerm, unknownUserLabel],
   );
 
   const handleConfirmRestore = async () => {
@@ -139,12 +153,18 @@ export default function AdminPiecesPage() {
     setIsRestoring(true);
     try {
       await adminApi.adminRestorePiece({ id: pieceToRestore.id });
-      toast.success(`Restored piece "${pieceToRestore.title}".`);
+      toast.success(
+        t("pieces.toast.restoreSuccess", { title: pieceToRestore.title }),
+      );
       setPieceToRestore(null);
       handleRefresh();
     } catch (error: unknown) {
       console.error("Failed to restore piece:", error);
-      toast.error("Failed to restore piece.");
+      const message = await extractRestError(
+        error,
+        "admin:pieces.toast.restoreError",
+      );
+      toast.error(message);
     } finally {
       setIsRestoring(false);
     }
@@ -161,8 +181,8 @@ export default function AdminPiecesPage() {
             onChange={(event) => {
               setSearchTerm(event.target.value);
             }}
-            placeholder="Search pieces by title, composer, or ID..."
-            aria-label="Search pieces"
+            placeholder={t("pieces.searchPlaceholder")}
+            aria-label={t("pieces.searchAriaLabel")}
             className="pl-9"
           />
         </div>
@@ -173,7 +193,7 @@ export default function AdminPiecesPage() {
           disabled={isLoading}
         >
           <RefreshCcwIcon className="size-4" />
-          Refresh
+          {t("common:actions.refresh")}
         </Button>
       </div>
 
@@ -181,13 +201,10 @@ export default function AdminPiecesPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Music2Icon className="size-5" />
-            <span>All Pieces</span>
+            <span>{t("pieces.active.title")}</span>
             <Badge variant="secondary">{filteredPieces.length}</Badge>
           </CardTitle>
-          <CardDescription>
-            All currently active pieces across all users, including private
-            pieces.
-          </CardDescription>
+          <CardDescription>{t("pieces.active.description")}</CardDescription>
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -196,19 +213,23 @@ export default function AdminPiecesPage() {
             </div>
           ) : filteredPieces.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
-              No active pieces found.
+              {t("pieces.active.empty")}
             </p>
           ) : (
             <div className="overflow-x-auto rounded-md border">
               <table className="w-full text-sm">
                 <thead className="border-b bg-muted/50 text-left text-xs font-medium text-muted-foreground">
                   <tr>
-                    <th className="px-4 py-3">Title</th>
-                    <th className="px-4 py-3">Composer</th>
-                    <th className="px-4 py-3">Year</th>
-                    <th className="px-4 py-3">Visibility</th>
-                    <th className="px-4 py-3">ID</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
+                    <th className="px-4 py-3">{t("columns.title")}</th>
+                    <th className="px-4 py-3">
+                      {t("pieces.columns.composer")}
+                    </th>
+                    <th className="px-4 py-3">{t("pieces.columns.year")}</th>
+                    <th className="px-4 py-3">{t("columns.visibility")}</th>
+                    <th className="px-4 py-3">{t("columns.id")}</th>
+                    <th className="px-4 py-3 text-right">
+                      {t("columns.actions")}
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -234,7 +255,7 @@ export default function AdminPiecesPage() {
                         <Button variant="ghost" size="sm" asChild>
                           <Link to={`/pieces/${piece.id}`}>
                             <ExternalLinkIcon className="size-4" />
-                            Open
+                            {t("common:actions.open")}
                           </Link>
                         </Button>
                       </td>
@@ -251,12 +272,11 @@ export default function AdminPiecesPage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Trash2Icon className="size-5" />
-            <span>Restorable (Deleted) Pieces</span>
+            <span>{t("pieces.restorable.title")}</span>
             <Badge variant="secondary">{filteredRestorablePieces.length}</Badge>
           </CardTitle>
           <CardDescription>
-            Deleted pieces that can be restored from audit history with their
-            original ID, score sheets, sections, and permissions.
+            {t("pieces.restorable.description")}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -266,19 +286,23 @@ export default function AdminPiecesPage() {
             </div>
           ) : filteredRestorablePieces.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
-              No restorable pieces found.
+              {t("pieces.restorable.empty")}
             </p>
           ) : (
             <div className="overflow-x-auto rounded-md border">
               <table className="w-full text-sm">
                 <thead className="border-b bg-muted/50 text-left text-xs font-medium text-muted-foreground">
                   <tr>
-                    <th className="px-4 py-3">Title</th>
-                    <th className="px-4 py-3">Composer</th>
-                    <th className="px-4 py-3">Deleted At</th>
-                    <th className="px-4 py-3">Deleted By</th>
-                    <th className="px-4 py-3">ID</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
+                    <th className="px-4 py-3">{t("columns.title")}</th>
+                    <th className="px-4 py-3">
+                      {t("pieces.columns.composer")}
+                    </th>
+                    <th className="px-4 py-3">{t("columns.deletedAt")}</th>
+                    <th className="px-4 py-3">{t("columns.deletedBy")}</th>
+                    <th className="px-4 py-3">{t("columns.id")}</th>
+                    <th className="px-4 py-3 text-right">
+                      {t("columns.actions")}
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -289,10 +313,13 @@ export default function AdminPiecesPage() {
                         {piece.composer}
                       </td>
                       <td className="px-4 py-3 text-muted-foreground">
-                        {new Date(piece.deletedAt).toLocaleString()}
+                        {formatDateTime(piece.deletedAt, {
+                          dateStyle: "medium",
+                          timeStyle: "short",
+                        })}
                       </td>
                       <td className="px-4 py-3 text-muted-foreground">
-                        {formatUserLabel(piece.deletedBy)}
+                        {formatUserLabel(piece.deletedBy, unknownUserLabel)}
                       </td>
                       <td className="px-4 py-3 font-mono text-xs text-muted-foreground">
                         {piece.id}
@@ -306,7 +333,7 @@ export default function AdminPiecesPage() {
                           }}
                         >
                           <RotateCcwIcon className="size-4" />
-                          Restore
+                          {t("common:actions.restore")}
                         </Button>
                       </td>
                     </tr>
@@ -328,14 +355,16 @@ export default function AdminPiecesPage() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Restore Piece</DialogTitle>
+            <DialogTitle>{t("pieces.restoreDialog.title")}</DialogTitle>
             <DialogDescription>
-              Are you sure you want to restore{" "}
-              <span className="font-medium text-foreground">
-                {pieceToRestore?.title}
-              </span>
-              ? Its score sheets, sections, and previous permissions will be
-              restored.
+              <Trans
+                i18nKey="pieces.restoreDialog.description"
+                ns="admin"
+                values={{ title: pieceToRestore?.title ?? "" }}
+                components={{
+                  title: <span className="font-medium text-foreground" />,
+                }}
+              />
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -346,7 +375,7 @@ export default function AdminPiecesPage() {
               }}
               disabled={isRestoring}
             >
-              Cancel
+              {t("common:actions.cancel")}
             </Button>
             <Button
               onClick={() => {
@@ -354,7 +383,9 @@ export default function AdminPiecesPage() {
               }}
               disabled={isRestoring}
             >
-              {isRestoring ? "Restoring..." : "Restore"}
+              {isRestoring
+                ? t("common:actions.restoring")
+                : t("common:actions.restore")}
             </Button>
           </DialogFooter>
         </DialogContent>

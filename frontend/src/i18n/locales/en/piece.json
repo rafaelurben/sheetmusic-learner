@@ -1,1 +1,269 @@
-{}
+{
+  "page": {
+    "heading": "Piece: {{title}}",
+    "unknownPiece": "Unknown piece",
+    "playInDialog": "Play in dialog",
+    "permissions": "Permissions",
+    "history": "History",
+    "deleteConfirm": "Delete this piece?",
+    "notFoundTitle": "Piece not found",
+    "notFoundDescription": "This piece was not found."
+  },
+  "toasts": {
+    "deleted": "Piece deleted.",
+    "deleteFailed": "Failed to delete piece.",
+    "loadFailed": "Failed to load piece.",
+    "deletedWhileViewing": "The piece you were viewing has been deleted.",
+    "visibilityUpdateFailed": "Failed to send visibility update request.",
+    "permissionAddSent": "Permission add request sent.",
+    "permissionAddFailed": "Failed to send add permission request.",
+    "permissionUpdateSent": "Permission update request sent.",
+    "permissionUpdateFailed": "Failed to send permission update request.",
+    "permissionRemoveSent": "Permission remove request sent.",
+    "permissionRemoveFailed": "Failed to send permission remove request."
+  },
+  "metadata": {
+    "editPiece": "Edit piece"
+  },
+  "playerDialog": {
+    "title": "Play: {{title}}"
+  },
+  "history": {
+    "loading": "Loading history...",
+    "empty": "No history available",
+    "fetchFailed": "Failed to fetch piece history.",
+    "revertFailed": "Failed to revert piece.",
+    "reverted": "Piece reverted to revision {{revisionId}}.",
+    "summary": "{{revisions}} across {{days}}",
+    "revisionCount_one": "{{count}} revision",
+    "revisionCount_other": "{{count}} revisions",
+    "dayCount_one": "{{count}} day",
+    "dayCount_other": "{{count}} days",
+    "changeCount_one": "{{count}} change",
+    "changeCount_other": "{{count}} changes",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "revisionTitle": "Revision {{revisionId}}",
+    "current": "Current",
+    "currentTooltip": "This is the current revision.",
+    "revertTooltip": "This revision was created by reverting to another revision.",
+    "restoreTooltip": "This revision was created by restoring a deleted piece.",
+    "preview": "Preview",
+    "confirmRevertTitle": "Confirm Revert",
+    "confirmRevertDescription": "Are you sure you want to revert to revision {{revisionId}}? This will restore all metadata, score sheets and sections to their state at that revision. User permissions will NOT be reverted."
+  },
+  "scoreSheets": {
+    "title": "Score sheets",
+    "empty": "No score sheets uploaded yet.",
+    "upload": "Upload score sheets",
+    "renamePrompt": "Rename score sheet",
+    "emptyTitleError": "Title cannot be empty.",
+    "deleteConfirm": "Delete this score sheet?",
+    "previewTitle": "Score sheet: {{title}}",
+    "overlay": {
+      "moveTopLeft": "Move top-left corner",
+      "moveBottomRight": "Move bottom-right corner"
+    }
+  },
+  "uploadDialog": {
+    "selectPdfError": "Please select a PDF file.",
+    "convertError": "Failed to convert PDF pages.",
+    "noPagesSelectedError": "Select at least one page to upload.",
+    "uploadSuccess_one": "Uploaded {{count}} page.",
+    "uploadSuccess_other": "Uploaded {{count}} pages.",
+    "uploadError": "Failed to upload score sheets.",
+    "pdfFile": "PDF File",
+    "selectedFile": "Selected: {{name}}",
+    "converting": "Converting PDF pages to images...",
+    "selectionCount": "{{selected}} of {{total}} page(s) selected",
+    "selectAll": "Select all",
+    "selectNone": "Select none",
+    "pageLabel": "Page {{pageNumber}}",
+    "pagePreviewAlt": "Preview of page {{pageNumber}}",
+    "uploadButton": "Upload {{count}} page(s)"
+  },
+  "structure": {
+    "title": "Structure",
+    "barCount_one": "{{count}} bar",
+    "barCount_other": "{{count}} bars",
+    "barRange": "Bars {{startBar}}–{{endBar}}",
+    "tabs": {
+      "sections": "Sections",
+      "tempo": "Tempo",
+      "repeats": "Repeats",
+      "meter": "Meter"
+    },
+    "fields": {
+      "startBar": "Start bar",
+      "endBar": "End bar",
+      "bars": "Bars"
+    },
+    "barShift": {
+      "title": "Insert or delete bars",
+      "description": "Automatically shifts sections, meter changes, tempo events, repeats, and pauses after the chosen bar.",
+      "insertBars": "Insert bars",
+      "deleteBars": "Delete bars",
+      "beforeBar": "Before bar",
+      "startingAtBar": "Starting at bar",
+      "numberOfBars": "Number of bars",
+      "insert": "Insert",
+      "invalidInput": "Please enter a valid bar number and count.",
+      "insertRangeError": "Insert bar must be between 1 and {{max}}.",
+      "deleteRangeError": "Cannot delete past total bars ({{totalBars}})."
+    },
+    "sections": {
+      "empty": "No sections yet. Add your first section to define bars and score highlights.",
+      "add": "Add section",
+      "defaultName": "Line {{number}}",
+      "copyName": "{{name}} copy",
+      "namePlaceholder": "Section name",
+      "saveTitle": "Save section",
+      "scoreSheet": "Score sheet",
+      "selectScoreSheet": "Select score sheet",
+      "unassigned": "Unassigned",
+      "reorderAriaLabel": "Reorder {{name}}",
+      "barSummary": "Bars {{startBar}}–{{endBar}} ({{barCount}})",
+      "actionsAriaLabel": "Section actions",
+      "duplicate": "Duplicate"
+    },
+    "meter": {
+      "empty": "No meter defined yet. Adding a section or meter change will initialize bar 1.",
+      "initialMeter": "Initial meter (from bar 1)",
+      "fromBar": "From bar {{bar}}",
+      "editAriaLabel": "Edit meter at bar {{bar}}",
+      "deleteAriaLabel": "Delete meter at bar {{bar}}",
+      "add": "Add meter",
+      "addChange": "Add meter change",
+      "invalidInput": "Valid bar number and time signature are required."
+    },
+    "repeats": {
+      "empty": "No repeat ranges yet. Add one here or drag across bars in the timeline.",
+      "plays": "Plays",
+      "voltas": "Endings (Voltas)",
+      "addVolta": "Add ending",
+      "removeVoltaAriaLabel": "Remove ending",
+      "saveRepeat": "Save repeat",
+      "addRepeat": "Add repeat",
+      "addRange": "Add repeat range",
+      "playCount": "Play {{count}}×",
+      "voltaBadge": "{{passes}} Bars {{range}}",
+      "editAriaLabel": "Edit repeat {{startBar}}-{{endBar}}",
+      "deleteAriaLabel": "Delete repeat {{startBar}}-{{endBar}}",
+      "invalidRange": "Valid bar range (1–{{totalBars}}) and repeat count (>= 2) are required.",
+      "crossingError": "Repeats must be disjoint or strictly nested (crossing repeats are not allowed).",
+      "voltaNoPassError": "Each ending must have at least one pass selected.",
+      "voltaRangeError": "Ending bars must lie within repeat range {{startBar}}–{{endBar}}.",
+      "voltaOverlapError": "Endings within the same repeat must not overlap."
+    },
+    "pauses": {
+      "heading": "Rehearsal pauses",
+      "empty": "No pause points configured.",
+      "afterBar": "After bar",
+      "onPassOptional": "On pass (optional)",
+      "everyPassPlaceholder": "Every pass",
+      "savePause": "Save pause",
+      "addPause": "Add pause",
+      "addPoint": "Add pause point",
+      "pauseAfterBar": "Pause after bar {{bar}}",
+      "onPass": "On pass {{pass}}",
+      "onEveryPass": "On every pass",
+      "editAriaLabel": "Edit pause after bar {{bar}}",
+      "deleteAriaLabel": "Delete pause after bar {{bar}}",
+      "invalidBar": "Pause bar must be between 1 and {{totalBars}}.",
+      "invalidPass": "Pass number must be >= 1 when specified."
+    },
+    "tempoCurve": {
+      "LINEAR": {
+        "label": "Linear",
+        "description": "Steady change per beat"
+      },
+      "EASE_IN": {
+        "label": "Ease In",
+        "description": "Starts gradual, speeds up at end"
+      },
+      "EASE_OUT": {
+        "label": "Ease Out",
+        "description": "Changes quickly, settles smoothly"
+      },
+      "EASE_IN_OUT": {
+        "label": "S-Curve",
+        "description": "Smooth acceleration and arrival"
+      },
+      "EXPONENTIAL": {
+        "label": "Exp",
+        "description": "Constant % tempo change per beat"
+      }
+    },
+    "timeSignature": {
+      "label": "Time",
+      "numeratorPlaceholder": "Numerator",
+      "denominatorPlaceholder": "Denominator",
+      "custom": "Custom"
+    },
+    "tempo": {
+      "empty": "No tempo defined yet. Add a section or initial tempo to get started.",
+      "stepChange": "Step change",
+      "ramp": "Accel. / Rit.",
+      "startBar": "Start bar",
+      "startBeat": "Start beat",
+      "endBar": "End bar",
+      "endBeat": "End beat",
+      "startBpmAuto": "Start BPM (auto)",
+      "inheritPlaceholder": "Inherit",
+      "targetBpm": "Target BPM",
+      "bpm": "BPM",
+      "accelerationCurve": "Acceleration curve",
+      "labelOptional": "Label (optional)",
+      "rampLabelPlaceholder": "e.g. accel., rit.",
+      "setLabelPlaceholder": "e.g. Allegro, a tempo",
+      "saveTempo": "Save tempo",
+      "addTempo": "Add tempo",
+      "addTempoChange": "Tempo change",
+      "initialTempo": "Initial tempo (Bar 1:1)",
+      "fromBarBeat": "From Bar {{bar}}:{{beat}}",
+      "rampRange": "Bar {{startBar}}:{{startBeat}} → Bar {{endBar}}:{{endBeat}}",
+      "previewAudioError": "Unable to play audio preview.",
+      "validationRequired": "Start bar, start beat, and target BPM (> 0) are required.",
+      "validationRampEnd": "End bar and end beat are required for a tempo ramp.",
+      "stopRampPreviewAriaLabel": "Stop ramp preview",
+      "previewRampAriaLabel": "Preview tempo ramp",
+      "previewRampTitle": "Preview ramp audio",
+      "editAriaLabel": "Edit tempo at bar {{bar}}",
+      "deleteAriaLabel": "Delete tempo at bar {{bar}}",
+      "curveLabels": {
+        "LINEAR": "Linear",
+        "EASE_IN": "Ease In",
+        "EASE_OUT": "Ease Out",
+        "EASE_IN_OUT": "S-Curve",
+        "EXPONENTIAL": "Exponential"
+      }
+    }
+  },
+  "timeline": {
+    "heading": "Timeline ({{bars}})",
+    "activeBar": "Bar {{bar}}",
+    "editHint": "Click or drag bars to add events",
+    "jumpHint": "Click a bar to jump",
+    "quickTempoButton": "Tempo @ {{bar}}",
+    "quickTempoTitle": "Tempo change at bar {{bar}}",
+    "bpm": "BPM",
+    "beat": "Beat",
+    "labelOptional": "Label (optional)",
+    "labelPlaceholder": "e.g. Allegro",
+    "addTempo": "Add tempo",
+    "quickMeterButton": "Meter @ {{bar}}",
+    "quickMeterTitle": "Meter change at bar {{bar}}",
+    "quickRepeat": "Repeat {{start}}–{{end}} (2×)",
+    "quickAccel": "Accel. {{start}}–{{end}}",
+    "clearSelectionAriaLabel": "Clear bar selection",
+    "invalidTempo": "Please enter a valid BPM (> 0) and beat (>= 1).",
+    "invalidMeter": "Please enter a valid time signature.",
+    "tempoSetTitle": "{{bpm}} BPM (Bar {{bar}}:{{beat}})",
+    "tempoRampTitle": "{{startBpm}} → {{targetBpm}} BPM (Bar {{startBar}}:{{startBeat}} → {{endBar}}:{{endBeat}})",
+    "meterTooltip": "{{numerator}}/{{denominator}} (Bars {{startBar}}–{{endBar}})",
+    "sectionTooltip": "{{name}} (Bars {{startBar}}–{{endBar}})",
+    "repeatTooltip": "Repeat bars {{startBar}}–{{endBar}} ({{count}}×)",
+    "voltaTooltip": "Ending {{label}} (Bars {{startBar}}–{{endBar}})",
+    "tempoCurveAriaLabel": "Tempo curve overview"
+  }
+}

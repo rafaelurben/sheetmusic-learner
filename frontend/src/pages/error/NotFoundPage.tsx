@@ -3,14 +3,16 @@
  */
 import ErrorPage from "./ErrorPage.tsx";
 import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 
 export default function NotFoundPage() {
   const navigate = useNavigate();
+  const { t } = useTranslation("errors");
 
   return (
     <ErrorPage
-      title="Page Not Found"
-      description="Sorry, the page you're looking for doesn't exist. It may have been moved or deleted."
+      title={t("notFound.title")}
+      description={t("notFound.description")}
       action={() => {
         void navigate("/");
       }}

@@ -3,6 +3,7 @@
  */
 import { Fragment, useEffect, useMemo, useRef } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -18,23 +19,26 @@ interface BreadcrumbEntry {
   label: string;
 }
 
-const staticSegmentLabelMap: Record<string, string> = {
-  rooms: "Rooms",
-  pieces: "Pieces",
-  debug: "Debug",
-  admin: "Admin",
-  users: "Users",
-};
-
 export default function AppBreadcrumbs() {
   const location = useLocation();
+  const { t } = useTranslation("common");
   const pageTitle = usePageTitleStore((state) => state.pageTitle);
   const baseDocumentTitleRef = useRef(globalThis.document.title);
 
   // Calculate breadcrumbs
   const breadcrumbs = useMemo((): BreadcrumbEntry[] => {
+    const staticSegmentLabelMap: Record<string, string> = {
+      rooms: t("navigation.rooms"),
+      pieces: t("navigation.pieces"),
+      debug: "Debug",
+      admin: t("navigation.admin"),
+      users: t("navigation.users"),
+    };
+
     const segments = location.pathname.split("/").filter(Boolean);
-    const entries: BreadcrumbEntry[] = [{ path: "/", label: "Home" }];
+    const entries: BreadcrumbEntry[] = [
+      { path: "/", label: t("navigation.home") },
+    ];
 
     let currentPath = "";
     segments.forEach((segment) => {
@@ -58,7 +62,7 @@ export default function AppBreadcrumbs() {
     }
 
     return entries;
-  }, [location.pathname, pageTitle]);
+  }, [location.pathname, pageTitle, t]);
 
   // Set document title (shown in tab bar)
   useEffect(() => {

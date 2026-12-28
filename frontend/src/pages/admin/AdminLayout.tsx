@@ -1,35 +1,40 @@
 /*
  * (C) 2026. - Rafael Urben
  */
+import { useTranslation } from "react-i18next";
 import { NavLink, Outlet } from "react-router-dom";
 import { DoorOpenIcon, Music2Icon, ShieldIcon, UsersIcon } from "lucide-react";
 import { cn } from "@/shadcn/lib/utils.ts";
 import { Separator } from "@/shadcn/components/ui/separator.tsx";
 
 const adminNavItems = [
-  { to: "/admin/users", label: "Users", icon: UsersIcon },
-  { to: "/admin/pieces", label: "Pieces", icon: Music2Icon },
-  { to: "/admin/rooms", label: "Rooms", icon: DoorOpenIcon },
+  { to: "/admin/users", labelKey: "navigation.users", icon: UsersIcon },
+  { to: "/admin/pieces", labelKey: "navigation.pieces", icon: Music2Icon },
+  { to: "/admin/rooms", labelKey: "navigation.rooms", icon: DoorOpenIcon },
 ] as const;
 
 export default function AdminLayout() {
+  const { t } = useTranslation(["admin", "common"]);
+
   return (
     <div className="flex flex-col gap-6 p-2 pt-0">
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-2">
           <ShieldIcon className="size-6 text-primary" />
-          <h1 className="text-2xl font-bold tracking-tight">Administration</h1>
+          <h1 className="text-2xl font-bold tracking-tight">
+            {t("common:navigation.administration")}
+          </h1>
         </div>
         <p className="text-sm text-muted-foreground">
-          Inspect all users, pieces, and rooms, and restore deleted resources.
+          {t("layout.description")}
         </p>
       </div>
 
       <nav
-        aria-label="Admin sections"
+        aria-label={t("layout.navAriaLabel")}
         className="flex flex-wrap items-center gap-2"
       >
-        {adminNavItems.map(({ to, label, icon: Icon }) => (
+        {adminNavItems.map(({ to, labelKey, icon: Icon }) => (
           <NavLink
             key={to}
             to={to}
@@ -43,7 +48,7 @@ export default function AdminLayout() {
             }
           >
             <Icon className="size-4" />
-            <span>{label}</span>
+            <span>{t(labelKey, { ns: "common" })}</span>
           </NavLink>
         ))}
       </nav>

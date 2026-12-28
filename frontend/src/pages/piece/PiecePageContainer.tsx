@@ -3,8 +3,10 @@
  */
 import { useNavigate, useParams } from "react-router-dom";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { usePiecesApi } from "@/api/useAuthenticatedApiClient.ts";
 import { ResponseError } from "@/api/generated/openapi";
+import { extractRestError } from "@/i18n/errorTranslation.ts";
 import { Spinner } from "@/shadcn/components/ui/spinner.tsx";
 import { stompService } from "@/service/stompService.ts";
 import type { PieceEventDto } from "@/interfaces/async/EventDto.ts";
@@ -17,6 +19,7 @@ import ErrorPage from "@/pages/error/ErrorPage.tsx";
 import ForbiddenPage from "@/pages/error/ForbiddenPage.tsx";
 
 export default function PiecePageContainer() {
+  const { t } = useTranslation("piece");
   const { id } = useParams();
   const [notFound, setNotFound] = useState(false);
   const [notAllowed, setNotAllowed] = useState(false);
@@ -30,7 +33,7 @@ export default function PiecePageContainer() {
   const { setPiece, reset, initialLoadComplete, applyPieceEvent } =
     usePieceStore();
 
-  usePageTitle(pieceFromMainStore?.title ?? "Unknown piece");
+  usePageTitle(pieceFromMainStore?.title ?? t("page.unknownPiece"));
 
   useEffect(() => {
     if (id) {
@@ -46,10 +49,18 @@ export default function PiecePageContainer() {
           if (err instanceof ResponseError) {
             if (err.response.status === 404) {
               setNotFound(true);
-            } else if (err.response.status === 403) {
+              return;
+            }
+            if (err.response.status === 403) {
               setNotAllowed(true);
+              return;
             }
           }
+          void extractRestError(err, "piece:toasts.loadFailed").then(
+            (message) => {
+              toast.error(message);
+            },
+          );
         });
     }
   }, [id, piecesApi, setPiece, connected]); // refresh on connected change
@@ -65,7 +76,7 @@ export default function PiecePageContainer() {
 
       if (event.type === "piece-deleted") {
         void navigate("/");
-        toast.info("The piece you were viewing has been deleted.");
+        toast.info(t("toasts.deletedWhileViewing"));
       }
     });
 
@@ -73,13 +84,13 @@ export default function PiecePageContainer() {
       stompService.removeSubscription(`/topic/piece.${id}`, subId);
       reset();
     };
-  }, [id, initialLoadComplete, notFound, applyPieceEvent, navigate, reset]);
+  }, [id, initialLoadComplete, notFound, applyPieceEvent, navigate, reset, t]);
 
   if (notFound) {
     return (
       <ErrorPage
-        title="Piece not found"
-        description="This piece was not found."
+        title={t("page.notFoundTitle")}
+        description={t("page.notFoundDescription")}
         action={() => {
           void navigate("/");
         }}

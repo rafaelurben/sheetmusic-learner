@@ -2,6 +2,7 @@
  * (C) 2026. - Rafael Urben
  */
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/shadcn/components/ui/button.tsx";
 import {
   Dialog,
@@ -32,6 +33,7 @@ export default function BarShiftDialog({
   structureVersion,
   totalBars,
 }: Readonly<BarShiftDialogProps>) {
+  const { t } = useTranslation(["piece", "common"]);
   const [mode, setMode] = useState<"INSERT_BARS" | "DELETE_BARS">(
     "INSERT_BARS",
   );
@@ -40,15 +42,17 @@ export default function BarShiftDialog({
 
   const handleSubmit = () => {
     if (!atBar || !count || atBar < 1 || count < 1) {
-      toast.error("Please enter a valid bar number and count.");
+      toast.error(t("structure.barShift.invalidInput"));
       return;
     }
     if (mode === "INSERT_BARS" && atBar > totalBars + 1) {
-      toast.error(`Insert bar must be between 1 and ${totalBars + 1}.`);
+      toast.error(
+        t("structure.barShift.insertRangeError", { max: totalBars + 1 }),
+      );
       return;
     }
     if (mode === "DELETE_BARS" && atBar + count - 1 > totalBars) {
-      toast.error(`Cannot delete past total bars (${totalBars}).`);
+      toast.error(t("structure.barShift.deleteRangeError", { totalBars }));
       return;
     }
 
@@ -65,10 +69,9 @@ export default function BarShiftDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Insert or delete bars</DialogTitle>
+          <DialogTitle>{t("structure.barShift.title")}</DialogTitle>
           <DialogDescription>
-            Automatically shifts sections, meter changes, tempo events, repeats,
-            and pauses after the chosen bar.
+            {t("structure.barShift.description")}
           </DialogDescription>
         </DialogHeader>
 
@@ -81,7 +84,7 @@ export default function BarShiftDialog({
                 setMode("INSERT_BARS");
               }}
             >
-              Insert bars
+              {t("structure.barShift.insertBars")}
             </Button>
             <Button
               type="button"
@@ -91,14 +94,16 @@ export default function BarShiftDialog({
                 setMode("DELETE_BARS");
               }}
             >
-              Delete bars
+              {t("structure.barShift.deleteBars")}
             </Button>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label htmlFor="bar-shift-at-bar" className="text-xs">
-                {mode === "INSERT_BARS" ? "Before bar" : "Starting at bar"}
+                {mode === "INSERT_BARS"
+                  ? t("structure.barShift.beforeBar")
+                  : t("structure.barShift.startingAtBar")}
               </Label>
               <Input
                 id="bar-shift-at-bar"
@@ -114,7 +119,7 @@ export default function BarShiftDialog({
             </div>
             <div>
               <Label htmlFor="bar-shift-count" className="text-xs">
-                Number of bars
+                {t("structure.barShift.numberOfBars")}
               </Label>
               <Input
                 id="bar-shift-count"
@@ -138,13 +143,15 @@ export default function BarShiftDialog({
               onOpenChange(false);
             }}
           >
-            Cancel
+            {t("common:actions.cancel")}
           </Button>
           <Button
             variant={mode === "DELETE_BARS" ? "destructive" : "default"}
             onClick={handleSubmit}
           >
-            {mode === "INSERT_BARS" ? "Insert" : "Delete"}
+            {mode === "INSERT_BARS"
+              ? t("structure.barShift.insert")
+              : t("common:actions.delete")}
           </Button>
         </DialogFooter>
       </DialogContent>

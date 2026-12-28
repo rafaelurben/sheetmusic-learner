@@ -1,1 +1,154 @@
-{}
+{
+  "welcome": {
+    "title": "Willkommen",
+    "description": "Willkommen zurück! Durchstöbere deine Stücke und Räume oder erstelle ein neues, um loszulegen."
+  },
+  "actions": {
+    "viewAll": "Alle anzeigen"
+  },
+  "piecesList": {
+    "searchPlaceholder": "Stücke suchen",
+    "emptyList": "Keine Stücke verfügbar.",
+    "emptySearch": "Keine Stücke entsprechen deiner Suche.",
+    "createAriaLabel": "Stück erstellen"
+  },
+  "roomsList": {
+    "searchPlaceholder": "Räume suchen",
+    "emptyList": "Keine Räume verfügbar.",
+    "emptySearch": "Keine Räume entsprechen deiner Suche.",
+    "createAriaLabel": "Raum erstellen"
+  },
+  "overview": {
+    "itemCount_one": "{{count}} Eintrag",
+    "itemCount_other": "{{count}} Einträge",
+    "filterByRole": "Nach Rolle filtern",
+    "roleFilter": {
+      "all": "Alle"
+    }
+  },
+  "piecesOverview": {
+    "subtitle": "Verwalte Stücke, die direkt mit dir geteilt wurden, oder entdecke öffentliche Noten.",
+    "createButton": "Stück erstellen",
+    "searchPlaceholder": "Stücke nach Titel, Komponist:in, Schwierigkeitsgrad suchen...",
+    "directAccess": {
+      "title": "Stücke mit direktem Zugriff",
+      "description": "Stücke, bei denen du ausdrücklich die Rolle Eigentümer:in, Bearbeiter:in oder Leser:in hast.",
+      "emptyTitle": "Keine Stücke mit direktem Zugriff",
+      "emptyDescription": "Erstelle dein erstes Stück oder bitte jemanden, eines mit dir zu teilen.",
+      "filteredEmptyDescription": "Keine Stücke mit direktem Zugriff entsprechen deiner aktuellen Suche oder dem Rollenfilter."
+    },
+    "publicDiscoverable": {
+      "title": "Öffentlich auffindbare Stücke",
+      "description": "Öffentlich gelistete Stücke, die du ohne ausdrückliche Rolle durchstöbern kannst.",
+      "emptyTitle": "Keine öffentlich auffindbaren Stücke",
+      "emptyDescription": "Derzeit gibt es keine weiteren öffentlich auffindbaren Stücke.",
+      "filteredEmptyDescription": "Keine öffentlich auffindbaren Stücke entsprechen deiner Suche."
+    }
+  },
+  "roomsOverview": {
+    "subtitle": "Öffne deine Übungsräume oder tritt öffentlich auffindbaren Räumen bei.",
+    "createButton": "Raum erstellen",
+    "searchPlaceholder": "Räume nach Titel oder Stück suchen...",
+    "pieceSelected": "Stück ausgewählt",
+    "noPieceSelected": "Kein Stück ausgewählt",
+    "directAccess": {
+      "title": "Räume mit direktem Zugriff",
+      "description": "Räume, bei denen du ausdrücklich die Rolle Eigentümer:in, Bearbeiter:in oder Leser:in hast.",
+      "emptyTitle": "Keine Räume mit direktem Zugriff",
+      "emptyDescription": "Erstelle einen neuen Übungsraum oder bitte jemanden, dich einzuladen.",
+      "filteredEmptyDescription": "Keine Räume mit direktem Zugriff entsprechen deiner aktuellen Suche oder dem Rollenfilter."
+    },
+    "publicDiscoverable": {
+      "title": "Öffentlich auffindbare Räume",
+      "description": "Öffentlich gelistete Übungsräume, denen du ohne ausdrückliche Rolle beitreten kannst.",
+      "emptyTitle": "Keine öffentlich auffindbaren Räume",
+      "emptyDescription": "Derzeit gibt es keine weiteren öffentlich auffindbaren Räume.",
+      "filteredEmptyDescription": "Keine öffentlich auffindbaren Räume entsprechen deiner Suche."
+    }
+  },
+  "deleteButton": {
+    "defaultDescription": "Diese Aktion kann nicht rückgängig gemacht werden."
+  },
+  "dialogs": {
+    "requiredFieldsHint": "Mit <asterisk>*</asterisk> markierte Felder sind Pflichtfelder.",
+    "createPiece": {
+      "title": "Stück erstellen",
+      "success": "Neues Stück erfolgreich erstellt!",
+      "error": "Stück konnte nicht erstellt werden!"
+    },
+    "editPiece": {
+      "title": "Stück bearbeiten"
+    },
+    "createRoom": {
+      "title": "Raum erstellen",
+      "success": "Neuer Raum erfolgreich erstellt!",
+      "error": "Raum konnte nicht erstellt werden!"
+    },
+    "editRoom": {
+      "title": "Raum bearbeiten"
+    },
+    "roomFields": {
+      "titleLabel": "Titel",
+      "titlePlaceholder": "Raumtitel eingeben...",
+      "pieceLabel": "Stück",
+      "piecePlaceholder": "Stück auswählen"
+    }
+  },
+  "pieceMetadata": {
+    "optional": "(optional)",
+    "requiredError": "{{field}} ist erforderlich.",
+    "fields": {
+      "title": {
+        "label": "Titel"
+      },
+      "composer": {
+        "label": "Komponist:in"
+      },
+      "year": {
+        "label": "Jahr"
+      },
+      "description": {
+        "label": "Beschreibung"
+      },
+      "difficulty": {
+        "label": "Schwierigkeitsgrad"
+      },
+      "bpmRange": {
+        "label": "BPM-Bereich",
+        "placeholder": "z. B. 80-120"
+      }
+    }
+  },
+  "visibility": {
+    "unlisted": "Nicht gelistet",
+    "publicDescription": {
+      "piece": "Alle mit dem Link können auf dieses Stück zugreifen.",
+      "room": "Alle mit dem Link können auf diesen Raum zugreifen."
+    },
+    "privateDescription": {
+      "piece": "Nur die unten aufgeführten Personen können dieses Stück öffnen.",
+      "room": "Nur die unten aufgeführten Personen können diesen Raum öffnen."
+    },
+    "discoverableDescription": {
+      "piece": "Wird in der öffentlichen Stückliste für alle Benutzer:innen angezeigt.",
+      "room": "Wird in der öffentlichen Raumliste für alle Benutzer:innen angezeigt."
+    },
+    "unlistedDescription": "In der öffentlichen Liste ausgeblendet; über Direktlink erreichbar.",
+    "discoverableRequiresPublic": "Erfordert zuerst öffentlichen Zugriff."
+  },
+  "permissions": {
+    "addMember": "Mitglied hinzufügen",
+    "emailPlaceholder": "name@example.com",
+    "selectRole": "Rolle auswählen",
+    "removeUserTitle": "Diese:n Benutzer:in entfernen?",
+    "enterEmailFirst": "Gib zuerst eine E-Mail-Adresse ein.",
+    "userAlreadyHasAccess": "Benutzer:in gefunden, hat aber bereits Zugriff.",
+    "userFound": "Benutzer:in gefunden.",
+    "userNotFound": "Keine:n Benutzer:in mit dieser E-Mail-Adresse gefunden.",
+    "searchFailed": "Benutzersuche fehlgeschlagen.",
+    "alreadyHasRole": {
+      "piece": "Diese:r Benutzer:in hat bereits eine Rolle für dieses Stück.",
+      "room": "Diese:r Benutzer:in hat bereits eine Rolle für diesen Raum."
+    }
+  }
+}

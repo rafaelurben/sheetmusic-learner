@@ -1,1 +1,84 @@
-{}
+{
+  "layout": {
+    "description": "Inspect all users, pieces, and rooms, and restore deleted resources.",
+    "navAriaLabel": "Admin sections"
+  },
+  "columns": {
+    "title": "Title",
+    "visibility": "Visibility",
+    "id": "ID",
+    "actions": "Actions",
+    "deletedAt": "Deleted At",
+    "deletedBy": "Deleted By"
+  },
+  "users": {
+    "pageTitle": "Admin - Users",
+    "title": "All Users",
+    "description": "Every user account synchronized with the backend.",
+    "searchPlaceholder": "Search users by name, email, or ID...",
+    "searchAriaLabel": "Search users",
+    "empty": "No users found.",
+    "columns": {
+      "user": "User",
+      "email": "Email"
+    },
+    "toast": {
+      "loadError": "Failed to load users."
+    }
+  },
+  "pieces": {
+    "pageTitle": "Admin - Pieces",
+    "searchPlaceholder": "Search pieces by title, composer, or ID...",
+    "searchAriaLabel": "Search pieces",
+    "columns": {
+      "composer": "Composer",
+      "year": "Year"
+    },
+    "active": {
+      "title": "All Pieces",
+      "description": "All currently active pieces across all users, including private pieces.",
+      "empty": "No active pieces found."
+    },
+    "restorable": {
+      "title": "Restorable (Deleted) Pieces",
+      "description": "Deleted pieces that can be restored from audit history with their original ID, score sheets, sections, and permissions.",
+      "empty": "No restorable pieces found."
+    },
+    "restoreDialog": {
+      "title": "Restore Piece",
+      "description": "Are you sure you want to restore <title>{{title}}</title>? Its score sheets, sections, and previous permissions will be restored."
+    },
+    "toast": {
+      "loadError": "Failed to load pieces.",
+      "restoreSuccess": "Restored piece \"{{title}}\".",
+      "restoreError": "Failed to restore piece."
+    }
+  },
+  "rooms": {
+    "pageTitle": "Admin - Rooms",
+    "searchPlaceholder": "Search rooms by title or ID...",
+    "searchAriaLabel": "Search rooms",
+    "columns": {
+      "pieceId": "Piece ID"
+    },
+    "active": {
+      "title": "All Rooms",
+      "description": "All currently active rooms across all users, including private rooms.",
+      "empty": "No active rooms found."
+    },
+    "restorable": {
+      "title": "Restorable (Deleted) Rooms",
+      "description": "Deleted rooms that can be restored from audit history with their original ID and permissions.",
+      "empty": "No restorable rooms found."
+    },
+    "restoreDialog": {
+      "title": "Restore Room",
+      "description": "Are you sure you want to restore <title>{{title}}</title>? Its configuration and previous permissions will be restored. If the previously selected piece was deleted, the room will open without a selected piece."
+    },
+    "toast": {
+      "loadError": "Failed to load rooms.",
+      "restoreSuccess": "Restored room \"{{title}}\".",
+      "restoreError": "Failed to restore room."
+    }
+  }
+}

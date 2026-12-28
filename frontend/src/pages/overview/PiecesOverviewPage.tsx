@@ -2,6 +2,7 @@
  * (C) 2026. - Rafael Urben
  */
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import {
   CalendarDaysIcon,
@@ -98,7 +99,8 @@ function PieceOverviewCard({
 }
 
 export default function PiecesOverviewPage() {
-  usePageTitle("Pieces");
+  const { t } = useTranslation(["home", "common"]);
+  usePageTitle(t("common:navigation.pieces"));
 
   const piecesRecord = useMainStore((state) => state.pieces);
   const piecesLoaded = useMainStore((state) => state.piecesLoaded);
@@ -157,7 +159,7 @@ export default function PiecesOverviewPage() {
       }}
     >
       <PlusIcon />
-      Create Piece
+      {t("home:piecesOverview.createButton")}
     </Button>
   );
 
@@ -165,10 +167,11 @@ export default function PiecesOverviewPage() {
     <div className="flex flex-col gap-6 p-2 pt-0">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-bold tracking-tight">Pieces</h1>
+          <h1 className="text-2xl font-bold tracking-tight">
+            {t("common:navigation.pieces")}
+          </h1>
           <p className="text-sm text-muted-foreground">
-            Manage pieces shared directly with you or discover public sheet
-            music.
+            {t("home:piecesOverview.subtitle")}
           </p>
         </div>
         {createButton}
@@ -182,24 +185,28 @@ export default function PiecesOverviewPage() {
           onChange={(event) => {
             setSearchTerm(event.target.value);
           }}
-          placeholder="Search pieces by title, composer, difficulty..."
-          aria-label="Search pieces"
+          placeholder={t("home:piecesOverview.searchPlaceholder")}
+          aria-label={t("home:piecesList.searchPlaceholder")}
           className="pl-9"
         />
       </div>
 
       <OverviewSection
         sectionId="direct-access-pieces"
-        title="Pieces with direct access"
-        description="Pieces where you hold an explicit Owner, Editor, or Reader role."
+        title={t("home:piecesOverview.directAccess.title")}
+        description={t("home:piecesOverview.directAccess.description")}
         count={filteredDirectAccess.length}
         isLoaded={piecesLoaded}
         isEmpty={filteredDirectAccess.length === 0}
         isFiltered={isSearching || roleFilter !== "ALL"}
         emptyIcon={<Music2Icon />}
-        emptyTitle="No direct-access pieces"
-        emptyDescription="Create your first piece or ask someone to share one with you."
-        filteredEmptyDescription="No direct-access pieces match your current search or role filter."
+        emptyTitle={t("home:piecesOverview.directAccess.emptyTitle")}
+        emptyDescription={t(
+          "home:piecesOverview.directAccess.emptyDescription",
+        )}
+        filteredEmptyDescription={t(
+          "home:piecesOverview.directAccess.filteredEmptyDescription",
+        )}
         emptyAction={createButton}
         headerAction={
           directAccess.length > 0 ? (
@@ -216,16 +223,20 @@ export default function PiecesOverviewPage() {
 
       <OverviewSection
         sectionId="public-discoverable-pieces"
-        title="Public discoverable pieces"
-        description="Publicly listed pieces you can browse without an explicit role."
+        title={t("home:piecesOverview.publicDiscoverable.title")}
+        description={t("home:piecesOverview.publicDiscoverable.description")}
         count={filteredPublicDiscoverable.length}
         isLoaded={piecesLoaded}
         isEmpty={filteredPublicDiscoverable.length === 0}
         isFiltered={isSearching}
         emptyIcon={<GlobeIcon />}
-        emptyTitle="No public discoverable pieces"
-        emptyDescription="There are no other public discoverable pieces right now."
-        filteredEmptyDescription="No public discoverable pieces match your search."
+        emptyTitle={t("home:piecesOverview.publicDiscoverable.emptyTitle")}
+        emptyDescription={t(
+          "home:piecesOverview.publicDiscoverable.emptyDescription",
+        )}
+        filteredEmptyDescription={t(
+          "home:piecesOverview.publicDiscoverable.filteredEmptyDescription",
+        )}
       >
         {filteredPublicDiscoverable.map((piece) => (
           <PieceOverviewCard key={piece.id} piece={piece} showRole={false} />

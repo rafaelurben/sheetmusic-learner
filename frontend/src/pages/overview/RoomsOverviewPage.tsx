@@ -2,6 +2,7 @@
  * (C) 2026. - Rafael Urben
  */
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import {
   DoorOpenIcon,
@@ -52,6 +53,8 @@ function RoomOverviewCard({
   piece,
   showRole,
 }: Readonly<RoomOverviewCardProps>) {
+  const { t } = useTranslation("home");
+
   return (
     <Link
       to={`/rooms/${room.id}`}
@@ -79,9 +82,11 @@ function RoomOverviewCard({
                 {piece.composer ? ` · ${piece.composer}` : ""}
               </span>
             ) : room.pieceId ? (
-              <span>Piece selected</span>
+              <span>{t("roomsOverview.pieceSelected")}</span>
             ) : (
-              <span className="italic">No piece selected</span>
+              <span className="italic">
+                {t("roomsOverview.noPieceSelected")}
+              </span>
             )}
           </div>
         </CardContent>
@@ -91,7 +96,8 @@ function RoomOverviewCard({
 }
 
 export default function RoomsOverviewPage() {
-  usePageTitle("Rooms");
+  const { t } = useTranslation(["home", "common"]);
+  usePageTitle(t("common:navigation.rooms"));
 
   const roomsRecord = useMainStore((state) => state.rooms);
   const roomsLoaded = useMainStore((state) => state.roomsLoaded);
@@ -139,7 +145,7 @@ export default function RoomsOverviewPage() {
       }}
     >
       <PlusIcon />
-      Create Room
+      {t("home:roomsOverview.createButton")}
     </Button>
   );
 
@@ -147,9 +153,11 @@ export default function RoomsOverviewPage() {
     <div className="flex flex-col gap-6 p-2 pt-0">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-bold tracking-tight">Rooms</h1>
+          <h1 className="text-2xl font-bold tracking-tight">
+            {t("common:navigation.rooms")}
+          </h1>
           <p className="text-sm text-muted-foreground">
-            Open your practice rooms or join publicly discoverable sessions.
+            {t("home:roomsOverview.subtitle")}
           </p>
         </div>
         {createButton}
@@ -163,24 +171,26 @@ export default function RoomsOverviewPage() {
           onChange={(event) => {
             setSearchTerm(event.target.value);
           }}
-          placeholder="Search rooms by title or piece..."
-          aria-label="Search rooms"
+          placeholder={t("home:roomsOverview.searchPlaceholder")}
+          aria-label={t("home:roomsList.searchPlaceholder")}
           className="pl-9"
         />
       </div>
 
       <OverviewSection
         sectionId="direct-access-rooms"
-        title="Rooms with direct access"
-        description="Rooms where you hold an explicit Owner, Editor, or Reader role."
+        title={t("home:roomsOverview.directAccess.title")}
+        description={t("home:roomsOverview.directAccess.description")}
         count={filteredDirectAccess.length}
         isLoaded={roomsLoaded}
         isEmpty={filteredDirectAccess.length === 0}
         isFiltered={isSearching || roleFilter !== "ALL"}
         emptyIcon={<DoorOpenIcon />}
-        emptyTitle="No direct-access rooms"
-        emptyDescription="Create a new practice room or ask someone to invite you."
-        filteredEmptyDescription="No direct-access rooms match your current search or role filter."
+        emptyTitle={t("home:roomsOverview.directAccess.emptyTitle")}
+        emptyDescription={t("home:roomsOverview.directAccess.emptyDescription")}
+        filteredEmptyDescription={t(
+          "home:roomsOverview.directAccess.filteredEmptyDescription",
+        )}
         emptyAction={createButton}
         headerAction={
           directAccess.length > 0 ? (
@@ -202,16 +212,20 @@ export default function RoomsOverviewPage() {
 
       <OverviewSection
         sectionId="public-discoverable-rooms"
-        title="Public discoverable rooms"
-        description="Publicly listed practice rooms you can join without an explicit role."
+        title={t("home:roomsOverview.publicDiscoverable.title")}
+        description={t("home:roomsOverview.publicDiscoverable.description")}
         count={filteredPublicDiscoverable.length}
         isLoaded={roomsLoaded}
         isEmpty={filteredPublicDiscoverable.length === 0}
         isFiltered={isSearching}
         emptyIcon={<GlobeIcon />}
-        emptyTitle="No public discoverable rooms"
-        emptyDescription="There are no other public discoverable rooms right now."
-        filteredEmptyDescription="No public discoverable rooms match your search."
+        emptyTitle={t("home:roomsOverview.publicDiscoverable.emptyTitle")}
+        emptyDescription={t(
+          "home:roomsOverview.publicDiscoverable.emptyDescription",
+        )}
+        filteredEmptyDescription={t(
+          "home:roomsOverview.publicDiscoverable.filteredEmptyDescription",
+        )}
       >
         {filteredPublicDiscoverable.map((room) => (
           <RoomOverviewCard

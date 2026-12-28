@@ -1,1 +1,269 @@
-{}
+{
+  "page": {
+    "heading": "Stück: {{title}}",
+    "unknownPiece": "Unbekanntes Stück",
+    "playInDialog": "Im Dialog wiedergeben",
+    "permissions": "Berechtigungen",
+    "history": "Verlauf",
+    "deleteConfirm": "Dieses Stück löschen?",
+    "notFoundTitle": "Stück nicht gefunden",
+    "notFoundDescription": "Dieses Stück wurde nicht gefunden."
+  },
+  "toasts": {
+    "deleted": "Stück gelöscht.",
+    "deleteFailed": "Stück konnte nicht gelöscht werden.",
+    "loadFailed": "Stück konnte nicht geladen werden.",
+    "deletedWhileViewing": "Das Stück, das du gerade angesehen hast, wurde gelöscht.",
+    "visibilityUpdateFailed": "Anfrage zur Aktualisierung der Sichtbarkeit konnte nicht gesendet werden.",
+    "permissionAddSent": "Anfrage zum Hinzufügen der Berechtigung gesendet.",
+    "permissionAddFailed": "Anfrage zum Hinzufügen der Berechtigung konnte nicht gesendet werden.",
+    "permissionUpdateSent": "Anfrage zur Aktualisierung der Berechtigung gesendet.",
+    "permissionUpdateFailed": "Anfrage zur Aktualisierung der Berechtigung konnte nicht gesendet werden.",
+    "permissionRemoveSent": "Anfrage zum Entfernen der Berechtigung gesendet.",
+    "permissionRemoveFailed": "Anfrage zum Entfernen der Berechtigung konnte nicht gesendet werden."
+  },
+  "metadata": {
+    "editPiece": "Stück bearbeiten"
+  },
+  "playerDialog": {
+    "title": "Wiedergabe: {{title}}"
+  },
+  "history": {
+    "loading": "Verlauf wird geladen...",
+    "empty": "Kein Verlauf verfügbar",
+    "fetchFailed": "Verlauf des Stücks konnte nicht geladen werden.",
+    "revertFailed": "Stück konnte nicht zurückgesetzt werden.",
+    "reverted": "Stück auf Version {{revisionId}} zurückgesetzt.",
+    "summary": "{{revisions}} an {{days}}",
+    "revisionCount_one": "{{count}} Version",
+    "revisionCount_other": "{{count}} Versionen",
+    "dayCount_one": "{{count}} Tag",
+    "dayCount_other": "{{count}} Tagen",
+    "changeCount_one": "{{count}} Änderung",
+    "changeCount_other": "{{count}} Änderungen",
+    "today": "Heute",
+    "yesterday": "Gestern",
+    "revisionTitle": "Version {{revisionId}}",
+    "current": "Aktuell",
+    "currentTooltip": "Dies ist die aktuelle Version.",
+    "revertTooltip": "Diese Version wurde durch Zurücksetzen auf eine andere Version erstellt.",
+    "restoreTooltip": "Diese Version wurde durch Wiederherstellen eines gelöschten Stücks erstellt.",
+    "preview": "Vorschau",
+    "confirmRevertTitle": "Zurücksetzen bestätigen",
+    "confirmRevertDescription": "Möchtest du wirklich auf Version {{revisionId}} zurücksetzen? Dadurch werden alle Metadaten, Notenblätter und Abschnitte auf den Stand dieser Version zurückgesetzt. Benutzerberechtigungen werden NICHT zurückgesetzt."
+  },
+  "scoreSheets": {
+    "title": "Notenblätter",
+    "empty": "Noch keine Notenblätter hochgeladen.",
+    "upload": "Notenblätter hochladen",
+    "renamePrompt": "Notenblatt umbenennen",
+    "emptyTitleError": "Der Titel darf nicht leer sein.",
+    "deleteConfirm": "Dieses Notenblatt löschen?",
+    "previewTitle": "Notenblatt: {{title}}",
+    "overlay": {
+      "moveTopLeft": "Obere linke Ecke verschieben",
+      "moveBottomRight": "Untere rechte Ecke verschieben"
+    }
+  },
+  "uploadDialog": {
+    "selectPdfError": "Bitte wähle eine PDF-Datei aus.",
+    "convertError": "PDF-Seiten konnten nicht konvertiert werden.",
+    "noPagesSelectedError": "Wähle mindestens eine Seite zum Hochladen aus.",
+    "uploadSuccess_one": "{{count}} Seite hochgeladen.",
+    "uploadSuccess_other": "{{count}} Seiten hochgeladen.",
+    "uploadError": "Notenblätter konnten nicht hochgeladen werden.",
+    "pdfFile": "PDF-Datei",
+    "selectedFile": "Ausgewählt: {{name}}",
+    "converting": "PDF-Seiten werden in Bilder umgewandelt...",
+    "selectionCount": "{{selected}} von {{total}} Seite(n) ausgewählt",
+    "selectAll": "Alle auswählen",
+    "selectNone": "Keine auswählen",
+    "pageLabel": "Seite {{pageNumber}}",
+    "pagePreviewAlt": "Vorschau von Seite {{pageNumber}}",
+    "uploadButton": "{{count}} Seite(n) hochladen"
+  },
+  "structure": {
+    "title": "Struktur",
+    "barCount_one": "{{count}} Takt",
+    "barCount_other": "{{count}} Takte",
+    "barRange": "Takte {{startBar}}–{{endBar}}",
+    "tabs": {
+      "sections": "Abschnitte",
+      "tempo": "Tempo",
+      "repeats": "Wiederholungen",
+      "meter": "Taktart"
+    },
+    "fields": {
+      "startBar": "Starttakt",
+      "endBar": "Endtakt",
+      "bars": "Takte"
+    },
+    "barShift": {
+      "title": "Takte einfügen oder löschen",
+      "description": "Verschiebt automatisch Abschnitte, Taktwechsel, Tempoereignisse, Wiederholungen und Pausen nach dem gewählten Takt.",
+      "insertBars": "Takte einfügen",
+      "deleteBars": "Takte löschen",
+      "beforeBar": "Vor Takt",
+      "startingAtBar": "Ab Takt",
+      "numberOfBars": "Anzahl Takte",
+      "insert": "Einfügen",
+      "invalidInput": "Bitte gib eine gültige Taktnummer und Anzahl ein.",
+      "insertRangeError": "Der Einfügetakt muss zwischen 1 und {{max}} liegen.",
+      "deleteRangeError": "Es können keine Takte über die Gesamtzahl ({{totalBars}}) hinaus gelöscht werden."
+    },
+    "sections": {
+      "empty": "Noch keine Abschnitte. Füge deinen ersten Abschnitt hinzu, um Takte und Notenblatt-Markierungen festzulegen.",
+      "add": "Abschnitt hinzufügen",
+      "defaultName": "Zeile {{number}}",
+      "copyName": "{{name}} Kopie",
+      "namePlaceholder": "Abschnittsname",
+      "saveTitle": "Abschnitt speichern",
+      "scoreSheet": "Notenblatt",
+      "selectScoreSheet": "Notenblatt auswählen",
+      "unassigned": "Nicht zugewiesen",
+      "reorderAriaLabel": "{{name}} neu anordnen",
+      "barSummary": "Takte {{startBar}}–{{endBar}} ({{barCount}})",
+      "actionsAriaLabel": "Abschnittsaktionen",
+      "duplicate": "Duplizieren"
+    },
+    "meter": {
+      "empty": "Noch keine Taktart festgelegt. Durch das Hinzufügen eines Abschnitts oder Taktwechsels wird Takt 1 initialisiert.",
+      "initialMeter": "Anfangstaktart (ab Takt 1)",
+      "fromBar": "Ab Takt {{bar}}",
+      "editAriaLabel": "Taktart bei Takt {{bar}} bearbeiten",
+      "deleteAriaLabel": "Taktart bei Takt {{bar}} löschen",
+      "add": "Taktart hinzufügen",
+      "addChange": "Taktwechsel hinzufügen",
+      "invalidInput": "Eine gültige Taktnummer und Taktart sind erforderlich."
+    },
+    "repeats": {
+      "empty": "Noch keine Wiederholungsbereiche. Füge hier einen hinzu oder ziehe über Takte in der Zeitachse.",
+      "plays": "Durchläufe",
+      "voltas": "Klammern (Voltas)",
+      "addVolta": "Klammer hinzufügen",
+      "removeVoltaAriaLabel": "Klammer entfernen",
+      "saveRepeat": "Wiederholung speichern",
+      "addRepeat": "Wiederholung hinzufügen",
+      "addRange": "Wiederholungsbereich hinzufügen",
+      "playCount": "{{count}}× spielen",
+      "voltaBadge": "{{passes}} Takte {{range}}",
+      "editAriaLabel": "Wiederholung {{startBar}}-{{endBar}} bearbeiten",
+      "deleteAriaLabel": "Wiederholung {{startBar}}-{{endBar}} löschen",
+      "invalidRange": "Ein gültiger Taktbereich (1–{{totalBars}}) und eine Wiederholungsanzahl (>= 2) sind erforderlich.",
+      "crossingError": "Wiederholungen müssen getrennt oder vollständig verschachtelt sein (überkreuzende Wiederholungen sind nicht erlaubt).",
+      "voltaNoPassError": "Für jede Klammer muss mindestens ein Durchlauf ausgewählt sein.",
+      "voltaRangeError": "Die Takte der Klammer müssen innerhalb des Wiederholungsbereichs {{startBar}}–{{endBar}} liegen.",
+      "voltaOverlapError": "Klammern innerhalb derselben Wiederholung dürfen sich nicht überschneiden."
+    },
+    "pauses": {
+      "heading": "Probenpausen",
+      "empty": "Keine Pausenpunkte konfiguriert.",
+      "afterBar": "Nach Takt",
+      "onPassOptional": "Bei Durchlauf (optional)",
+      "everyPassPlaceholder": "Jeder Durchlauf",
+      "savePause": "Pause speichern",
+      "addPause": "Pause hinzufügen",
+      "addPoint": "Pausenpunkt hinzufügen",
+      "pauseAfterBar": "Pause nach Takt {{bar}}",
+      "onPass": "Bei Durchlauf {{pass}}",
+      "onEveryPass": "Bei jedem Durchlauf",
+      "editAriaLabel": "Pause nach Takt {{bar}} bearbeiten",
+      "deleteAriaLabel": "Pause nach Takt {{bar}} löschen",
+      "invalidBar": "Der Pausentakt muss zwischen 1 und {{totalBars}} liegen.",
+      "invalidPass": "Die Durchlaufnummer muss >= 1 sein, wenn sie angegeben ist."
+    },
+    "tempoCurve": {
+      "LINEAR": {
+        "label": "Linear",
+        "description": "Gleichmässige Änderung pro Zählzeit"
+      },
+      "EASE_IN": {
+        "label": "Ease In",
+        "description": "Beginnt langsam, beschleunigt am Ende"
+      },
+      "EASE_OUT": {
+        "label": "Ease Out",
+        "description": "Ändert sich schnell, pendelt sich sanft ein"
+      },
+      "EASE_IN_OUT": {
+        "label": "S-Kurve",
+        "description": "Sanfte Beschleunigung und Ankunft"
+      },
+      "EXPONENTIAL": {
+        "label": "Exp.",
+        "description": "Konstante prozentuale Tempoänderung pro Zählzeit"
+      }
+    },
+    "timeSignature": {
+      "label": "Taktart",
+      "numeratorPlaceholder": "Zähler",
+      "denominatorPlaceholder": "Nenner",
+      "custom": "Benutzerdefiniert"
+    },
+    "tempo": {
+      "empty": "Noch kein Tempo definiert. Füge einen Abschnitt oder ein Anfangstempo hinzu.",
+      "stepChange": "Stufenwechsel",
+      "ramp": "Accel. / Rit.",
+      "startBar": "Starttakt",
+      "startBeat": "Startzählzeit",
+      "endBar": "Endtakt",
+      "endBeat": "Endzählzeit",
+      "startBpmAuto": "Start-BPM (auto)",
+      "inheritPlaceholder": "Übernehmen",
+      "targetBpm": "Ziel-BPM",
+      "bpm": "BPM",
+      "accelerationCurve": "Tempokurve",
+      "labelOptional": "Bezeichnung (optional)",
+      "rampLabelPlaceholder": "z. B. accel., rit.",
+      "setLabelPlaceholder": "z. B. Allegro, a tempo",
+      "saveTempo": "Tempo speichern",
+      "addTempo": "Tempo hinzufügen",
+      "addTempoChange": "Tempowechsel",
+      "initialTempo": "Anfangstempo (Takt 1:1)",
+      "fromBarBeat": "Ab Takt {{bar}}:{{beat}}",
+      "rampRange": "Takt {{startBar}}:{{startBeat}} → Takt {{endBar}}:{{endBeat}}",
+      "previewAudioError": "Audiovorschau konnte nicht abgespielt werden.",
+      "validationRequired": "Starttakt, Startzählzeit und Ziel-BPM (> 0) sind erforderlich.",
+      "validationRampEnd": "Endtakt und Endzählzeit sind für einen Tempoübergang erforderlich.",
+      "stopRampPreviewAriaLabel": "Vorschau stoppen",
+      "previewRampAriaLabel": "Tempoübergang anhören",
+      "previewRampTitle": "Tempoübergang anhören",
+      "editAriaLabel": "Tempo bei Takt {{bar}} bearbeiten",
+      "deleteAriaLabel": "Tempo bei Takt {{bar}} löschen",
+      "curveLabels": {
+        "LINEAR": "Linear",
+        "EASE_IN": "Ease In",
+        "EASE_OUT": "Ease Out",
+        "EASE_IN_OUT": "S-Kurve",
+        "EXPONENTIAL": "Exponentiell"
+      }
+    }
+  },
+  "timeline": {
+    "heading": "Zeitachse ({{bars}})",
+    "activeBar": "Takt {{bar}}",
+    "editHint": "Takte anklicken oder ziehen, um Ereignisse hinzuzufügen",
+    "jumpHint": "Takt anklicken zum Springen",
+    "quickTempoButton": "Tempo @ {{bar}}",
+    "quickTempoTitle": "Tempowechsel bei Takt {{bar}}",
+    "bpm": "BPM",
+    "beat": "Zählzeit",
+    "labelOptional": "Bezeichnung (optional)",
+    "labelPlaceholder": "z. B. Allegro",
+    "addTempo": "Tempo hinzufügen",
+    "quickMeterButton": "Taktart @ {{bar}}",
+    "quickMeterTitle": "Taktwechsel bei Takt {{bar}}",
+    "quickRepeat": "Wiederholung {{start}}–{{end}} (2×)",
+    "quickAccel": "Accel. {{start}}–{{end}}",
+    "clearSelectionAriaLabel": "Taktauswahl aufheben",
+    "invalidTempo": "Bitte gib einen gültigen BPM-Wert (> 0) und eine Zählzeit (>= 1) ein.",
+    "invalidMeter": "Bitte gib eine gültige Taktart ein.",
+    "tempoSetTitle": "{{bpm}} BPM (Takt {{bar}}:{{beat}})",
+    "tempoRampTitle": "{{startBpm}} → {{targetBpm}} BPM (Takt {{startBar}}:{{startBeat}} → {{endBar}}:{{endBeat}})",
+    "meterTooltip": "{{numerator}}/{{denominator}} (Takte {{startBar}}–{{endBar}})",
+    "sectionTooltip": "{{name}} (Takte {{startBar}}–{{endBar}})",
+    "repeatTooltip": "Takte {{startBar}}–{{endBar}} wiederholen ({{count}}×)",
+    "voltaTooltip": "Klammer {{label}} (Takte {{startBar}}–{{endBar}})",
+    "tempoCurveAriaLabel": "Übersicht der Tempokurve"
+  }
+}

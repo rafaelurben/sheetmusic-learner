@@ -2,6 +2,7 @@
  * (C) 2026. - Rafael Urben
  */
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { PermissionType } from "@/api/generated/openapi";
 import { Badge } from "@/shadcn/components/ui/badge.tsx";
 import { Button } from "@/shadcn/components/ui/button.tsx";
@@ -50,6 +51,8 @@ export function OverviewSection({
   sectionId,
   children,
 }: Readonly<OverviewSectionProps>) {
+  const { t } = useTranslation("home");
+
   return (
     <section
       id={sectionId}
@@ -66,7 +69,10 @@ export function OverviewSection({
               {title}
             </h2>
             {isLoaded ? (
-              <Badge variant="secondary" aria-label={`${count} items`}>
+              <Badge
+                variant="secondary"
+                aria-label={t("overview.itemCount", { count })}
+              >
                 {count}
               </Badge>
             ) : null}
@@ -120,11 +126,11 @@ export function OverviewSection({
   );
 }
 
-const ROLE_FILTER_OPTIONS: { value: RoleFilter; label: string }[] = [
-  { value: "ALL", label: "All" },
-  { value: PermissionType.Owner, label: "Owner" },
-  { value: PermissionType.Editor, label: "Editor" },
-  { value: PermissionType.Reader, label: "Reader" },
+const ROLE_FILTER_VALUES: readonly RoleFilter[] = [
+  "ALL",
+  PermissionType.Owner,
+  PermissionType.Editor,
+  PermissionType.Reader,
 ];
 
 interface RoleFilterButtonsProps {
@@ -136,24 +142,39 @@ export function RoleFilterButtons({
   value,
   onChange,
 }: Readonly<RoleFilterButtonsProps>) {
+  const { t } = useTranslation(["home", "common"]);
+
+  const getRoleFilterLabel = (role: RoleFilter) => {
+    switch (role) {
+      case "ALL":
+        return t("home:overview.roleFilter.all");
+      case PermissionType.Owner:
+        return t("common:permissions.OWNER");
+      case PermissionType.Editor:
+        return t("common:permissions.EDITOR");
+      case PermissionType.Reader:
+        return t("common:permissions.READER");
+    }
+  };
+
   return (
     <div
       className="flex flex-wrap items-center gap-1.5"
       role="group"
-      aria-label="Filter by role"
+      aria-label={t("home:overview.filterByRole")}
     >
-      {ROLE_FILTER_OPTIONS.map((option) => (
+      {ROLE_FILTER_VALUES.map((roleValue) => (
         <Button
-          key={option.value}
+          key={roleValue}
           type="button"
           size="sm"
-          variant={value === option.value ? "default" : "outline"}
-          aria-pressed={value === option.value}
+          variant={value === roleValue ? "default" : "outline"}
+          aria-pressed={value === roleValue}
           onClick={() => {
-            onChange(option.value);
+            onChange(roleValue);
           }}
         >
-          {option.label}
+          {getRoleFilterLabel(roleValue)}
         </Button>
       ))}
     </div>
