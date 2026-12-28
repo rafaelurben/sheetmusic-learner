@@ -85,8 +85,12 @@ class MetronomeService {
     const sources: AudioBufferSourceNode[] = [];
     let scheduledTime = startTime;
     for (const item of items) {
-      // Ignore playback in the past
-      if (scheduledTime >= this.audioContext.currentTime) {
+      // Ignore playback in the past and silent beats
+      if (
+        item.sound !== null &&
+        item.gain > 0 &&
+        scheduledTime >= this.audioContext.currentTime
+      ) {
         sources.push(
           this.playSound(this.soundsMap[item.sound], scheduledTime, item.gain),
         );

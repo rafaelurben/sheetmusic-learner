@@ -257,4 +257,80 @@ describe("metronomeUtils", () => {
     // Beats should accelerate (durations decrease)
     expect(preview[4].duration).toBeGreaterThan(preview[7].duration);
   });
+
+  it("compiles custom beat patterns with accents, silence, and matching count-in", () => {
+    const structure = createBaseStructure({
+      totalBars: 1,
+      meterChanges: [
+        {
+          id: "m1",
+          startBar: 1,
+          numerator: 6,
+          denominator: 8,
+          beatPattern: "BxxX--",
+        },
+      ],
+      sections: [],
+    });
+
+    const compiled = compilePlaybackTimeline(structure, 1, 1, true);
+    // 6 count-in beats + 6 bar beats
+    expect(compiled.playlist).toHaveLength(12);
+
+    // Count-in follows pattern: B(2), x(0.5), x(0.5), X(1), -(null), -(null)
+    expect(compiled.playlist.slice(0, 6).map((p) => [p.sound, p.gain])).toEqual(
+      [
+        ["metronome", 2],
+        ["metronome", 0.5],
+        ["metronome", 0.5],
+        ["metronome", 1],
+        [null, 0],
+        [null, 0],
+      ],
+    );
+
+    // Main bar follows pattern: B(high,1), x(low,0.5), x(low,0.5), X(low,1), -(null), -(null)
+    expect(
+      compiled.playlist.slice(6, 12).map((p) => [p.sound, p.gain]),
+    ).toEqual([
+      ["metronomeHigh", 1],
+      ["metronomeLow", 0.5],
+      ["metronomeLow", 0.5],
+      ["metronomeLow", 1],
+      [null, 0],
+      [null, 0],
+    ]);
+    expect(compiled.beatTimings[9].beatLevel).toBe("X");
+    expect(compiled.beatTimings[10].beatLevel).toBe("-");
+  });
+
+  it("falls back to clicking beat 1 on count-in when pattern is completely silent", () => {
+    const structure = createBaseStructure({
+      totalBars: 1,
+      meterChanges: [
+        {
+          id: "m1",
+          startBar: 1,
+          numerator: 4,
+          denominator: 4,
+          beatPattern: "----",
+        },
+      ],
+      sections: [],
+    });
+
+    const compiled = compilePlaybackTimeline(structure, 1, 1, true);
+    expect(compiled.playlist.slice(0, 4).map((p) => p.sound)).toEqual([
+      "metronome",
+      null,
+      null,
+      null,
+    ]);
+    expect(compiled.playlist.slice(4, 8).map((p) => p.sound)).toEqual([
+      null,
+      null,
+      null,
+      null,
+    ]);
+  });
 });

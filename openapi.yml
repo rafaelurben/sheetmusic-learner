@@ -746,6 +746,21 @@ components:
             $ref: '#/components/schemas/SectionDto'
       required: [ schemaVersion, version, totalBars, meterChanges, tempoEvents, repeatRules, pauseRules, sections ]
 
+    BpmDisplayUnit:
+      type: string
+      description: >
+        Note value used to display and edit BPM for a meter change. Stored BPM values always
+        remain normalized to the meter denominator.
+      enum:
+        - WHOLE
+        - DOTTED_HALF
+        - HALF
+        - DOTTED_QUARTER
+        - QUARTER
+        - DOTTED_EIGHTH
+        - EIGHTH
+        - SIXTEENTH
+
     MeterChangeDto:
       type: object
       properties:
@@ -761,6 +776,21 @@ components:
         denominator:
           type: integer
           minimum: 1
+        beatPattern:
+          type:
+            - string
+            - 'null'
+          pattern: '^[BXx-]+$'
+          description: >
+            Optional metronome beat accent pattern with length equal to numerator.
+            B = downbeat (high), X = accented beat (low), x = unaccented beat (low), - = silent.
+            When null, defaults to B followed by (numerator - 1) x beats.
+        bpmDisplayUnit:
+          oneOf:
+            - $ref: '#/components/schemas/BpmDisplayUnit'
+            - type: 'null'
+          description: >
+            Optional note value used to display and edit BPM. When null, defaults to the meter denominator.
       required: [ id, startBar, numerator, denominator ]
 
     TempoEventType:

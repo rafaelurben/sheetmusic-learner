@@ -2,6 +2,7 @@
  * (C) 2026. - Rafael Urben
  */
 import type {
+  BpmDisplayUnit,
   TempoCurve,
   TempoEventType,
   VoltaDto,
@@ -56,6 +57,8 @@ export type PieceStructureCommandRequestDto =
       startBar: number;
       numerator: number;
       denominator: number;
+      beatPattern?: string | null;
+      bpmDisplayUnit?: BpmDisplayUnit | null;
     }
   | {
       commandType: "REMOVE_METER_CHANGE";

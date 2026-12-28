@@ -1,6 +1,7 @@
 /* (C) 2026 - Rafael Urben */
 package ch.rafaelurben.sheetmusiclearner.backend.model.structure;
 
+import ch.rafaelurben.sheetmusiclearner.backend.api.dto.BpmDisplayUnit;
 import java.io.Serial;
 import java.io.Serializable;
 import java.util.UUID;
@@ -20,6 +21,8 @@ public class MeterChange implements Serializable {
   private int startBar;
   private int numerator;
   private int denominator;
+  private String beatPattern;
+  private BpmDisplayUnit bpmDisplayUnit;
 
   public MeterChange copy() {
     return MeterChange.builder()
@@ -27,6 +30,8 @@ public class MeterChange implements Serializable {
         .startBar(startBar)
         .numerator(numerator)
         .denominator(denominator)
+        .beatPattern(beatPattern)
+        .bpmDisplayUnit(bpmDisplayUnit)
         .build();
   }
 }
