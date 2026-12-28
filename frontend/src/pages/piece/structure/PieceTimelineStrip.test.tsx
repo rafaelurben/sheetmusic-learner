@@ -266,4 +266,39 @@ describe("PieceTimelineStrip", () => {
     expect(container.textContent).toContain("1.");
     expect(container.textContent).toContain("2.");
   });
+
+  it("renders meter changes track spanning each time signature region", () => {
+    const meterStructure: PieceStructureDto = {
+      ...sampleStructure,
+      meterChanges: [
+        { id: "m1", startBar: 1, numerator: 4, denominator: 4 },
+        { id: "m2", startBar: 5, numerator: 3, denominator: 4 },
+      ],
+    };
+
+    act(() => {
+      root.render(
+        <PieceTimelineStrip
+          pieceId="piece-1"
+          structure={meterStructure}
+          canEdit={false}
+        />,
+      );
+    });
+
+    const m1 = container.querySelector<HTMLElement>(
+      '[data-meter-change-id="m1"]',
+    );
+    const m2 = container.querySelector<HTMLElement>(
+      '[data-meter-change-id="m2"]',
+    );
+
+    expect(m1?.textContent).toBe("4/4");
+    expect(m1?.style.left).toBe("0px");
+    expect(m1?.style.width).toBe("110px");
+
+    expect(m2?.textContent).toBe("3/4");
+    expect(m2?.style.left).toBe("112px");
+    expect(m2?.style.width).toBe("110px");
+  });
 });

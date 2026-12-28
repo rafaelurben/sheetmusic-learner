@@ -82,6 +82,11 @@ export default function PieceTimelineStrip({
   const totalBars = structure.totalBars;
   const totalWidth = Math.max(totalBars * BAR_WIDTH_PX, 240);
 
+  const sortedMeterChanges = useMemo(
+    () => [...structure.meterChanges].sort((a, b) => a.startBar - b.startBar),
+    [structure.meterChanges],
+  );
+
   const selectionRange =
     dragStartBar !== null && dragEndBar !== null
       ? {
@@ -521,6 +526,32 @@ export default function PieceTimelineStrip({
                 );
               })}
             </div>
+
+            {/* Meter changes track */}
+            {sortedMeterChanges.length > 0 && (
+              <div className="relative h-4" data-track="meter">
+                {sortedMeterChanges.map((meterChange, idx) => {
+                  const nextStartBar = sortedMeterChanges[idx + 1]?.startBar;
+                  const endBar = nextStartBar
+                    ? Math.max(meterChange.startBar, nextStartBar - 1)
+                    : totalBars;
+                  return (
+                    <div
+                      key={meterChange.id}
+                      data-meter-change-id={meterChange.id}
+                      style={{
+                        left: `${(meterChange.startBar - 1) * BAR_WIDTH_PX}px`,
+                        width: `${(endBar - meterChange.startBar + 1) * BAR_WIDTH_PX - 2}px`,
+                      }}
+                      title={`${meterChange.numerator}/${meterChange.denominator} (Bars ${meterChange.startBar}–${endBar})`}
+                      className="absolute top-0 bottom-0 flex items-center truncate rounded-sm border-l-2 border-foreground/40 bg-muted/70 px-1 text-[9px] font-medium text-foreground/80"
+                    >
+                      {meterChange.numerator}/{meterChange.denominator}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
 
             {/* Sections track */}
             {structure.sections.length > 0 && (
