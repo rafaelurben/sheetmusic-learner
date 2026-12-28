@@ -343,4 +343,89 @@ describe("PieceStructureInspector", () => {
       }),
     );
   });
+
+  it("switches tab and highlights the selected element from the timeline", () => {
+    const piece = createTestPiece();
+    piece.structure.repeatRules = [
+      {
+        id: "r1",
+        startBar: 1,
+        endBar: 6,
+        repeatCount: 2,
+        voltas: [{ id: "v1", passes: [1], startBar: 3, endBar: 4 }],
+      },
+    ];
+    usePieceStore.getState().setPiece(piece);
+    const onClearSelection = vi.fn();
+
+    act(() => {
+      root.render(
+        <PieceStructureInspector
+          pieceId={piece.id}
+          structure={piece.structure}
+          canEdit={true}
+          selectedElement={{ type: "meter", id: "m1" }}
+          onClearSelection={onClearSelection}
+        />,
+      );
+    });
+
+    expect(
+      container
+        .querySelector('[role="tab"][aria-selected="true"]')
+        ?.textContent.trim(),
+    ).toMatch(/^Meter/);
+    expect(
+      container.querySelector('[data-selected="true"]')?.textContent,
+    ).toContain("4/4");
+
+    act(() => {
+      root.render(
+        <PieceStructureInspector
+          pieceId={piece.id}
+          structure={piece.structure}
+          canEdit={true}
+          selectedElement={{ type: "tempo", id: "t1" }}
+          onClearSelection={onClearSelection}
+        />,
+      );
+    });
+
+    expect(
+      container
+        .querySelector('[role="tab"][aria-selected="true"]')
+        ?.textContent.trim(),
+    ).toMatch(/^Tempo/);
+    expect(
+      container.querySelector('[data-selected="true"]')?.textContent,
+    ).toContain("120 BPM");
+
+    act(() => {
+      root.render(
+        <PieceStructureInspector
+          pieceId={piece.id}
+          structure={piece.structure}
+          canEdit={true}
+          selectedElement={{ type: "volta", id: "v1", repeatRuleId: "r1" }}
+          onClearSelection={onClearSelection}
+        />,
+      );
+    });
+
+    expect(
+      container
+        .querySelector('[role="tab"][aria-selected="true"]')
+        ?.textContent.trim(),
+    ).toMatch(/^Repeats/);
+    const selectedNodes = container.querySelectorAll('[data-selected="true"]');
+    expect(selectedNodes).toHaveLength(2);
+    expect(selectedNodes[1].textContent).toContain("1. Bars 3–4");
+
+    // Clicking another tab manually clears the timeline selection
+    const sectionsTab = findButtonByText(container, /^Sections/);
+    act(() => {
+      sectionsTab?.click();
+    });
+    expect(onClearSelection).toHaveBeenCalledTimes(1);
+  });
 });

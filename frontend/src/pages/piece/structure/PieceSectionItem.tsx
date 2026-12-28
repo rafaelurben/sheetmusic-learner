@@ -47,6 +47,7 @@ interface PieceSectionItemProps {
   canEdit: boolean;
   isEditMode?: boolean;
   isEditing: boolean;
+  isSelected?: boolean;
   isNewSection?: boolean;
   sectionForm: SectionFormState | null;
   scoreSheets: ScoreSheetDto[];
@@ -69,6 +70,7 @@ export default function PieceSectionItem({
   canEdit,
   isEditMode = false,
   isEditing,
+  isSelected = false,
   isNewSection = false,
   sectionForm,
   scoreSheets,
@@ -265,10 +267,12 @@ export default function PieceSectionItem({
 
   return (
     <Card
+      data-selected={isSelected || undefined}
       className={cn(
         "py-2 transition-colors",
         isDragging && "opacity-50",
         isDropTarget && "border-primary",
+        isSelected && "border-primary bg-accent/40 ring-1 ring-primary/50",
       )}
       onDragOver={onDragOver}
       onDrop={onDrop}

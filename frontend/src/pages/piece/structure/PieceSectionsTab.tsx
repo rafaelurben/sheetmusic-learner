@@ -20,12 +20,14 @@ interface PieceSectionsTabProps {
   sections: SectionDto[];
   canEdit: boolean;
   isEditMode: boolean;
+  selectedSectionId?: string | null;
 }
 
 export default function PieceSectionsTab({
   sections,
   canEdit,
   isEditMode,
+  selectedSectionId = null,
 }: Readonly<PieceSectionsTabProps>) {
   const [isCreating, setIsCreating] = useState(false);
   const [draggedSectionId, setDraggedSectionId] = useState<string | null>(null);
@@ -173,6 +175,7 @@ export default function PieceSectionsTab({
                 canEdit={canEdit}
                 isEditMode={isEditMode}
                 isEditing={editingSectionId === section.id}
+                isSelected={selectedSectionId === section.id}
                 sectionForm={sectionForm}
                 scoreSheets={piece.scoreSheets}
                 setSectionForm={setSectionForm}

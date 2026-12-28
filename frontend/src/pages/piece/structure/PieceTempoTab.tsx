@@ -33,6 +33,7 @@ interface PieceTempoTabProps {
   pieceId: string;
   structure: PieceStructureDto;
   canEdit: boolean;
+  selectedTempoId?: string | null;
 }
 
 const CURVE_LABELS: Record<TempoCurve, string> = {
@@ -47,6 +48,7 @@ export default function PieceTempoTab({
   pieceId,
   structure,
   canEdit,
+  selectedTempoId = null,
 }: Readonly<PieceTempoTabProps>) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
@@ -367,7 +369,15 @@ export default function PieceTempoTab({
             {renderForm("Save tempo", isInitialTempo(event))}
           </div>
         ) : (
-          <Card key={event.id} className="py-2">
+          <Card
+            key={event.id}
+            data-selected={selectedTempoId === event.id || undefined}
+            className={
+              selectedTempoId === event.id
+                ? "py-2 border-primary bg-accent/40 ring-1 ring-primary/50 transition-colors"
+                : "py-2 transition-colors"
+            }
+          >
             <CardContent className="flex items-center justify-between gap-2 px-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 flex-wrap">

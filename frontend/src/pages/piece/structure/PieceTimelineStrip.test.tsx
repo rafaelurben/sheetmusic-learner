@@ -301,4 +301,82 @@ describe("PieceTimelineStrip", () => {
     expect(m2?.style.left).toBe("112px");
     expect(m2?.style.width).toBe("110px");
   });
+
+  it("calls onSelectElement when clicking sections, meter changes, tempo events, repeats, and voltas", () => {
+    const onSelectElement = vi.fn();
+    const richStructure: PieceStructureDto = {
+      ...sampleStructure,
+      meterChanges: [
+        { id: "m1", startBar: 1, numerator: 4, denominator: 4 },
+        { id: "m2", startBar: 5, numerator: 3, denominator: 4 },
+      ],
+      repeatRules: [
+        {
+          id: "r1",
+          startBar: 1,
+          endBar: 6,
+          repeatCount: 2,
+          voltas: [{ id: "v1", passes: [1], startBar: 3, endBar: 4 }],
+        },
+      ],
+    };
+
+    act(() => {
+      root.render(
+        <PieceTimelineStrip
+          pieceId="piece-1"
+          structure={richStructure}
+          canEdit={true}
+          onSelectElement={onSelectElement}
+        />,
+      );
+    });
+
+    act(() => {
+      container.querySelector<HTMLElement>('[data-section-id="s1"]')?.click();
+    });
+    expect(onSelectElement).toHaveBeenLastCalledWith({
+      type: "section",
+      id: "s1",
+    });
+
+    act(() => {
+      container
+        .querySelector<HTMLElement>('[data-meter-change-id="m2"]')
+        ?.click();
+    });
+    expect(onSelectElement).toHaveBeenLastCalledWith({
+      type: "meter",
+      id: "m2",
+    });
+
+    act(() => {
+      container
+        .querySelector<SVGGElement>('[data-tempo-event-id="t2"]')
+        ?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(onSelectElement).toHaveBeenLastCalledWith({
+      type: "tempo",
+      id: "t2",
+    });
+
+    act(() => {
+      container
+        .querySelector<HTMLElement>('[data-repeat-rule-id="r1"]')
+        ?.click();
+    });
+    expect(onSelectElement).toHaveBeenLastCalledWith({
+      type: "repeat",
+      id: "r1",
+    });
+
+    act(() => {
+      container.querySelector<HTMLElement>('[data-volta-id="v1"]')?.click();
+    });
+    expect(onSelectElement).toHaveBeenLastCalledWith({
+      type: "volta",
+      id: "v1",
+      repeatRuleId: "r1",
+    });
+  });
 });
