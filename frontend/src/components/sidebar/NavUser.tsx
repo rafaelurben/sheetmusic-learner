@@ -9,8 +9,11 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/shadcn/components/ui/dropdown-menu";
+import { LanguageDropdownSubMenu } from "@/components/i18n/LanguageSwitcher.tsx";
+import { useTranslation } from "react-i18next";
 import {
   SidebarMenu,
   SidebarMenuButton,
@@ -31,6 +34,7 @@ export function NavUser({
 }>) {
   const { isMobile } = useSidebar();
   const auth = useAuth();
+  const { t } = useTranslation("common");
 
   return (
     <SidebarMenu>
@@ -58,12 +62,14 @@ export function NavUser({
             align="end"
             sideOffset={4}
           >
+            <LanguageDropdownSubMenu />
+            <DropdownMenuSeparator />
             <DropdownMenuItem
               variant="destructive"
               onClick={() => void startLogout(auth)}
             >
               <LogOutIcon />
-              Log out
+              {t("navigation.logOut")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

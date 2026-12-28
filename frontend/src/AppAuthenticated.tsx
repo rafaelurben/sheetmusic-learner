@@ -27,6 +27,10 @@ import ErrorPage from "./pages/error/ErrorPage.tsx";
 import { Spinner } from "@/shadcn/components/ui/spinner.tsx";
 import { CloudAlertIcon, RefreshCcwIcon } from "lucide-react";
 import { useIsAdmin } from "@/service/hooks.ts";
+import {
+  translateBackendError,
+  translateBackendErrorTitle,
+} from "@/i18n/errorTranslation.ts";
 
 const RoomsOverviewPage = lazy(
   () => import("@/pages/overview/RoomsOverviewPage.tsx"),
@@ -174,11 +178,20 @@ export default function AppAuthenticated() {
         if (userEvent.type === "error") {
           console.error(
             "Received error event:",
-            userEvent.payload.error,
+            userEvent.payload.code ?? userEvent.payload.error,
             userEvent.payload.message,
           );
-          toast.error("Error: " + userEvent.payload.error, {
-            description: userEvent.payload.message,
+          const title = translateBackendErrorTitle(
+            userEvent.payload.code,
+            userEvent.payload.error,
+          );
+          const description = translateBackendError({
+            code: userEvent.payload.code,
+            message: userEvent.payload.message,
+            params: userEvent.payload.params,
+          });
+          toast.error(title, {
+            description,
           });
         } else if (
           userEvent.type === "piece-user-permission-updated" ||

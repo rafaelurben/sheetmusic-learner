@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { startLogin } from "@/service/authUtils.ts";
 import { getConfig } from "@/config";
+import { LanguageSwitcherButton } from "@/components/i18n/LanguageSwitcher.tsx";
 
 const GITHUB_REPO_URL = "https://github.com/rafaelurben/sheetmusic-learner";
 const GITHUB_RELEASES_URL =
@@ -37,18 +38,21 @@ export default function AppUnauthenticated() {
   return (
     <div className="bg-background flex min-h-svh w-full flex-col items-center justify-center p-6 md:p-10">
       <div className="flex w-full max-w-3xl flex-col gap-6">
-        <header className="flex items-center gap-3">
-          <div className="bg-primary text-primary-foreground flex aspect-square size-10 items-center justify-center rounded-lg">
-            <Music2Icon className="size-5" />
+        <header className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="bg-primary text-primary-foreground flex aspect-square size-10 items-center justify-center rounded-lg">
+              <Music2Icon className="size-5" />
+            </div>
+            <div className="flex flex-col leading-tight">
+              <h1 className="text-xl font-semibold tracking-tight">
+                sheetmusic-learner
+              </h1>
+              <span className="text-sm text-muted-foreground">
+                by @rafaelurben
+              </span>
+            </div>
           </div>
-          <div className="flex flex-col leading-tight">
-            <h1 className="text-xl font-semibold tracking-tight">
-              sheetmusic-learner
-            </h1>
-            <span className="text-sm text-muted-foreground">
-              by @rafaelurben
-            </span>
-          </div>
+          <LanguageSwitcherButton />
         </header>
 
         <Card>

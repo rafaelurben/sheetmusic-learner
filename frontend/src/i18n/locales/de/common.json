@@ -1,0 +1,62 @@
+{
+  "appName": "sheetmusic-learner",
+  "byAuthor": "von @rafaelurben",
+  "language": {
+    "label": "Sprache",
+    "system": "System ({{detected}})",
+    "en": "English",
+    "de": "Deutsch"
+  },
+  "actions": {
+    "save": "Speichern",
+    "saving": "Wird gespeichert...",
+    "cancel": "Abbrechen",
+    "close": "Schliessen",
+    "create": "Erstellen",
+    "creating": "Wird erstellt...",
+    "edit": "Bearbeiten",
+    "delete": "Löschen",
+    "deleting": "Wird gelöscht...",
+    "remove": "Entfernen",
+    "add": "Hinzufügen",
+    "confirm": "Bestätigen",
+    "refresh": "Aktualisieren",
+    "retry": "Erneut versuchen",
+    "back": "Zurück",
+    "more": "Mehr",
+    "open": "Öffnen",
+    "upload": "Hochladen",
+    "uploading": "Wird hochgeladen...",
+    "restore": "Wiederherstellen",
+    "restoring": "Wird wiederhergestellt...",
+    "revert": "Zurücksetzen",
+    "reverting": "Wird zurückgesetzt...",
+    "reset": "Zurücksetzen",
+    "clear": "Leeren",
+    "search": "Suchen"
+  },
+  "navigation": {
+    "home": "Startseite",
+    "pieces": "Stücke",
+    "rooms": "Räume",
+    "administration": "Verwaltung",
+    "admin": "Admin",
+    "users": "Benutzer",
+    "logOut": "Abmelden",
+    "unknownUser": "Unbekannt"
+  },
+  "permissions": {
+    "OWNER": "Eigentümer:in",
+    "EDITOR": "Bearbeiter:in",
+    "READER": "Leser:in"
+  },
+  "visibility": {
+    "public": "Öffentlich",
+    "private": "Privat",
+    "discoverable": "Auffindbar"
+  },
+  "realtime": {
+    "connected": "Mit dem Echtzeit-Dienst verbunden!",
+    "disconnected": "Verbindung zum Echtzeit-Dienst verloren!"
+  }
+}

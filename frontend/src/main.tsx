@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
+import i18n from "@/i18n";
 import App from "./App.tsx";
 import { BrowserRouter } from "react-router-dom";
 import { loadConfig } from "@/config";
@@ -27,13 +28,13 @@ async function bootstrap() {
     createRoot(rootElement).render(
       <StrictMode>
         <ErrorPage
-          title="Backend unavailable"
-          description="Failed to load configuration. The system might be currently unavailable. Please try again later."
+          title={i18n.t("errors:backendUnavailable.title")}
+          description={i18n.t("errors:backendUnavailable.description")}
           icon={<CloudAlertIcon />}
           action={() => {
             globalThis.location.reload();
           }}
-          actionLabel="Refresh"
+          actionLabel={i18n.t("common:actions.refresh")}
           actionIcon={<RefreshCcwIcon />}
         />
       </StrictMode>,
