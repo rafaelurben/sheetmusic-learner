@@ -25,8 +25,10 @@ import {
   SelectValue,
 } from "@/shadcn/components/ui/select.tsx";
 import { useMainStore } from "@/zustand/mainStore.ts";
+import { extractRestError } from "@/i18n/errorTranslation.ts";
 import { SearchIcon } from "lucide-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 interface PermissionsPanelProps {
@@ -50,6 +52,7 @@ export default function PermissionsPanel({
   onUpdatePermission,
   onRemovePermission,
 }: Readonly<PermissionsPanelProps>) {
+  const { t } = useTranslation(["home", "common"]);
   const currentUserId = useMainStore((state) => state.currentUser?.id);
   const usersApi = useUsersApi();
 
@@ -69,7 +72,7 @@ export default function PermissionsPanel({
   const handleSearchByEmail = async () => {
     const trimmedEmail = email.trim();
     if (!trimmedEmail) {
-      toast.warning("Enter an email address first.");
+      toast.warning(t("home:permissions.enterEmailFirst"));
       return;
     }
 
@@ -78,17 +81,19 @@ export default function PermissionsPanel({
       const user = await usersApi.getUserByEmail({ email: trimmedEmail });
       setSearchResult(user);
       if (permissions.some((permission) => permission.user.id === user.id)) {
-        toast.info("User found but already has access.");
+        toast.info(t("home:permissions.userAlreadyHasAccess"));
       } else {
-        toast.success("User found.");
+        toast.success(t("home:permissions.userFound"));
       }
     } catch (error: unknown) {
       setSearchResult(null);
       if (error instanceof ResponseError && error.response.status === 404) {
-        toast.error("No user found with that email address.");
+        toast.error(t("home:permissions.userNotFound"));
       } else {
         console.error("Failed to search user by email:", error);
-        toast.error("Failed to search user.");
+        toast.error(
+          await extractRestError(error, "home:permissions.searchFailed"),
+        );
       }
     } finally {
       setIsSearching(false);
@@ -119,12 +124,14 @@ export default function PermissionsPanel({
 
       {isOwner && (
         <div className="space-y-3 rounded-md border p-3">
-          <div className="text-sm font-medium">Add member</div>
+          <div className="text-sm font-medium">
+            {t("home:permissions.addMember")}
+          </div>
           <div className="flex items-center gap-2">
             <Input
               type="email"
               value={email}
-              placeholder="name@example.com"
+              placeholder={t("home:permissions.emailPlaceholder")}
               onChange={(event) => {
                 setEmail(event.target.value);
               }}
@@ -144,7 +151,7 @@ export default function PermissionsPanel({
               }}
             >
               <SearchIcon className="mr-2 size-4" />
-              Search
+              {t("common:actions.search")}
             </Button>
           </div>
 
@@ -164,15 +171,19 @@ export default function PermissionsPanel({
                   }}
                 >
                   <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Select role" />
+                    <SelectValue
+                      placeholder={t("home:permissions.selectRole")}
+                    />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={PermissionType.Owner}>Owner</SelectItem>
+                    <SelectItem value={PermissionType.Owner}>
+                      {t("common:permissions.OWNER")}
+                    </SelectItem>
                     <SelectItem value={PermissionType.Editor}>
-                      Editor
+                      {t("common:permissions.EDITOR")}
                     </SelectItem>
                     <SelectItem value={PermissionType.Reader}>
-                      Reader
+                      {t("common:permissions.READER")}
                     </SelectItem>
                   </SelectContent>
                 </Select>
@@ -181,12 +192,12 @@ export default function PermissionsPanel({
                   disabled={selectedRole == null || searchedUserAlreadyAdded}
                   onClick={handleAddPermission}
                 >
-                  Confirm
+                  {t("common:actions.confirm")}
                 </Button>
               </div>
               {searchedUserAlreadyAdded && (
                 <div className="text-xs text-muted-foreground">
-                  This user already has a role on this {resourceLabel}.
+                  {t(`home:permissions.alreadyHasRole.${resourceLabel}`)}
                 </div>
               )}
             </div>

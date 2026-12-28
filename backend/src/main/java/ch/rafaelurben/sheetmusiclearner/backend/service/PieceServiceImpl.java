@@ -5,6 +5,7 @@ import static org.hibernate.Hibernate.initialize;
 
 import ch.rafaelurben.sheetmusiclearner.backend.api.dto.*;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.BadRequestException;
+import ch.rafaelurben.sheetmusiclearner.backend.exceptions.ErrorCode;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.InsufficientPermissionException;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.ObjectNotFoundException;
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.*;
@@ -62,7 +63,8 @@ public class PieceServiceImpl implements PieceService {
     }
 
     if (!roomUserRepository.existsByUserIdAndRoomPieceId(user.getId(), piece.getId())) {
-      throw new InsufficientPermissionException("You do not have permission to view this piece");
+      throw new InsufficientPermissionException(
+          ErrorCode.PIECE_VIEW_FORBIDDEN, "You do not have permission to view this piece");
     }
   }
 
@@ -85,17 +87,21 @@ public class PieceServiceImpl implements PieceService {
 
   private void validateScoreSheetTitle(final String sheetName) {
     if (sheetName == null || sheetName.isBlank()) {
-      throw new BadRequestException("Scoresheet title must not be blank");
+      throw new BadRequestException(
+          ErrorCode.SCORESHEET_TITLE_BLANK, "Scoresheet title must not be blank");
     }
   }
 
   private void validatePngFile(final MultipartFile file) {
     String contentType = file.getContentType();
     if (contentType == null || !contentType.equals(PNG_MEDIA_TYPE)) {
+      String filename = file.getOriginalFilename() != null ? file.getOriginalFilename() : "";
       throw new BadRequestException(
+          ErrorCode.SCORESHEET_FILE_NOT_PNG,
           String.format(
               "File '%s' is not a PNG image. Only PNG files are accepted.",
-              file.getOriginalFilename()));
+              file.getOriginalFilename()),
+          Map.of("filename", filename));
     }
   }
 
@@ -185,6 +191,7 @@ public class PieceServiceImpl implements PieceService {
           pieceId,
           e.getMessage());
       throw new BadRequestException(
+          ErrorCode.PIECE_DELETE_IN_USE,
           "Cannot delete piece because it is still used in at least one room.");
     }
 
@@ -341,7 +348,8 @@ public class PieceServiceImpl implements PieceService {
   public List<ScoreSheetDto> uploadScoreSheets(
       final User user, final UUID pieceId, final List<MultipartFile> files) {
     if (files == null || files.isEmpty()) {
-      throw new BadRequestException("At least one file must be provided");
+      throw new BadRequestException(
+          ErrorCode.SCORESHEET_NO_FILES, "At least one file must be provided");
     }
 
     final Piece piece = getPieceEntityById(pieceId);
@@ -353,7 +361,8 @@ public class PieceServiceImpl implements PieceService {
         files.stream().filter(file -> file != null && !file.isEmpty()).toList();
 
     if (nonEmptyFiles.isEmpty()) {
-      throw new BadRequestException("At least one non-empty file must be provided");
+      throw new BadRequestException(
+          ErrorCode.SCORESHEET_EMPTY_FILES, "At least one non-empty file must be provided");
     }
 
     // Validate all files are PNG before uploading any

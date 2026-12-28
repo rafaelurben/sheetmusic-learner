@@ -6,6 +6,7 @@ import type { SectionDto } from "@/api/generated/openapi";
 import { SquarePlusIcon } from "lucide-react";
 import type { DragEvent } from "react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import PieceSectionItem from "@/pages/piece/structure/PieceSectionItem.tsx";
 import {
   buildSectionPayloadFromForm,
@@ -31,6 +32,7 @@ export default function PieceSectionsTab({
   selectedSectionId = null,
   onSelectSection,
 }: Readonly<PieceSectionsTabProps>) {
+  const { t } = useTranslation("piece");
   const [isCreating, setIsCreating] = useState(false);
   const [draggedSectionId, setDraggedSectionId] = useState<string | null>(null);
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
@@ -55,7 +57,9 @@ export default function PieceSectionsTab({
 
   const createDefaultForm = (): SectionFormState => ({
     position: sortedSections.length,
-    name: `Line ${sortedSections.length + 1}`,
+    name: t("structure.sections.defaultName", {
+      number: sortedSections.length + 1,
+    }),
     startBar: nextStartBar,
     endBar: nextStartBar + 3,
     scoreSheetId: UNASSIGNED_SCORE_SHEET_VALUE,
@@ -107,7 +111,10 @@ export default function PieceSectionsTab({
       expectedVersion: structureVersion,
       commandType: "UPSERT_SECTION",
       position: section.position + 1,
-      name: `${section.name} copy`.slice(0, 25),
+      name: t("structure.sections.copyName", { name: section.name }).slice(
+        0,
+        25,
+      ),
       startBar: dupStart,
       endBar: dupStart + span - 1,
       scoreSheetId: section.scoreSheetId ?? null,
@@ -166,8 +173,7 @@ export default function PieceSectionsTab({
           <div className="space-y-2">
             {sortedSections.length === 0 && !isCreating && (
               <p className="text-sm text-muted-foreground">
-                No sections yet. Add your first section to define bars and score
-                highlights.
+                {t("structure.sections.empty")}
               </p>
             )}
 
@@ -243,7 +249,7 @@ export default function PieceSectionsTab({
             onClick={handleStartCreate}
           >
             <SquarePlusIcon className="size-4" />
-            Add section
+            {t("structure.sections.add")}
           </Button>
         </div>
       )}

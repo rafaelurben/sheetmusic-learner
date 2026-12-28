@@ -2,6 +2,7 @@
  * (C) 2026. - Rafael Urben
  */
 import { type SubmitEvent, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { Button } from "@/shadcn/components/ui/button";
 import {
   Dialog,
@@ -15,6 +16,7 @@ import VisibilityControls from "@/components/permissions/VisibilityControls.tsx"
 import { usePiecesApi } from "@/api/useAuthenticatedApiClient.ts";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { extractRestError } from "@/i18n/errorTranslation.ts";
 import { PieceMetadataFields } from "@/components/dialogs/PieceMetadataFields.tsx";
 import {
   hasPieceMetadataErrors,
@@ -46,6 +48,7 @@ export function CreatePieceDialog({
   open,
   onOpenChange,
 }: Readonly<CreatePieceDialogProps>) {
+  const { t } = useTranslation(["home", "common"]);
   const navigate = useNavigate();
   const piecesApi = usePiecesApi();
 
@@ -102,10 +105,12 @@ export function CreatePieceDialog({
 
       handleOpenChange(false);
       void navigate(`/pieces/${newPiece.id}`);
-      toast.success("Successfully created new piece!");
+      toast.success(t("home:dialogs.createPiece.success"));
     } catch (error) {
       console.error("Failed to create piece:", error);
-      toast.error("Failed to create piece!");
+      toast.error(
+        await extractRestError(error, "home:dialogs.createPiece.error"),
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -119,13 +124,19 @@ export function CreatePieceDialog({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Create Piece</DialogTitle>
+          <DialogTitle>{t("home:dialogs.createPiece.title")}</DialogTitle>
           <DialogDescription>
-            Fields marked with{" "}
-            <span className="text-destructive" aria-hidden="true">
-              *
-            </span>{" "}
-            are required.
+            <Trans
+              i18nKey="dialogs.requiredFieldsHint"
+              ns="home"
+              components={{
+                asterisk: (
+                  <span className="text-destructive" aria-hidden="true">
+                    *
+                  </span>
+                ),
+              }}
+            />
           </DialogDescription>
         </DialogHeader>
         <form
@@ -168,10 +179,12 @@ export function CreatePieceDialog({
               onClick={handleCancel}
               disabled={isSubmitting}
             >
-              Cancel
+              {t("common:actions.cancel")}
             </Button>
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? "Creating..." : "Create"}
+              {isSubmitting
+                ? t("common:actions.creating")
+                : t("common:actions.create")}
             </Button>
           </DialogFooter>
         </form>

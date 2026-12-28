@@ -1,0 +1,48 @@
+{
+  "unknownRoom": "Unbekannter Raum",
+  "header": {
+    "title": "Raum: {{title}}",
+    "permissions": "Berechtigungen"
+  },
+  "deleteConfirm": {
+    "title": "Diesen Raum löschen?"
+  },
+  "emptyPiece": "Für diesen Raum ist kein Stück geladen.",
+  "permissionsSheet": {
+    "title": "Berechtigungen"
+  },
+  "notFound": {
+    "title": "Raum nicht gefunden",
+    "description": "Dieser Raum wurde nicht gefunden."
+  },
+  "errors": {
+    "loadFailed": "Raum konnte nicht geladen werden.",
+    "loadPieceFailed": "Das Stück für diesen Raum konnte nicht geladen werden."
+  },
+  "toasts": {
+    "deleted": "Raum gelöscht.",
+    "deleteFailed": "Raum konnte nicht gelöscht werden.",
+    "visibilityUpdateFailed": "Sichtbarkeitsänderung konnte nicht gesendet werden.",
+    "permissionAddSent": "Anfrage zum Hinzufügen der Berechtigung gesendet.",
+    "permissionAddFailed": "Anfrage zum Hinzufügen der Berechtigung konnte nicht gesendet werden.",
+    "permissionUpdateSent": "Anfrage zur Änderung der Berechtigung gesendet.",
+    "permissionUpdateFailed": "Anfrage zur Änderung der Berechtigung konnte nicht gesendet werden.",
+    "permissionRemoveSent": "Anfrage zum Entfernen der Berechtigung gesendet.",
+    "permissionRemoveFailed": "Anfrage zum Entfernen der Berechtigung konnte nicht gesendet werden."
+  },
+  "events": {
+    "newChatMessage": "Neue Chat-Nachricht!",
+    "anonymousUser": "Jemand",
+    "userJoined": "{{name}} ist dem Raum beigetreten.",
+    "userLeft": "{{name}} hat den Raum verlassen.",
+    "roomDeleted": "Der Raum, in dem du warst, wurde gelöscht.",
+    "pieceDeleted": "Das in diesem Raum angezeigte Stück wurde gelöscht."
+  },
+  "chat": {
+    "title": "Chat",
+    "toggle": "Chat umschalten",
+    "empty": "Starte den Chat, indem du eine Nachricht sendest. Der Chatverlauf wird nur gespeichert, solange du in diesem Raum bleibst.",
+    "placeholder": "Nachricht eingeben...",
+    "send": "Nachricht senden"
+  }
+}

@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from "@/shadcn/components/ui/dialog.tsx";
 import type SectionCoordinates from "@/interfaces/SectionCoordinates.ts";
+import { useTranslation } from "react-i18next";
 
 interface PieceScoreSheetItemProps {
   scoreSheet: ScoreSheetDto;
@@ -44,6 +45,8 @@ export default function PieceScoreSheetItem({
   onRename,
   onDelete,
 }: Readonly<PieceScoreSheetItemProps>) {
+  const { t } = useTranslation("piece");
+
   return (
     <div className="space-y-2 rounded-md shadow-sm border-2 p-3 bg-card text-card-foreground flex flex-col">
       <div className="flex justify-center max-h-72">
@@ -74,7 +77,7 @@ export default function PieceScoreSheetItem({
               </Button>
               <DeleteButton
                 variant="ghost"
-                title="Delete this score sheet?"
+                title={t("scoreSheets.deleteConfirm")}
                 action={() => {
                   onDelete(scoreSheet.id);
                 }}
@@ -101,7 +104,9 @@ export default function PieceScoreSheetItem({
         <Dialog open={true} onOpenChange={onPreviewClose}>
           <DialogContent className="flex h-screen w-screen flex-col overflow-scroll p-4 max-w-[unset] sm:max-w-[unset]">
             <DialogHeader>
-              <DialogTitle>Score sheet: {scoreSheet.title}</DialogTitle>
+              <DialogTitle>
+                {t("scoreSheets.previewTitle", { title: scoreSheet.title })}
+              </DialogTitle>
             </DialogHeader>
             <div className="flex flex-1 justify-center min-h-0">
               <ScoreSheetWithOverlayEditor

@@ -3,6 +3,7 @@ package ch.rafaelurben.sheetmusiclearner.backend.service;
 
 import ch.rafaelurben.sheetmusiclearner.backend.api.dto.PermissionType;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.BadRequestException;
+import ch.rafaelurben.sheetmusiclearner.backend.exceptions.ErrorCode;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.InsufficientPermissionException;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.ObjectNotFoundException;
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.EventDto;
@@ -89,7 +90,8 @@ public class PermissionServiceImpl implements PermissionService {
     ensurePermission(target, actor, EnumSet.of(PermissionType.OWNER));
 
     if (actor.getId().equals(targetUserId)) {
-      throw new BadRequestException("You cannot modify your own permission");
+      throw new BadRequestException(
+          ErrorCode.PERMISSION_SELF_MODIFY, "You cannot modify your own permission");
     }
   }
 
@@ -105,7 +107,9 @@ public class PermissionServiceImpl implements PermissionService {
 
     if (countOwners(target) <= 1) {
       throw new BadRequestException(
-          capitalizedResourceName(target) + " must always have at least one owner");
+          ErrorCode.PERMISSION_LAST_OWNER,
+          capitalizedResourceName(target) + " must always have at least one owner",
+          Map.of("resource", resourceName(target)));
     }
   }
 
@@ -118,7 +122,9 @@ public class PermissionServiceImpl implements PermissionService {
       throw new BadRequestException("isDiscoverable must be provided");
     }
     if (isDiscoverable && !isPublic) {
-      throw new BadRequestException("A resource cannot be discoverable without being public");
+      throw new BadRequestException(
+          ErrorCode.VISIBILITY_DISCOVERABLE_REQUIRES_PUBLIC,
+          "A resource cannot be discoverable without being public");
     }
   }
 
@@ -152,8 +158,10 @@ public class PermissionServiceImpl implements PermissionService {
   @Override
   public void ensureReadable(final Permissible<?> target, final User user) {
     if (!isDirectlyReadable(target, user)) {
+      ErrorCode code =
+          target instanceof Piece ? ErrorCode.PIECE_VIEW_FORBIDDEN : ErrorCode.ROOM_VIEW_FORBIDDEN;
       throw new InsufficientPermissionException(
-          "You do not have permission to view this " + resourceName(target));
+          code, "You do not have permission to view this " + resourceName(target));
     }
   }
 
@@ -161,8 +169,12 @@ public class PermissionServiceImpl implements PermissionService {
   public void ensurePermission(
       final Permissible<?> target, final User user, final Set<PermissionType> allowedPermissions) {
     if (!hasPermission(target, user, allowedPermissions)) {
+      ErrorCode code =
+          target instanceof Piece
+              ? ErrorCode.PIECE_MODIFY_FORBIDDEN
+              : ErrorCode.ROOM_MODIFY_FORBIDDEN;
       throw new InsufficientPermissionException(
-          "You do not have permission to modify this " + resourceName(target));
+          code, "You do not have permission to modify this " + resourceName(target));
     }
   }
 
@@ -225,7 +237,10 @@ public class PermissionServiceImpl implements PermissionService {
 
     User targetUser = getUserEntityById(addRequestDto.userId());
     if (hasAnyPermission(target, targetUser)) {
-      throw new BadRequestException("User already has permission for this " + resourceName(target));
+      throw new BadRequestException(
+          ErrorCode.PERMISSION_ALREADY_EXISTS,
+          "User already has permission for this " + resourceName(target),
+          Map.of("resource", resourceName(target)));
     }
 
     P permission = target.createPermission(targetUser, addRequestDto.permissionType());

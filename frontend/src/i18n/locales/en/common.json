@@ -1,0 +1,62 @@
+{
+  "appName": "sheetmusic-learner",
+  "byAuthor": "by @rafaelurben",
+  "language": {
+    "label": "Language",
+    "system": "System ({{detected}})",
+    "en": "English",
+    "de": "Deutsch"
+  },
+  "actions": {
+    "save": "Save",
+    "saving": "Saving...",
+    "cancel": "Cancel",
+    "close": "Close",
+    "create": "Create",
+    "creating": "Creating...",
+    "edit": "Edit",
+    "delete": "Delete",
+    "deleting": "Deleting...",
+    "remove": "Remove",
+    "add": "Add",
+    "confirm": "Confirm",
+    "refresh": "Refresh",
+    "retry": "Retry",
+    "back": "Back",
+    "more": "More",
+    "open": "Open",
+    "upload": "Upload",
+    "uploading": "Uploading...",
+    "restore": "Restore",
+    "restoring": "Restoring...",
+    "revert": "Revert",
+    "reverting": "Reverting...",
+    "reset": "Reset",
+    "clear": "Clear",
+    "search": "Search"
+  },
+  "navigation": {
+    "home": "Home",
+    "pieces": "Pieces",
+    "rooms": "Rooms",
+    "administration": "Administration",
+    "admin": "Admin",
+    "users": "Users",
+    "logOut": "Log out",
+    "unknownUser": "Unknown"
+  },
+  "permissions": {
+    "OWNER": "Owner",
+    "EDITOR": "Editor",
+    "READER": "Reader"
+  },
+  "visibility": {
+    "public": "Public",
+    "private": "Private",
+    "discoverable": "Discoverable"
+  },
+  "realtime": {
+    "connected": "Connected to realtime service!",
+    "disconnected": "Connection to realtime service lost!"
+  }
+}

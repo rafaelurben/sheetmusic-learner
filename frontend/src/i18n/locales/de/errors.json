@@ -1,0 +1,63 @@
+{
+  "genericTitle": "Fehler",
+  "unknown": "Ein unerwarteter Fehler ist aufgetreten.",
+  "backendUnavailable": {
+    "title": "Backend nicht erreichbar",
+    "description": "Die Konfiguration konnte nicht geladen werden. Das System ist möglicherweise vorübergehend nicht verfügbar. Bitte versuche es später erneut."
+  },
+  "syncFailed": {
+    "title": "Verbindung fehlgeschlagen",
+    "description": "Dein Konto konnte nicht mit dem Server synchronisiert werden. Bitte versuche es erneut."
+  },
+  "notFound": {
+    "title": "Seite nicht gefunden",
+    "description": "Die gesuchte Seite existiert nicht oder wurde verschoben.",
+    "goHome": "Zur Startseite"
+  },
+  "forbidden": {
+    "title": "Zugriff verweigert",
+    "description": "Du hast keine Berechtigung, diese Seite anzusehen.",
+    "goHome": "Zur Startseite"
+  },
+  "resources": {
+    "piece": "Stück",
+    "room": "Raum"
+  },
+  "http": {
+    "400": "Die Anfrage konnte nicht verarbeitet werden.",
+    "403": "Du hast keine Berechtigung für diese Aktion.",
+    "404": "Die angeforderte Ressource wurde nicht gefunden.",
+    "413": "Die hochgeladenen Dateien sind zu gross.",
+    "500": "Ein interner Serverfehler ist aufgetreten."
+  },
+  "backendTitles": {
+    "BAD_REQUEST": "Ungültige Anfrage",
+    "VALIDATION_ERROR": "Validierungsfehler",
+    "INSUFFICIENT_PERMISSION": "Fehlende Berechtigung",
+    "OBJECT_NOT_FOUND": "Nicht gefunden",
+    "USER_NOT_INITIALIZED": "Benutzer nicht initialisiert",
+    "NOT_IMPLEMENTED": "Nicht implementiert",
+    "CONFLICT_OPTIMISTIC_LOCK": "Konflikt",
+    "INTERNAL_SERVER_ERROR": "Interner Serverfehler"
+  },
+  "backend": {
+    "CONFLICT_OPTIMISTIC_LOCK": "Die Ressource wurde gleichzeitig geändert. Bitte versuche es erneut.",
+    "PIECE_VIEW_FORBIDDEN": "Du hast keine Berechtigung, dieses Stück anzusehen.",
+    "PIECE_MODIFY_FORBIDDEN": "Du hast keine Berechtigung, dieses Stück zu bearbeiten.",
+    "ROOM_VIEW_FORBIDDEN": "Du hast keine Berechtigung, diesen Raum anzusehen.",
+    "ROOM_MODIFY_FORBIDDEN": "Du hast keine Berechtigung, diesen Raum zu bearbeiten.",
+    "PERMISSION_SELF_MODIFY": "Du kannst deine eigene Berechtigung nicht ändern.",
+    "PERMISSION_LAST_OWNER": "Dieses {{resource}} muss immer mindestens eine:n Eigentümer:in haben.",
+    "PERMISSION_ALREADY_EXISTS": "Diese Person hat bereits eine Berechtigung für dieses {{resource}}.",
+    "VISIBILITY_DISCOVERABLE_REQUIRES_PUBLIC": "Eine Ressource kann nur auffindbar sein, wenn sie auch öffentlich ist.",
+    "PIECE_DELETE_IN_USE": "Das Stück kann nicht gelöscht werden, da es noch in mindestens einem Raum verwendet wird.",
+    "PIECE_ALREADY_EXISTS_RESTORE": "Das Stück existiert bereits und kann nicht wiederhergestellt werden.",
+    "ROOM_ALREADY_EXISTS_RESTORE": "Der Raum existiert bereits und kann nicht wiederhergestellt werden.",
+    "SCORESHEET_TITLE_BLANK": "Der Titel des Notenblatts darf nicht leer sein.",
+    "SCORESHEET_FILE_NOT_PNG": "Die Datei „{{filename}}“ ist kein PNG-Bild. Es werden nur PNG-Dateien akzeptiert.",
+    "SCORESHEET_NO_FILES": "Es muss mindestens eine Datei ausgewählt werden.",
+    "SCORESHEET_EMPTY_FILES": "Es muss mindestens eine nicht-leere Datei ausgewählt werden.",
+    "PLAYBACK_CONFIG_REQUIRES_PAUSED": "Die Wiedergabe-Einstellungen können nur im pausierten Zustand geändert werden.",
+    "EMAIL_BLANK": "Die E-Mail-Adresse darf nicht leer sein."
+  }
+}

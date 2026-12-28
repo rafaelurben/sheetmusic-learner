@@ -2,9 +2,11 @@
  * (C) 2026. - Rafael Urben
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { RefreshCcwIcon, SearchIcon, UsersIcon } from "lucide-react";
 import { type UserDto } from "@/api/generated/openapi";
 import { useAdminApi } from "@/api/useAuthenticatedApiClient.ts";
+import { extractRestError } from "@/i18n/errorTranslation.ts";
 import { matchesSearch } from "@/pages/overview/overviewUtils.ts";
 import {
   Avatar,
@@ -42,7 +44,8 @@ function getUserInitials(user: UserDto): string {
 }
 
 export default function AdminUsersPage() {
-  usePageTitle("Admin - Users");
+  const { t } = useTranslation(["admin", "common"]);
+  usePageTitle(t("users.pageTitle"));
 
   const adminApi = useAdminApi();
   const [users, setUsers] = useState<UserDto[]>([]);
@@ -63,7 +66,13 @@ export default function AdminUsersPage() {
       .catch((error: unknown) => {
         console.error("Failed to fetch users:", error);
         if (!cancelled) {
-          toast.error("Failed to load users.");
+          void extractRestError(error, "admin:users.toast.loadError").then(
+            (message) => {
+              if (!cancelled) {
+                toast.error(message);
+              }
+            },
+          );
         }
       })
       .finally(() => {
@@ -104,12 +113,10 @@ export default function AdminUsersPage() {
         <div>
           <CardTitle className="flex items-center gap-2">
             <UsersIcon className="size-5" />
-            <span>All Users</span>
+            <span>{t("users.title")}</span>
             <Badge variant="secondary">{filteredUsers.length}</Badge>
           </CardTitle>
-          <CardDescription>
-            Every user account synchronized with the backend.
-          </CardDescription>
+          <CardDescription>{t("users.description")}</CardDescription>
         </div>
         <Button
           variant="outline"
@@ -118,7 +125,7 @@ export default function AdminUsersPage() {
           disabled={isLoading}
         >
           <RefreshCcwIcon className="size-4" />
-          Refresh
+          {t("common:actions.refresh")}
         </Button>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -130,8 +137,8 @@ export default function AdminUsersPage() {
             onChange={(event) => {
               setSearchTerm(event.target.value);
             }}
-            placeholder="Search users by name, email, or ID..."
-            aria-label="Search users"
+            placeholder={t("users.searchPlaceholder")}
+            aria-label={t("users.searchAriaLabel")}
             className="pl-9"
           />
         </div>
@@ -142,16 +149,16 @@ export default function AdminUsersPage() {
           </div>
         ) : filteredUsers.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted-foreground">
-            No users found.
+            {t("users.empty")}
           </p>
         ) : (
           <div className="overflow-x-auto rounded-md border">
             <table className="w-full text-sm">
               <thead className="border-b bg-muted/50 text-left text-xs font-medium text-muted-foreground">
                 <tr>
-                  <th className="px-4 py-3">User</th>
-                  <th className="px-4 py-3">Email</th>
-                  <th className="px-4 py-3">ID</th>
+                  <th className="px-4 py-3">{t("users.columns.user")}</th>
+                  <th className="px-4 py-3">{t("users.columns.email")}</th>
+                  <th className="px-4 py-3">{t("columns.id")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y">

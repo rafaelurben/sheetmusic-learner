@@ -1,5 +1,6 @@
 import { useAuth } from "react-oidc-context";
 import { useLocation } from "react-router-dom";
+import { Trans, useTranslation } from "react-i18next";
 import {
   Card,
   CardContent,
@@ -21,6 +22,7 @@ import {
 } from "lucide-react";
 import { startLogin } from "@/service/authUtils.ts";
 import { getConfig } from "@/config";
+import { LanguageSwitcherButton } from "@/components/i18n/LanguageSwitcher.tsx";
 
 const GITHUB_REPO_URL = "https://github.com/rafaelurben/sheetmusic-learner";
 const GITHUB_RELEASES_URL =
@@ -30,6 +32,7 @@ const IMPRESSUM_URL = "https://www.rafaelurben.ch/impressum";
 export default function AppUnauthenticated() {
   const auth = useAuth();
   const location = useLocation();
+  const { t } = useTranslation(["auth", "common"]);
   const backendVersion = getConfig()?.backendVersion;
 
   const isDeepLink = location.pathname !== "/";
@@ -37,39 +40,39 @@ export default function AppUnauthenticated() {
   return (
     <div className="bg-background flex min-h-svh w-full flex-col items-center justify-center p-6 md:p-10">
       <div className="flex w-full max-w-3xl flex-col gap-6">
-        <header className="flex items-center gap-3">
-          <div className="bg-primary text-primary-foreground flex aspect-square size-10 items-center justify-center rounded-lg">
-            <Music2Icon className="size-5" />
+        <header className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="bg-primary text-primary-foreground flex aspect-square size-10 items-center justify-center rounded-lg">
+              <Music2Icon className="size-5" />
+            </div>
+            <div className="flex flex-col leading-tight">
+              <h1 className="text-xl font-semibold tracking-tight">
+                {t("common:appName")}
+              </h1>
+              <span className="text-sm text-muted-foreground">
+                {t("common:byAuthor")}
+              </span>
+            </div>
           </div>
-          <div className="flex flex-col leading-tight">
-            <h1 className="text-xl font-semibold tracking-tight">
-              sheetmusic-learner
-            </h1>
-            <span className="text-sm text-muted-foreground">
-              by @rafaelurben
-            </span>
-          </div>
+          <LanguageSwitcherButton />
         </header>
 
         <Card>
           <CardHeader>
-            <CardTitle>
-              Collaboratively learn and practice sheet music
-            </CardTitle>
-            <CardDescription>
-              An open-source web application for organizing score sheets,
-              practicing together in real-time rooms, and keeping track of
-              pieces and versions.
-            </CardDescription>
+            <CardTitle>{t("auth:hero.title")}</CardTitle>
+            <CardDescription>{t("auth:hero.description")}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             {isDeepLink && (
               <p className="rounded-md border bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
-                Please sign in to open{" "}
-                <span className="font-mono text-foreground">
-                  {location.pathname}
-                </span>
-                . You will be redirected back automatically.
+                <Trans
+                  ns="auth"
+                  i18nKey="deepLinkNotice"
+                  values={{ path: location.pathname }}
+                  components={{
+                    path: <span className="font-mono text-foreground" />,
+                  }}
+                />
               </p>
             )}
 
@@ -82,7 +85,7 @@ export default function AppUnauthenticated() {
                 }
               >
                 <LogInIcon />
-                Sign in
+                {t("auth:signIn")}
               </Button>
               <Button variant="outline" asChild>
                 <a
@@ -90,7 +93,7 @@ export default function AppUnauthenticated() {
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  GitHub
+                  {t("auth:links.github")}
                   <ExternalLinkIcon className="size-3.5" />
                 </a>
               </Button>
@@ -101,14 +104,17 @@ export default function AppUnauthenticated() {
                   rel="noopener noreferrer"
                 >
                   <HistoryIcon className="size-4" />
-                  Changelog
+                  {t("auth:links.changelog")}
                 </a>
               </Button>
             </div>
 
             {auth.error && (
               <FieldError>
-                Sign-in error: {auth.error.source} — {auth.error.message}
+                {t("auth:signInError", {
+                  source: auth.error.source,
+                  message: auth.error.message,
+                })}
               </FieldError>
             )}
           </CardContent>
@@ -119,12 +125,11 @@ export default function AppUnauthenticated() {
             <CardHeader className="pb-2">
               <CardTitle className="flex items-center gap-2 text-base">
                 <FileMusicIcon className="size-4 text-muted-foreground" />
-                Score sheets
+                {t("auth:features.scores.title")}
               </CardTitle>
             </CardHeader>
             <CardContent className="text-sm text-muted-foreground">
-              Upload score sheets, mark sections with tempo and repeats, and
-              browse revision history.
+              {t("auth:features.scores.description")}
             </CardContent>
           </Card>
 
@@ -132,12 +137,11 @@ export default function AppUnauthenticated() {
             <CardHeader className="pb-2">
               <CardTitle className="flex items-center gap-2 text-base">
                 <UsersIcon className="size-4 text-muted-foreground" />
-                Practice rooms
+                {t("auth:features.rooms.title")}
               </CardTitle>
             </CardHeader>
             <CardContent className="text-sm text-muted-foreground">
-              Practice together with synchronized playback, metronome timing,
-              and live room chat.
+              {t("auth:features.rooms.description")}
             </CardContent>
           </Card>
 
@@ -145,12 +149,11 @@ export default function AppUnauthenticated() {
             <CardHeader className="pb-2">
               <CardTitle className="flex items-center gap-2 text-base">
                 <Share2Icon className="size-4 text-muted-foreground" />
-                Sharing
+                {t("auth:features.sharing.title")}
               </CardTitle>
             </CardHeader>
             <CardContent className="text-sm text-muted-foreground">
-              Keep pieces private, share by link, or collaborate with granular
-              reader and editor permissions.
+              {t("auth:features.sharing.description")}
             </CardContent>
           </Card>
         </div>
@@ -165,7 +168,7 @@ export default function AppUnauthenticated() {
               rel="noopener noreferrer"
               className="hover:text-foreground transition-colors"
             >
-              Source on GitHub
+              {t("auth:links.sourceOnGithub")}
             </a>
             <a
               href={GITHUB_RELEASES_URL}
@@ -173,7 +176,7 @@ export default function AppUnauthenticated() {
               rel="noopener noreferrer"
               className="hover:text-foreground transition-colors"
             >
-              Releases &amp; Changelog
+              {t("auth:links.releasesAndChangelog")}
             </a>
             <a
               href={IMPRESSUM_URL}
@@ -181,12 +184,18 @@ export default function AppUnauthenticated() {
               rel="noopener noreferrer"
               className="hover:text-foreground transition-colors"
             >
-              Impressum
+              {t("auth:links.impressum")}
             </a>
           </div>
           <div className="flex items-center gap-2">
-            <span>Frontend {__APP_VERSION__}</span>
-            {backendVersion && <span>· Backend {backendVersion}</span>}
+            <span>
+              {t("auth:versions.frontend", { version: __APP_VERSION__ })}
+            </span>
+            {backendVersion && (
+              <span>
+                {t("auth:versions.backend", { version: backendVersion })}
+              </span>
+            )}
           </div>
         </footer>
       </div>

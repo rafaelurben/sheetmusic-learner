@@ -290,13 +290,16 @@ This is a special topic that is only subscribed to by a single user. It is used 
 relevant for a specific user, such as error messages or notifications about actions that the user performed. [1]
 
 - `type`: `error`
-    - Description: An error occurred while processing a message sent by the user. The payload contains details about the
-      error.
+    - Description: An error occurred while processing a message sent by the user. The payload contains a machine-readable
+      `code` (plus optional `params`) for frontend i18n lookup, along with `error` and `message` as human-readable
+      fallbacks.
     - Payload:
       ```json5
       {
-        "error": "machine-readable-error-type",
-        "message": "Human-readable error message",
+        "error": "Human-readable error title (fallback)",
+        "code": "MACHINE_READABLE_ERROR_CODE",
+        "message": "Human-readable error message (fallback)",
+        "params": {},
       }
       ```
 - `type`: `piece-user-permission-updated`

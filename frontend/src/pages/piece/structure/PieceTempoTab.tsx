@@ -2,6 +2,7 @@
  * (C) 2026. - Rafael Urben
  */
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type {
   PieceStructureDto,
   TempoCurve,
@@ -37,14 +38,6 @@ interface PieceTempoTabProps {
   onSelectTempo?: (id: string) => void;
 }
 
-const CURVE_LABELS: Record<TempoCurve, string> = {
-  LINEAR: "Linear",
-  EASE_IN: "Ease In",
-  EASE_OUT: "Ease Out",
-  EASE_IN_OUT: "S-Curve",
-  EXPONENTIAL: "Exponential",
-};
-
 export default function PieceTempoTab({
   pieceId,
   structure,
@@ -52,6 +45,7 @@ export default function PieceTempoTab({
   selectedTempoId = null,
   onSelectTempo,
 }: Readonly<PieceTempoTabProps>) {
+  const { t } = useTranslation("piece");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const [eventType, setEventType] = useState<TempoEventType>("SET");
@@ -109,7 +103,7 @@ export default function PieceTempoTab({
       setPreviewingId(event.id);
     } catch (err) {
       console.error("Failed to preview tempo ramp", err);
-      toast.error("Unable to play audio preview.");
+      toast.error(t("structure.tempo.previewAudioError"));
     }
   };
 
@@ -150,7 +144,7 @@ export default function PieceTempoTab({
 
   const handleSave = () => {
     if (!startBar || !startBeat || !targetBpm || targetBpm <= 0) {
-      toast.error("Start bar, start beat, and target BPM (> 0) are required.");
+      toast.error(t("structure.tempo.validationRequired"));
       return;
     }
 
@@ -169,7 +163,7 @@ export default function PieceTempoTab({
       });
     } else {
       if (!endBar || !endBeat) {
-        toast.error("End bar and end beat are required for a tempo ramp.");
+        toast.error(t("structure.tempo.validationRampEnd"));
         return;
       }
       stompPublishingService.pieceStructureCommand(pieceId, {
@@ -206,7 +200,7 @@ export default function PieceTempoTab({
                 setEventType("SET");
               }}
             >
-              Step change
+              {t("structure.tempo.stepChange")}
             </Button>
             <Button
               type="button"
@@ -216,14 +210,16 @@ export default function PieceTempoTab({
                 setEventType("RAMP");
               }}
             >
-              Accel. / Rit.
+              {t("structure.tempo.ramp")}
             </Button>
           </div>
         )}
 
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <Label className="text-xs text-muted-foreground">Start bar</Label>
+            <Label className="text-xs text-muted-foreground">
+              {t("structure.tempo.startBar")}
+            </Label>
             <Input
               className="mt-1"
               type="number"
@@ -237,7 +233,9 @@ export default function PieceTempoTab({
             />
           </div>
           <div>
-            <Label className="text-xs text-muted-foreground">Start beat</Label>
+            <Label className="text-xs text-muted-foreground">
+              {t("structure.tempo.startBeat")}
+            </Label>
             <Input
               className="mt-1"
               type="number"
@@ -255,7 +253,9 @@ export default function PieceTempoTab({
         {eventType === "RAMP" && (
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <Label className="text-xs text-muted-foreground">End bar</Label>
+              <Label className="text-xs text-muted-foreground">
+                {t("structure.tempo.endBar")}
+              </Label>
               <Input
                 className="mt-1"
                 type="number"
@@ -268,7 +268,9 @@ export default function PieceTempoTab({
               />
             </div>
             <div>
-              <Label className="text-xs text-muted-foreground">End beat</Label>
+              <Label className="text-xs text-muted-foreground">
+                {t("structure.tempo.endBeat")}
+              </Label>
               <Input
                 className="mt-1"
                 type="number"
@@ -287,13 +289,13 @@ export default function PieceTempoTab({
           {eventType === "RAMP" && (
             <div>
               <Label className="text-xs text-muted-foreground">
-                Start BPM (auto)
+                {t("structure.tempo.startBpmAuto")}
               </Label>
               <Input
                 className="mt-1"
                 type="number"
                 min={1}
-                placeholder="Inherit"
+                placeholder={t("structure.tempo.inheritPlaceholder")}
                 value={startBpm ?? ""}
                 onChange={(e) => {
                   setStartBpm(parseNullableNumberFromInput(e.target.value));
@@ -303,7 +305,9 @@ export default function PieceTempoTab({
           )}
           <div className={eventType === "SET" ? "col-span-2" : ""}>
             <Label className="text-xs text-muted-foreground">
-              {eventType === "RAMP" ? "Target BPM" : "BPM"}
+              {eventType === "RAMP"
+                ? t("structure.tempo.targetBpm")
+                : t("structure.tempo.bpm")}
             </Label>
             <Input
               className="mt-1"
@@ -320,7 +324,7 @@ export default function PieceTempoTab({
         {eventType === "RAMP" && (
           <div className="space-y-1">
             <Label className="text-xs text-muted-foreground">
-              Acceleration curve
+              {t("structure.tempo.accelerationCurve")}
             </Label>
             <TempoCurvePicker value={curve} onChange={setCurve} />
           </div>
@@ -328,15 +332,15 @@ export default function PieceTempoTab({
 
         <div>
           <Label className="text-xs text-muted-foreground">
-            Label (optional)
+            {t("structure.tempo.labelOptional")}
           </Label>
           <Input
             className="mt-1"
             maxLength={40}
             placeholder={
               eventType === "RAMP"
-                ? "e.g. accel., rit."
-                : "e.g. Allegro, a tempo"
+                ? t("structure.tempo.rampLabelPlaceholder")
+                : t("structure.tempo.setLabelPlaceholder")
             }
             value={label}
             onChange={(e) => {
@@ -362,14 +366,14 @@ export default function PieceTempoTab({
     <div className="space-y-2">
       {structure.tempoEvents.length === 0 && !isAdding && (
         <p className="text-sm text-muted-foreground">
-          No tempo defined yet. Add a section or initial tempo to get started.
+          {t("structure.tempo.empty")}
         </p>
       )}
 
       {structure.tempoEvents.map((event) =>
         editingId === event.id ? (
           <div key={event.id}>
-            {renderForm("Save tempo", isInitialTempo(event))}
+            {renderForm(t("structure.tempo.saveTempo"), isInitialTempo(event))}
           </div>
         ) : (
           <Card
@@ -386,12 +390,12 @@ export default function PieceTempoTab({
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <span className="text-sm font-medium">
                     {event.type === "RAMP"
-                      ? `${event.startBpm ? `${event.startBpm} → ` : "→ "}${event.targetBpm} BPM`
-                      : `${event.targetBpm} BPM`}
+                      ? `${event.startBpm ? `${event.startBpm} → ` : "→ "}${event.targetBpm} ${t("structure.tempo.bpm")}`
+                      : `${event.targetBpm} ${t("structure.tempo.bpm")}`}
                   </span>
                   {event.type === "RAMP" && event.curve && (
                     <Badge variant="secondary" className="text-[10px]">
-                      {CURVE_LABELS[event.curve]}
+                      {t(`structure.tempo.curveLabels.${event.curve}`)}
                     </Badge>
                   )}
                   {event.label && (
@@ -402,10 +406,18 @@ export default function PieceTempoTab({
                 </div>
                 <div className="text-xs text-muted-foreground">
                   {event.type === "RAMP"
-                    ? `Bar ${event.startBar}:${event.startBeat} → Bar ${event.endBar ?? event.startBar}:${event.endBeat ?? event.startBeat}`
+                    ? t("structure.tempo.rampRange", {
+                        startBar: event.startBar,
+                        startBeat: event.startBeat,
+                        endBar: event.endBar ?? event.startBar,
+                        endBeat: event.endBeat ?? event.startBeat,
+                      })
                     : isInitialTempo(event)
-                      ? "Initial tempo (Bar 1:1)"
-                      : `From Bar ${event.startBar}:${event.startBeat}`}
+                      ? t("structure.tempo.initialTempo")
+                      : t("structure.tempo.fromBarBeat", {
+                          bar: event.startBar,
+                          beat: event.startBeat,
+                        })}
                 </div>
               </div>
 
@@ -416,10 +428,10 @@ export default function PieceTempoTab({
                     variant="ghost"
                     aria-label={
                       previewingId === event.id
-                        ? "Stop ramp preview"
-                        : "Preview tempo ramp"
+                        ? t("structure.tempo.stopRampPreviewAriaLabel")
+                        : t("structure.tempo.previewRampAriaLabel")
                     }
-                    title="Preview ramp audio"
+                    title={t("structure.tempo.previewRampTitle")}
                     onClick={() => {
                       void handleTogglePreview(event);
                     }}
@@ -436,7 +448,9 @@ export default function PieceTempoTab({
                     <Button
                       size="icon-sm"
                       variant="ghost"
-                      aria-label={`Edit tempo at bar ${event.startBar}`}
+                      aria-label={t("structure.tempo.editAriaLabel", {
+                        bar: event.startBar,
+                      })}
                       onClick={() => {
                         startEdit(event);
                       }}
@@ -447,7 +461,9 @@ export default function PieceTempoTab({
                       <Button
                         size="icon-sm"
                         variant="ghost"
-                        aria-label={`Delete tempo at bar ${event.startBar}`}
+                        aria-label={t("structure.tempo.deleteAriaLabel", {
+                          bar: event.startBar,
+                        })}
                         onClick={() => {
                           stompPublishingService.pieceStructureCommand(
                             pieceId,
@@ -470,7 +486,7 @@ export default function PieceTempoTab({
         ),
       )}
 
-      {isAdding && renderForm("Add tempo")}
+      {isAdding && renderForm(t("structure.tempo.addTempo"))}
 
       {canEdit && !isAdding && structure.totalBars > 0 && (
         <div className="grid grid-cols-2 gap-2">
@@ -483,7 +499,7 @@ export default function PieceTempoTab({
             }}
           >
             <PlusIcon className="size-3.5" />
-            Tempo change
+            {t("structure.tempo.addTempoChange")}
           </Button>
           <Button
             variant="outline"
@@ -494,7 +510,7 @@ export default function PieceTempoTab({
             }}
           >
             <PlusIcon className="size-3.5" />
-            Accel. / Rit.
+            {t("structure.tempo.ramp")}
           </Button>
         </div>
       )}

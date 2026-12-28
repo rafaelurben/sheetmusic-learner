@@ -1,0 +1,63 @@
+{
+  "genericTitle": "Error",
+  "unknown": "An unexpected error occurred.",
+  "backendUnavailable": {
+    "title": "Backend unavailable",
+    "description": "Failed to load configuration. The system might be currently unavailable. Please try again later."
+  },
+  "syncFailed": {
+    "title": "Unable to connect",
+    "description": "Failed to synchronize your account with the server. Please try again."
+  },
+  "notFound": {
+    "title": "Page not found",
+    "description": "The page you are looking for does not exist or has been moved.",
+    "goHome": "Go home"
+  },
+  "forbidden": {
+    "title": "Access denied",
+    "description": "You do not have permission to view this page.",
+    "goHome": "Go home"
+  },
+  "resources": {
+    "piece": "piece",
+    "room": "room"
+  },
+  "http": {
+    "400": "The request could not be processed.",
+    "403": "You do not have permission to perform this action.",
+    "404": "The requested resource was not found.",
+    "413": "The uploaded files are too large.",
+    "500": "An internal server error occurred."
+  },
+  "backendTitles": {
+    "BAD_REQUEST": "Bad request",
+    "VALIDATION_ERROR": "Validation error",
+    "INSUFFICIENT_PERMISSION": "Insufficient permissions",
+    "OBJECT_NOT_FOUND": "Not found",
+    "USER_NOT_INITIALIZED": "User not initialized",
+    "NOT_IMPLEMENTED": "Not implemented",
+    "CONFLICT_OPTIMISTIC_LOCK": "Conflict",
+    "INTERNAL_SERVER_ERROR": "Internal server error"
+  },
+  "backend": {
+    "CONFLICT_OPTIMISTIC_LOCK": "The resource was modified concurrently. Please retry.",
+    "PIECE_VIEW_FORBIDDEN": "You do not have permission to view this piece.",
+    "PIECE_MODIFY_FORBIDDEN": "You do not have permission to modify this piece.",
+    "ROOM_VIEW_FORBIDDEN": "You do not have permission to view this room.",
+    "ROOM_MODIFY_FORBIDDEN": "You do not have permission to modify this room.",
+    "PERMISSION_SELF_MODIFY": "You cannot modify your own permission.",
+    "PERMISSION_LAST_OWNER": "This {{resource}} must always have at least one owner.",
+    "PERMISSION_ALREADY_EXISTS": "User already has permission for this {{resource}}.",
+    "VISIBILITY_DISCOVERABLE_REQUIRES_PUBLIC": "A resource cannot be discoverable without being public.",
+    "PIECE_DELETE_IN_USE": "Cannot delete piece because it is still used in at least one room.",
+    "PIECE_ALREADY_EXISTS_RESTORE": "Piece already exists and cannot be restored.",
+    "ROOM_ALREADY_EXISTS_RESTORE": "Room already exists and cannot be restored.",
+    "SCORESHEET_TITLE_BLANK": "Score sheet title must not be blank.",
+    "SCORESHEET_FILE_NOT_PNG": "File \"{{filename}}\" is not a PNG image. Only PNG files are accepted.",
+    "SCORESHEET_NO_FILES": "At least one file must be provided.",
+    "SCORESHEET_EMPTY_FILES": "At least one non-empty file must be provided.",
+    "PLAYBACK_CONFIG_REQUIRES_PAUSED": "Playback configuration can only be changed while playback is paused.",
+    "EMAIL_BLANK": "Email must not be blank."
+  }
+}

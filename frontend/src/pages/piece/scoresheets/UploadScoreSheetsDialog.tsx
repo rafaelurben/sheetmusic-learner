@@ -2,7 +2,9 @@
  * (C) 2026. - Rafael Urben
  */
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { usePiecesApi } from "@/api/useAuthenticatedApiClient.ts";
+import { extractRestError } from "@/i18n/errorTranslation.ts";
 import { Button } from "@/shadcn/components/ui/button.tsx";
 import {
   Dialog,
@@ -15,7 +17,6 @@ import { Input } from "@/shadcn/components/ui/input.tsx";
 import { Label } from "@/shadcn/components/ui/label.tsx";
 import { toast } from "sonner";
 import { Spinner } from "@/shadcn/components/ui/spinner.tsx";
-import { ResponseError } from "@/api/generated/openapi";
 
 const PDF_RENDER_SCALE = 300 / 72;
 
@@ -113,6 +114,7 @@ export default function UploadScoreSheetsDialog({
   onOpenChange,
   pieceId,
 }: Readonly<UploadScoreSheetsDialogProps>) {
+  const { t } = useTranslation(["piece", "common"]);
   const piecesApi = usePiecesApi();
 
   const [pdfFile, setPdfFile] = useState<File | null>(null);
@@ -176,7 +178,7 @@ export default function UploadScoreSheetsDialog({
       selectedFile.type !== "application/pdf" &&
       !selectedFile.name.toLowerCase().endsWith(".pdf")
     ) {
-      toast.error("Please select a PDF file.");
+      toast.error(t("uploadDialog.selectPdfError"));
       return;
     }
 
@@ -200,7 +202,7 @@ export default function UploadScoreSheetsDialog({
       });
     } catch (error) {
       console.error("Failed to convert PDF:", error);
-      toast.error("Failed to convert PDF pages.");
+      toast.error(t("uploadDialog.convertError"));
       clearConvertedPages();
     } finally {
       if (activeConversionIdRef.current === conversionId) {
@@ -231,7 +233,7 @@ export default function UploadScoreSheetsDialog({
     const selectedPages = convertedPages.filter((page) => page.selected);
 
     if (selectedPages.length === 0) {
-      toast.error("Select at least one page to upload.");
+      toast.error(t("uploadDialog.noPagesSelectedError"));
       return;
     }
 
@@ -254,18 +256,15 @@ export default function UploadScoreSheetsDialog({
         files,
       });
 
-      const uploadedPageCount = String(selectedPages.length);
       toast.success(
-        `Uploaded ${uploadedPageCount} page${selectedPages.length === 1 ? "" : "s"}.`,
+        t("uploadDialog.uploadSuccess", { count: selectedPages.length }),
       );
       handleOpenChange(false);
     } catch (error) {
-      if (error instanceof ResponseError && error.response.status === 413) {
-        toast.error("File upload failed. Total file size exceeded.");
-      } else {
-        toast.error("Failed to upload score sheets.");
-      }
       console.error("Failed to upload score sheets:", error);
+      toast.error(
+        await extractRestError(error, "piece:uploadDialog.uploadError"),
+      );
     } finally {
       setIsUploading(false);
     }
@@ -275,12 +274,12 @@ export default function UploadScoreSheetsDialog({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-hidden sm:max-w-4xl">
         <DialogHeader>
-          <DialogTitle>Upload score sheets</DialogTitle>
+          <DialogTitle>{t("scoreSheets.upload")}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4 overflow-hidden py-2">
           <div className="space-y-2">
-            <Label htmlFor="score-sheet-pdf">PDF File</Label>
+            <Label htmlFor="score-sheet-pdf">{t("uploadDialog.pdfFile")}</Label>
             <Input
               id="score-sheet-pdf"
               type="file"
@@ -294,14 +293,14 @@ export default function UploadScoreSheetsDialog({
 
           {pdfFile && (
             <p className="text-sm text-muted-foreground">
-              Selected: {pdfFile.name}
+              {t("uploadDialog.selectedFile", { name: pdfFile.name })}
             </p>
           )}
 
           {isConverting && (
             <div className="text-sm text-muted-foreground flex gap-2">
               <Spinner />
-              <span>Converting PDF pages to images...</span>
+              <span>{t("uploadDialog.converting")}</span>
             </div>
           )}
 
@@ -309,7 +308,10 @@ export default function UploadScoreSheetsDialog({
             <>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm text-muted-foreground">
-                  {selectedCount} of {convertedPages.length} page(s) selected
+                  {t("uploadDialog.selectionCount", {
+                    selected: selectedCount,
+                    total: convertedPages.length,
+                  })}
                 </p>
                 <div className="flex gap-2">
                   <Button
@@ -320,7 +322,7 @@ export default function UploadScoreSheetsDialog({
                       setAllPagesSelection(true);
                     }}
                   >
-                    Select all
+                    {t("uploadDialog.selectAll")}
                   </Button>
                   <Button
                     variant="outline"
@@ -330,7 +332,7 @@ export default function UploadScoreSheetsDialog({
                       setAllPagesSelection(false);
                     }}
                   >
-                    Select none
+                    {t("uploadDialog.selectNone")}
                   </Button>
                 </div>
               </div>
@@ -350,11 +352,15 @@ export default function UploadScoreSheetsDialog({
                           togglePageSelection(page.pageNumber);
                         }}
                       />
-                      Page {page.pageNumber}
+                      {t("uploadDialog.pageLabel", {
+                        pageNumber: page.pageNumber,
+                      })}
                     </label>
                     <img
                       src={page.previewUrl}
-                      alt={`Preview of page ${String(page.pageNumber)}`}
+                      alt={t("uploadDialog.pagePreviewAlt", {
+                        pageNumber: page.pageNumber,
+                      })}
                       className="max-h-72 w-full rounded-md border bg-muted object-contain"
                     />
                   </div>
@@ -372,7 +378,7 @@ export default function UploadScoreSheetsDialog({
               handleOpenChange(false);
             }}
           >
-            Cancel
+            {t("common:actions.cancel")}
           </Button>
           <Button
             disabled={
@@ -386,8 +392,8 @@ export default function UploadScoreSheetsDialog({
             }}
           >
             {isUploading
-              ? "Uploading..."
-              : `Upload ${String(selectedCount)} page(s)`}
+              ? t("common:actions.uploading")
+              : t("uploadDialog.uploadButton", { count: selectedCount })}
           </Button>
         </DialogFooter>
       </DialogContent>

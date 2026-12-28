@@ -1,0 +1,40 @@
+{
+  "metronome": {
+    "audioNotReady": {
+      "title": "Auditives Metronom ist nicht bereit.",
+      "description": "Klicke auf Audio aktivieren, um das auditive Metronom zu hören.",
+      "enableAction": "Audio aktivieren"
+    },
+    "bpm": "{{bpm}} BPM",
+    "countIn": "Einzählen",
+    "bar": "Takt {{current}}/{{total}}",
+    "repeat": "Wiederholung {{current}}/{{total}}"
+  },
+  "controls": {
+    "noSections": "Keine Abschnitte verfügbar!",
+    "unknownSection": "Unbekannter Abschnitt",
+    "sectionPosition": "Abschnitt {{current}} von {{total}} ({{name}})",
+    "playbackOptions": {
+      "openLabel": "Wiedergabeoptionen öffnen",
+      "title": "Wiedergabeoptionen",
+      "readonlyDuringPlayback": "Während der Wiedergabe schreibgeschützt.",
+      "speed": "Geschwindigkeit",
+      "countIn": "Einzählen"
+    },
+    "displayOptions": {
+      "openLabel": "Anzeigeoptionen öffnen",
+      "title": "Anzeigeoptionen",
+      "showMetronome": "Metronom anzeigen",
+      "highlightSection": "Aktuellen Abschnitt hervorheben",
+      "showTimeline": "Zeitachse anzeigen"
+    },
+    "fullscreen": {
+      "enter": "Player im Vollbild öffnen",
+      "exit": "Vollbild beenden"
+    }
+  },
+  "sheetDisplay": {
+    "noScoreSheets": "Dieses Stück hat noch keine Notenblätter.",
+    "sectionWillRepeat": "Dieser Abschnitt wird wiederholt"
+  }
+}

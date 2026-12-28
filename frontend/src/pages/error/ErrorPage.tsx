@@ -12,6 +12,7 @@ import {
 import { Button } from "@/shadcn/components/ui/button.tsx";
 import { HomeIcon, TriangleAlertIcon } from "lucide-react";
 import React from "react";
+import { useTranslation } from "react-i18next";
 
 interface ErrorPageProps {
   icon?: React.ReactNode;
@@ -28,8 +29,10 @@ export default function ErrorPage({
   description,
   action,
   actionIcon = <HomeIcon />,
-  actionLabel = "Go home",
+  actionLabel,
 }: Readonly<ErrorPageProps>) {
+  const { t } = useTranslation("errors");
+
   return (
     <Empty className="bg-muted/30 h-full">
       <EmptyHeader>
@@ -42,7 +45,7 @@ export default function ErrorPage({
       <EmptyContent>
         <Button variant="outline" onClick={action}>
           {actionIcon}
-          {actionLabel}
+          {actionLabel ?? t("notFound.goHome")}
         </Button>
       </EmptyContent>
     </Empty>

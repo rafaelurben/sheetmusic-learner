@@ -27,6 +27,11 @@ import ErrorPage from "./pages/error/ErrorPage.tsx";
 import { Spinner } from "@/shadcn/components/ui/spinner.tsx";
 import { CloudAlertIcon, RefreshCcwIcon } from "lucide-react";
 import { useIsAdmin } from "@/service/hooks.ts";
+import { useTranslation } from "react-i18next";
+import {
+  translateBackendError,
+  translateBackendErrorTitle,
+} from "@/i18n/errorTranslation.ts";
 
 const RoomsOverviewPage = lazy(
   () => import("@/pages/overview/RoomsOverviewPage.tsx"),
@@ -65,6 +70,7 @@ export default function AppAuthenticated() {
   const piecesApi = usePiecesApi();
   const roomsApi = useRoomsApi();
   const isAdmin = useIsAdmin();
+  const { t } = useTranslation(["common", "auth", "errors"]);
   const auth = useAuth();
   const authRef = useRef(auth);
 
@@ -174,11 +180,20 @@ export default function AppAuthenticated() {
         if (userEvent.type === "error") {
           console.error(
             "Received error event:",
-            userEvent.payload.error,
+            userEvent.payload.code ?? userEvent.payload.error,
             userEvent.payload.message,
           );
-          toast.error("Error: " + userEvent.payload.error, {
-            description: userEvent.payload.message,
+          const title = translateBackendErrorTitle(
+            userEvent.payload.code,
+            userEvent.payload.error,
+          );
+          const description = translateBackendError({
+            code: userEvent.payload.code,
+            message: userEvent.payload.message,
+            params: userEvent.payload.params,
+          });
+          toast.error(title, {
+            description,
           });
         } else if (
           userEvent.type === "piece-user-permission-updated" ||
@@ -237,25 +252,25 @@ export default function AppAuthenticated() {
   useEffect(() => {
     if (connected === false) {
       toast.dismiss(STOMP_CONNECTED_TOAST_ID);
-      toast.error("Connection to realtime service lost!", {
+      toast.error(t("common:realtime.disconnected"), {
         id: STOMP_DISCONNECTED_TOAST_ID,
         duration: Infinity,
       });
     } else if (connected) {
       toast.dismiss(STOMP_DISCONNECTED_TOAST_ID);
-      toast.info("Connected to realtime service!", {
+      toast.info(t("common:realtime.connected"), {
         id: STOMP_CONNECTED_TOAST_ID,
         duration: 2500,
       });
     }
-  }, [connected]);
+  }, [connected, t]);
 
   if (syncState === "syncing") {
     return (
       <div className="bg-background flex min-h-svh w-full flex-col items-center justify-center gap-3 p-6">
         <Spinner className="size-6" />
         <p className="text-sm text-muted-foreground">
-          Initializing your session...
+          {t("auth:initializingSession")}
         </p>
       </div>
     );
@@ -264,14 +279,14 @@ export default function AppAuthenticated() {
   if (syncState === "error") {
     return (
       <ErrorPage
-        title="Failed to initialize user"
-        description="Could not synchronize your user profile with the backend. Please try again."
+        title={t("errors:syncFailed.title")}
+        description={t("errors:syncFailed.description")}
         icon={<CloudAlertIcon />}
         action={() => {
           setFailedSubject(null);
           setSyncAttempt((attempt) => attempt + 1);
         }}
-        actionLabel="Retry"
+        actionLabel={t("common:actions.retry")}
         actionIcon={<RefreshCcwIcon />}
       />
     );

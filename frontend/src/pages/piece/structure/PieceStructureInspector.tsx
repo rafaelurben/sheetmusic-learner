@@ -2,6 +2,7 @@
  * (C) 2026. - Rafael Urben
  */
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { PieceStructureDto } from "@/api/generated/openapi";
 import {
   Card,
@@ -45,6 +46,7 @@ export default function PieceStructureInspector({
   onSelectElement,
   onClearSelection,
 }: Readonly<PieceStructureInspectorProps>) {
+  const { t } = useTranslation(["piece", "common"]);
   const [manualTab, setManualTab] = useState<InspectorTab>("sections");
   const [isEditMode, setIsEditMode] = useState(false);
   const [isBarShiftOpen, setIsBarShiftOpen] = useState(false);
@@ -71,22 +73,36 @@ export default function PieceStructureInspector({
   const effectiveCanEdit = canEdit && isEditMode;
 
   const tabs: { id: InspectorTab; label: string; count?: number }[] = [
-    { id: "sections", label: "Sections", count: structure.sections.length },
-    { id: "tempo", label: "Tempo", count: structure.tempoEvents.length },
+    {
+      id: "sections",
+      label: t("structure.tabs.sections"),
+      count: structure.sections.length,
+    },
+    {
+      id: "tempo",
+      label: t("structure.tabs.tempo"),
+      count: structure.tempoEvents.length,
+    },
     {
       id: "repeats",
-      label: "Repeats",
+      label: t("structure.tabs.repeats"),
       count: structure.repeatRules.length + structure.pauseRules.length,
     },
-    { id: "meter", label: "Meter", count: structure.meterChanges.length },
+    {
+      id: "meter",
+      label: t("structure.tabs.meter"),
+      count: structure.meterChanges.length,
+    },
   ];
 
   return (
     <Card className="flex min-h-0 flex-1 flex-col gap-2">
       <CardHeader className="pb-1">
         <div className="flex items-center gap-2">
-          <CardTitle>Structure</CardTitle>
-          <Badge variant="secondary">{structure.totalBars} bars</Badge>
+          <CardTitle>{t("structure.title")}</CardTitle>
+          <Badge variant="secondary">
+            {t("structure.barCount", { count: structure.totalBars })}
+          </Badge>
         </div>
         {canEdit && (
           <CardAction>
@@ -99,10 +115,10 @@ export default function PieceStructureInspector({
                   onClick={() => {
                     setIsBarShiftOpen(true);
                   }}
-                  title="Insert or delete bars"
+                  title={t("structure.barShift.title")}
                 >
                   <ArrowLeftRightIcon className="size-3.5" />
-                  Bars
+                  {t("structure.fields.bars")}
                 </Button>
               )}
               <div className="flex items-center gap-1.5">
@@ -110,7 +126,7 @@ export default function PieceStructureInspector({
                   className="text-xs text-muted-foreground"
                   htmlFor="piece-structure-edit-mode"
                 >
-                  Edit
+                  {t("common:actions.edit")}
                 </Label>
                 <Switch
                   id="piece-structure-edit-mode"

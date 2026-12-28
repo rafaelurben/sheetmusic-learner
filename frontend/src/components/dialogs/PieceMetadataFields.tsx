@@ -1,6 +1,7 @@
 /*
  * (C) 2026. - Rafael Urben
  */
+import { useTranslation } from "react-i18next";
 import {
   Field,
   FieldError,
@@ -36,11 +37,22 @@ export function PieceMetadataFields({
   onChange,
   onBlur,
 }: Readonly<PieceMetadataFieldsProps>) {
+  const { t } = useTranslation("home");
+
   return (
     <FieldGroup className="gap-4">
       {PIECE_METADATA_FIELDS.map((field) => {
         const inputId = `${idPrefix}-${field.key}`;
-        const errorMessage = errors[field.key];
+        const fieldLabel = t(`pieceMetadata.fields.${field.key}.label`);
+        const fieldPlaceholder =
+          field.key === "bpmRange"
+            ? t("pieceMetadata.fields.bpmRange.placeholder")
+            : field.placeholder;
+        const rawErrorMessage = errors[field.key];
+        const errorMessage =
+          rawErrorMessage === `${field.label} is required.`
+            ? t("pieceMetadata.requiredError", { field: fieldLabel })
+            : rawErrorMessage;
         const isInvalid = Boolean(
           errorMessage && (showAllErrors || touched[field.key]),
         );
@@ -52,21 +64,21 @@ export function PieceMetadataFields({
             data-invalid={isInvalid || undefined}
           >
             <FieldLabel htmlFor={inputId}>
-              <span>{field.label}</span>
+              <span>{fieldLabel}</span>
               {field.required ? (
                 <span className="text-destructive" aria-hidden="true">
                   *
                 </span>
               ) : (
                 <span className="text-xs font-normal text-muted-foreground">
-                  (optional)
+                  {t("pieceMetadata.optional")}
                 </span>
               )}
             </FieldLabel>
             <Input
               id={inputId}
               value={values[field.key]}
-              placeholder={field.placeholder}
+              placeholder={fieldPlaceholder}
               required={field.required}
               aria-invalid={isInvalid || undefined}
               disabled={disabled}

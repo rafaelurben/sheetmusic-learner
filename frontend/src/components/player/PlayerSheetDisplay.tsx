@@ -7,6 +7,7 @@ import { useSorted } from "@/service/hooks.ts";
 import { type CSSProperties, useRef, useState } from "react";
 import { RepeatIcon } from "lucide-react";
 import { useMainStore } from "@/zustand/mainStore.ts";
+import { useTranslation } from "react-i18next";
 
 interface PlayerSheetDisplayProps {
   piece: PieceDto;
@@ -21,6 +22,7 @@ export default function PlayerSheetDisplay({
   currentSectionId,
   sectionPlaybackState,
 }: Readonly<PlayerSheetDisplayProps>) {
+  const { t } = useTranslation("player");
   const sortedSections = useSorted(piece.structure.sections);
   const sortedScoreSheets = useSorted(piece.scoreSheets);
 
@@ -62,7 +64,7 @@ export default function PlayerSheetDisplay({
     <div className="flex min-h-0 flex-1 items-center justify-center">
       {sortedScoreSheets.length === 0 ? (
         <div className="text-center text-muted-foreground">
-          This piece has no score sheets yet.
+          {t("sheetDisplay.noScoreSheets")}
         </div>
       ) : (
         <div
@@ -109,7 +111,7 @@ export default function PlayerSheetDisplay({
                   {sectionPlaybackState?.willRepeat && (
                     <div
                       className="absolute bottom-1 right-1 flex items-center justify-center rounded bg-section-highlight/90 p-0.5 text-section-highlight-foreground shadow-sm"
-                      title="This section will repeat"
+                      title={t("sheetDisplay.sectionWillRepeat")}
                     >
                       <RepeatIcon className="size-2" />
                     </div>

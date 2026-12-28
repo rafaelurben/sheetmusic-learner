@@ -1,0 +1,40 @@
+{
+  "metronome": {
+    "audioNotReady": {
+      "title": "Auditive metronome is not ready.",
+      "description": "Click Enable audio to hear the auditive metronome.",
+      "enableAction": "Enable audio"
+    },
+    "bpm": "{{bpm}} BPM",
+    "countIn": "Count in",
+    "bar": "Bar {{current}}/{{total}}",
+    "repeat": "Repeat {{current}}/{{total}}"
+  },
+  "controls": {
+    "noSections": "No sections available!",
+    "unknownSection": "Unknown section",
+    "sectionPosition": "Section {{current}} of {{total}} ({{name}})",
+    "playbackOptions": {
+      "openLabel": "Open playback options",
+      "title": "Playback options",
+      "readonlyDuringPlayback": "Read-only during playback.",
+      "speed": "Speed",
+      "countIn": "Count in"
+    },
+    "displayOptions": {
+      "openLabel": "Open display options",
+      "title": "Display options",
+      "showMetronome": "Show metronome",
+      "highlightSection": "Highlight current section",
+      "showTimeline": "Show timeline"
+    },
+    "fullscreen": {
+      "enter": "Open player in fullscreen",
+      "exit": "Exit fullscreen"
+    }
+  },
+  "sheetDisplay": {
+    "noScoreSheets": "This piece has no score sheets yet.",
+    "sectionWillRepeat": "This section will repeat"
+  }
+}

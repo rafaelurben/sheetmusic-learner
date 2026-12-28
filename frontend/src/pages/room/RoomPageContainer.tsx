@@ -18,8 +18,11 @@ import { useMainStore } from "@/zustand/mainStore.ts";
 import type { SubscribeDestinationName } from "@/interfaces/async/helpers/SubscribeDestinationName.ts";
 import ErrorPage from "@/pages/error/ErrorPage.tsx";
 import ForbiddenPage from "@/pages/error/ForbiddenPage.tsx";
+import { useTranslation } from "react-i18next";
+import { extractRestError } from "@/i18n/errorTranslation.ts";
 
 export default function RoomPageContainer() {
+  const { t } = useTranslation("room");
   const { id } = useParams();
   const [notFound, setNotFound] = useState(false);
   const [notAllowed, setNotAllowed] = useState(false);
@@ -40,7 +43,7 @@ export default function RoomPageContainer() {
   const piecesApi = usePiecesApi();
   const navigate = useNavigate();
 
-  usePageTitle(roomFromMainStore?.title ?? "Unknown room");
+  usePageTitle(roomFromMainStore?.title ?? t("unknownRoom"));
 
   // Async room store sub
   useEffect(() => {
@@ -57,24 +60,28 @@ export default function RoomPageContainer() {
         switch (handlingResult.type) {
           case "chat-message":
             if (handlingResult.senderId !== currentUserId) {
-              toast.message("New chat message!", {
+              toast.message(t("events.newChatMessage"), {
                 duration: 1500,
               });
             }
             break;
           case "user-joined":
             toast.info(
-              `${handlingResult.userFullName || "A user"} joined the room.`,
+              t("events.userJoined", {
+                name: handlingResult.userFullName || t("events.anonymousUser"),
+              }),
             );
             break;
           case "user-left":
             toast.info(
-              `${handlingResult.userFullName || "A user"} left the room.`,
+              t("events.userLeft", {
+                name: handlingResult.userFullName || t("events.anonymousUser"),
+              }),
             );
             break;
           case "room-deleted":
             void navigate("/");
-            toast.info("The room you were in has been deleted.");
+            toast.info(t("events.roomDeleted"));
             break;
           default:
             console.warn(`Unhandled event type ${event.type} for room ${id}`);
@@ -97,6 +104,7 @@ export default function RoomPageContainer() {
     resetRoomStore,
     resetPieceStore,
     applyRoomEvent,
+    t,
   ]);
 
   // Sync room API
@@ -114,10 +122,17 @@ export default function RoomPageContainer() {
           if (err instanceof ResponseError) {
             if (err.response.status === 404) {
               setNotFound(true);
+              return;
             } else if (err.response.status === 403) {
               setNotAllowed(true);
+              return;
             }
           }
+          void extractRestError(err, "room:errors.loadFailed").then(
+            (message) => {
+              toast.error(message);
+            },
+          );
         });
     }
   }, [id, setRoom, roomsApi, connected]); // refresh on connected change
@@ -143,6 +158,11 @@ export default function RoomPageContainer() {
       .catch((err: unknown) => {
         console.error(`Failed to fetch piece ${pieceId}:`, err);
         resetPieceStore();
+        void extractRestError(err, "room:errors.loadPieceFailed").then(
+          (message) => {
+            toast.error(message);
+          },
+        );
       });
   }, [
     initialLoadComplete,
@@ -170,7 +190,7 @@ export default function RoomPageContainer() {
       applyPieceEvent(event);
 
       if (event.type === "piece-deleted") {
-        toast.info("The piece shown in this room has been deleted.");
+        toast.info(t("events.pieceDeleted"));
       }
     });
 
@@ -184,13 +204,14 @@ export default function RoomPageContainer() {
     room.pieceId,
     applyPieceEvent,
     resetPieceStore,
+    t,
   ]);
 
   if (notFound) {
     return (
       <ErrorPage
-        title="Room not found"
-        description="This room was not found."
+        title={t("notFound.title")}
+        description={t("notFound.description")}
         action={() => {
           void navigate("/");
         }}

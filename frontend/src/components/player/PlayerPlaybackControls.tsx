@@ -32,6 +32,7 @@ import {
 import { Slider } from "@/shadcn/components/ui/slider.tsx";
 import type { SectionDto } from "@/api/generated/openapi";
 import { useEffect } from "react";
+import { useTranslation } from "react-i18next";
 
 interface PlayerPlaybackControlsProps {
   playing: boolean;
@@ -66,6 +67,7 @@ export default function PlayerPlaybackControls({
   onSectionChange,
   onFullscreenToggle,
 }: Readonly<PlayerPlaybackControlsProps>) {
+  const { t } = useTranslation("player");
   const showMetronome = useMainStore((s) => s.showMetronome);
   const setShowMetronome = useMainStore((s) => s.setShowMetronome);
   const showTimeline = useMainStore((s) => s.showTimeline);
@@ -78,11 +80,15 @@ export default function PlayerPlaybackControls({
   );
   const lastSection = sections.at(-1);
 
-  let sectionPositionText = "No sections available!";
+  let sectionPositionText = t("controls.noSections");
   if (lastSection && currentSection) {
-    sectionPositionText = `Section ${String(currentSection.position + 1)} of ${String(lastSection.position + 1)} (${currentSection.name})`;
+    sectionPositionText = t("controls.sectionPosition", {
+      current: currentSection.position + 1,
+      total: lastSection.position + 1,
+      name: currentSection.name,
+    });
   } else if (lastSection) {
-    sectionPositionText = "Unknown section";
+    sectionPositionText = t("controls.unknownSection");
   }
   const isPreviousDisabled = !currentSection || currentSection.position == 0;
   const isNextDisabled =
@@ -199,21 +205,23 @@ export default function PlayerPlaybackControls({
             <Button
               variant="outline"
               size="icon"
-              aria-label="Open playback options"
+              aria-label={t("controls.playbackOptions.openLabel")}
             >
               <SlidersHorizontalIcon />
             </Button>
           </PopoverTrigger>
           <PopoverContent className="w-80">
             <PopoverHeader>
-              <PopoverTitle>Playback options</PopoverTitle>
-              <PopoverDescription>Readonly during playback.</PopoverDescription>
+              <PopoverTitle>{t("controls.playbackOptions.title")}</PopoverTitle>
+              <PopoverDescription>
+                {t("controls.playbackOptions.readonlyDuringPlayback")}
+              </PopoverDescription>
             </PopoverHeader>
 
             <div className="mt-4 flex flex-col gap-3">
               <Label className="text-sm font-medium">
                 <RabbitIcon size="1rem" />
-                Speed
+                {t("controls.playbackOptions.speed")}
                 <div className="text-right text-sm text-muted-foreground">
                   {tempoMultiplier.toFixed(2)}x
                 </div>
@@ -235,7 +243,7 @@ export default function PlayerPlaybackControls({
                   htmlFor="playback-count-in"
                 >
                   <TimerIcon size="1rem" />
-                  Count in
+                  {t("controls.playbackOptions.countIn")}
                 </Label>
                 <Switch
                   id="playback-count-in"
@@ -253,14 +261,14 @@ export default function PlayerPlaybackControls({
             <Button
               variant="outline"
               size="icon"
-              aria-label="Open display options"
+              aria-label={t("controls.displayOptions.openLabel")}
             >
               <EyeIcon />
             </Button>
           </PopoverTrigger>
           <PopoverContent className="w-80">
             <PopoverHeader>
-              <PopoverTitle>Display options</PopoverTitle>
+              <PopoverTitle>{t("controls.displayOptions.title")}</PopoverTitle>
             </PopoverHeader>
 
             <div className="mt-4 flex flex-col gap-3">
@@ -269,7 +277,8 @@ export default function PlayerPlaybackControls({
                   className="text-sm font-medium flex items-center gap-2"
                   htmlFor="display-show-metronome"
                 >
-                  <MetronomeIcon size="1rem" /> Show metronome
+                  <MetronomeIcon size="1rem" />{" "}
+                  {t("controls.displayOptions.showMetronome")}
                 </Label>
                 <Switch
                   id="display-show-metronome"
@@ -283,7 +292,8 @@ export default function PlayerPlaybackControls({
                   className="text-sm font-medium flex items-center gap-2"
                   htmlFor="display-section-highlighting"
                 >
-                  <HighlighterIcon size="1rem" /> Highlight current section
+                  <HighlighterIcon size="1rem" />{" "}
+                  {t("controls.displayOptions.highlightSection")}
                 </Label>
                 <Switch
                   id="display-section-highlighting"
@@ -297,7 +307,8 @@ export default function PlayerPlaybackControls({
                   className="text-sm font-medium flex items-center gap-2"
                   htmlFor="display-show-timeline"
                 >
-                  <ActivityIcon size="1rem" /> Show timeline
+                  <ActivityIcon size="1rem" />{" "}
+                  {t("controls.displayOptions.showTimeline")}
                 </Label>
                 <Switch
                   id="display-show-timeline"
@@ -313,7 +324,11 @@ export default function PlayerPlaybackControls({
           <Button
             variant="outline"
             size="icon"
-            aria-label="Open player in full screen"
+            aria-label={
+              isFullScreen
+                ? t("controls.fullscreen.exit")
+                : t("controls.fullscreen.enter")
+            }
             onClick={onFullscreenToggle}
           >
             {isFullScreen ? <Minimize2Icon /> : <Maximize2Icon />}

@@ -21,16 +21,18 @@ import { CreatePieceDialog } from "@/components/dialogs/CreatePieceDialog.tsx";
 import { useMainStore } from "@/zustand/mainStore.ts";
 import { useIsAdmin } from "@/service/hooks.ts";
 import { type ComponentProps, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 
 const MAX_SIDEBAR_ITEMS = 5;
 
-function sort<T extends { title: string }>(objects: T[]): T[] {
-  return objects.toSorted((a, b) => a.title.localeCompare(b.title));
+function sort<T extends { title: string }>(objects: T[], locale: string): T[] {
+  return objects.toSorted((a, b) => a.title.localeCompare(b.title, locale));
 }
 
 export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
   const auth = useAuth();
   const isAdmin = useIsAdmin();
+  const { t, i18n } = useTranslation("common");
   const piecesRecord = useMainStore((state) => state.pieces);
   const roomsRecord = useMainStore((state) => state.rooms);
   const isConnected = useMainStore((state) => state.connected);
@@ -38,11 +40,15 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
   const [isCreatingRoom, setIsCreatingRoom] = useState(false);
   const [isCreatingPiece, setIsCreatingPiece] = useState(false);
 
+  const locale = i18n.resolvedLanguage ?? "en";
   const pieces = useMemo(
-    () => sort(Object.values(piecesRecord)),
-    [piecesRecord],
+    () => sort(Object.values(piecesRecord), locale),
+    [piecesRecord, locale],
   );
-  const rooms = useMemo(() => sort(Object.values(roomsRecord)), [roomsRecord]);
+  const rooms = useMemo(
+    () => sort(Object.values(roomsRecord), locale),
+    [roomsRecord, locale],
+  );
 
   const visiblePieces = useMemo(
     () => pieces.slice(0, MAX_SIDEBAR_ITEMS),
@@ -67,8 +73,8 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
                   <Music2Icon className="size-4" />
                 </div>
                 <div className="flex flex-col gap-0.5 leading-none">
-                  <span className="font-medium">sheetmusic-learner</span>
-                  <span className="font-light">by @rafaelurben</span>
+                  <span className="font-medium">{t("appName")}</span>
+                  <span className="font-light">{t("byAuthor")}</span>
                 </div>
                 <div
                   className={
@@ -90,7 +96,7 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
               to="/pieces"
               className="transition-colors hover:text-sidebar-foreground"
             >
-              Pieces
+              {t("navigation.pieces")}
             </Link>
             <Button
               variant="ghost"
@@ -121,7 +127,7 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
                 >
                   <Link to="/pieces">
                     <MoreHorizontal className="size-4" />
-                    <span>More</span>
+                    <span>{t("actions.more")}</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -134,7 +140,7 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
               to="/rooms"
               className="transition-colors hover:text-sidebar-foreground"
             >
-              Rooms
+              {t("navigation.rooms")}
             </Link>
             <Button
               variant="ghost"
@@ -165,7 +171,7 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
                 >
                   <Link to="/rooms">
                     <MoreHorizontal className="size-4" />
-                    <span>More</span>
+                    <span>{t("actions.more")}</span>
                   </Link>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -174,13 +180,15 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
         </SidebarGroup>
         {isAdmin ? (
           <SidebarGroup>
-            <SidebarGroupLabel>Administration</SidebarGroupLabel>
+            <SidebarGroupLabel>
+              {t("navigation.administration")}
+            </SidebarGroupLabel>
             <SidebarMenu className="gap-2">
               <SidebarMenuItem>
                 <SidebarMenuButton asChild>
                   <NavLink to="/admin" className="font-medium">
                     <ShieldIcon className="size-4" />
-                    <span>Admin</span>
+                    <span>{t("navigation.admin")}</span>
                   </NavLink>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -191,8 +199,8 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
       <SidebarFooter>
         <NavUser
           user={{
-            name: auth.user?.profile.name ?? "Unknown",
-            email: auth.user?.profile.email ?? "Unknown",
+            name: auth.user?.profile.name ?? t("navigation.unknownUser"),
+            email: auth.user?.profile.email ?? t("navigation.unknownUser"),
             avatar: auth.user?.profile.picture ?? "",
           }}
         />

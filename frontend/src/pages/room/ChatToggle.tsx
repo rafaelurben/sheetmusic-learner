@@ -5,8 +5,10 @@
 import { Button } from "@/shadcn/components/ui/button.tsx";
 import { MessageSquareIcon } from "lucide-react";
 import { useSidebar } from "@/shadcn/components/ui/sidebar.tsx";
+import { useTranslation } from "react-i18next";
 
 export default function ChatToggle() {
+  const { t } = useTranslation("room");
   const { toggleSidebar } = useSidebar();
 
   return (
@@ -21,7 +23,7 @@ export default function ChatToggle() {
       }}
     >
       <MessageSquareIcon />
-      <span className="sr-only">Toggle Chat</span>
+      <span className="sr-only">{t("chat.toggle")}</span>
     </Button>
   );
 }

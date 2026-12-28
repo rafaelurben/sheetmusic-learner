@@ -1,6 +1,7 @@
 /*
  * (C) 2026. - Rafael Urben
  */
+import { useTranslation } from "react-i18next";
 import { Label } from "@/shadcn/components/ui/label.tsx";
 import { Switch } from "@/shadcn/components/ui/switch.tsx";
 import {
@@ -27,10 +28,10 @@ export default function VisibilityControls({
   disabled = false,
   onChange,
 }: Readonly<VisibilityControlsProps>) {
+  const { t } = useTranslation(["home", "common"]);
   const publicInputId = `${idPrefix}-is-public`;
   const discoverableInputId = `${idPrefix}-is-discoverable`;
   const current: VisibilityState = { isPublic, isDiscoverable };
-  const resourceName = resourceLabel === "piece" ? "piece" : "room";
 
   return (
     <div className="space-y-2">
@@ -45,11 +46,15 @@ export default function VisibilityControls({
           htmlFor={publicInputId}
           className="flex flex-col items-start gap-0.5"
         >
-          <span>{isPublic ? "Public" : "Private"}</span>
+          <span>
+            {isPublic
+              ? t("common:visibility.public")
+              : t("common:visibility.private")}
+          </span>
           <span className="text-xs font-normal italic">
             {isPublic
-              ? `Anyone with the link can access this ${resourceName}.`
-              : `Only people with access below can open this ${resourceName}.`}
+              ? t(`home:visibility.publicDescription.${resourceLabel}`)
+              : t(`home:visibility.privateDescription.${resourceLabel}`)}
           </span>
         </Label>
         {editable && (
@@ -75,13 +80,17 @@ export default function VisibilityControls({
           htmlFor={discoverableInputId}
           className="flex flex-col items-start gap-0.5"
         >
-          <span>{isDiscoverable ? "Discoverable" : "Unlisted"}</span>
+          <span>
+            {isDiscoverable
+              ? t("common:visibility.discoverable")
+              : t("home:visibility.unlisted")}
+          </span>
           <span className="text-xs font-normal italic">
             {isDiscoverable
-              ? `Shown in the public ${resourceName} list for all users.`
+              ? t(`home:visibility.discoverableDescription.${resourceLabel}`)
               : isPublic
-                ? `Hidden from the public list; accessible via direct link.`
-                : `Requires public access to be enabled first.`}
+                ? t("home:visibility.unlistedDescription")
+                : t("home:visibility.discoverableRequiresPublic")}
           </span>
         </Label>
         {editable && (

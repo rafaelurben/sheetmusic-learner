@@ -17,6 +17,7 @@ import {
   MetronomeIcon,
   PencilIcon,
 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 interface PieceMetadataCardProps {
   piece: PieceDto;
@@ -29,6 +30,8 @@ export default function PieceMetadataCard({
   canEdit,
   openEditDialog,
 }: Readonly<PieceMetadataCardProps>) {
+  const { t } = useTranslation("piece");
+
   return (
     <Card>
       <CardHeader>
@@ -41,6 +44,7 @@ export default function PieceMetadataCard({
             <Button
               variant="ghost"
               size="icon-sm"
+              aria-label={t("metadata.editPiece")}
               onClick={() => {
                 openEditDialog();
               }}

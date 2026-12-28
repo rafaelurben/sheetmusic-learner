@@ -19,8 +19,11 @@ import { stompPublishingService } from "@/service/stompPublishingService.ts";
 import type { SubmitEvent } from "react";
 import { useRef, useState } from "react";
 import type { UserDto } from "@/api/generated/openapi";
+import { useTranslation } from "react-i18next";
+import { formatDateTime } from "@/i18n/format.ts";
 
 export default function ChatSidebar() {
+  const { t } = useTranslation(["room", "common"]);
   const roomId = useRoomStore((state) => state.room.id);
   const chatMessages = useRoomStore((state) => state.chatMessages);
   const currentUser = useMainStore((state) => state.currentUser);
@@ -41,8 +44,7 @@ export default function ChatSidebar() {
 
   const formatTimestamp = (timestamp: string): string => {
     try {
-      const date = new Date(timestamp);
-      return date.toLocaleDateString("de-DE", {
+      return formatDateTime(timestamp, {
         month: "short",
         day: "numeric",
         hour: "2-digit",
@@ -61,7 +63,7 @@ export default function ChatSidebar() {
     } else if (user.lastName) {
       return user.lastName;
     } else {
-      return "Unknown";
+      return t("common:navigation.unknownUser");
     }
   };
 
@@ -76,12 +78,13 @@ export default function ChatSidebar() {
     <Sidebar side="right" collapsible="offcanvas">
       <SidebarHeader className="border-b p-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold">Chat</h2>
+          <h2 className="text-lg font-semibold">{t("chat.title")}</h2>
           <Button
             variant="ghost"
             size="icon"
             onClick={toggleSidebar}
             className="h-8 w-8"
+            aria-label={t("common:actions.close")}
           >
             <XIcon className="h-4 w-4" />
           </Button>
@@ -135,8 +138,7 @@ export default function ChatSidebar() {
           )}
           {chatMessages.length === 0 && (
             <div className="text-muted-foreground text-sm">
-              Start chatting by sending a message. The chat history is only kept
-              as long as you stay in this room.
+              {t("chat.empty")}
             </div>
           )}
         </div>
@@ -146,14 +148,19 @@ export default function ChatSidebar() {
         <form className="flex gap-2" ref={formRef} onSubmit={handleSendMessage}>
           <Input
             name="message"
-            placeholder="Type a message..."
+            placeholder={t("chat.placeholder")}
             className="flex-1"
             value={messageInput}
             onChange={(e) => {
               setMessageInput(e.target.value);
             }}
           />
-          <Button size="icon" type="submit" disabled={!messageInput.trim()}>
+          <Button
+            size="icon"
+            type="submit"
+            disabled={!messageInput.trim()}
+            aria-label={t("chat.send")}
+          >
             <SendIcon />
           </Button>
         </form>

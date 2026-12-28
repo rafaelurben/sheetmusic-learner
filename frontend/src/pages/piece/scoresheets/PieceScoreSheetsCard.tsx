@@ -16,6 +16,7 @@ import UploadScoreSheetsDialog from "@/pages/piece/scoresheets/UploadScoreSheets
 import PieceScoreSheetItem from "@/pages/piece/scoresheets/PieceScoreSheetItem.tsx";
 import { UNASSIGNED_SCORE_SHEET_VALUE } from "@/pages/piece/structure/PieceSectionFormUtils.ts";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { stompPublishingService } from "@/service/stompPublishingService.ts";
 import { usePieceStore } from "@/zustand/pieceStore.ts";
@@ -32,6 +33,7 @@ export default function PieceScoreSheetsCard({
   scoreSheets,
   canEdit,
 }: Readonly<PieceScoreSheetsCardProps>) {
+  const { t } = useTranslation(["piece", "common"]);
   const piece = usePieceStore((state) => state.piece);
   const sectionForm = usePieceStore((state) => state.sectionForm);
   const setSectionForm = usePieceStore((state) => state.setSectionForm);
@@ -45,12 +47,15 @@ export default function PieceScoreSheetsCard({
     scoreSheetId: string,
     currentTitle: string,
   ) => {
-    const nextTitle = globalThis.prompt("Rename score sheet", currentTitle);
+    const nextTitle = globalThis.prompt(
+      t("scoreSheets.renamePrompt"),
+      currentTitle,
+    );
     if (nextTitle === null) return;
 
     const trimmedTitle = nextTitle.trim();
     if (!trimmedTitle) {
-      toast.error("Title cannot be empty.");
+      toast.error(t("scoreSheets.emptyTitleError"));
       return;
     }
 
@@ -81,7 +86,7 @@ export default function PieceScoreSheetsCard({
   return (
     <Card className="flex min-h-0 flex-1 flex-col gap-2 @container">
       <CardHeader>
-        <CardTitle>Score sheets</CardTitle>
+        <CardTitle>{t("scoreSheets.title")}</CardTitle>
         {canEdit && scoreSheets.length > 0 && (
           <CardAction>
             <div className="flex items-center gap-2">
@@ -89,7 +94,7 @@ export default function PieceScoreSheetsCard({
                 className="text-sm text-muted-foreground"
                 htmlFor="piece-score-sheets-edit-mode"
               >
-                Edit
+                {t("common:actions.edit")}
               </Label>
               <Switch
                 id="piece-score-sheets-edit-mode"
@@ -104,7 +109,7 @@ export default function PieceScoreSheetsCard({
       <CardContent className="min-h-0 flex-1 overflow-y-auto px-3 py-0">
         {scoreSheets.length === 0 ? (
           <div className="flex h-full min-h-60 flex-col items-center justify-center gap-4 rounded-md border-2 border-dashed text-sm text-muted-foreground">
-            <span>No score sheets uploaded yet.</span>
+            <span>{t("scoreSheets.empty")}</span>
             {canShowUploadButton && (
               <Button
                 className="gap-2"
@@ -113,7 +118,7 @@ export default function PieceScoreSheetsCard({
                 }}
               >
                 <UploadIcon className="size-4" />
-                Upload score sheets
+                {t("scoreSheets.upload")}
               </Button>
             )}
           </div>
@@ -188,7 +193,7 @@ export default function PieceScoreSheetsCard({
             }}
           >
             <UploadIcon className="size-4" />
-            Upload score sheets
+            {t("scoreSheets.upload")}
           </Button>
         </CardFooter>
       )}

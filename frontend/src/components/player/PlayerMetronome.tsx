@@ -20,6 +20,7 @@ import {
 import type { PlayerSectionState } from "@/interfaces/player/playerSectionState.ts";
 import { toast } from "sonner";
 import { useMainStore } from "@/zustand/mainStore.ts";
+import { useTranslation } from "react-i18next";
 
 interface PlayerMetronomeProps {
   playing: boolean;
@@ -46,6 +47,7 @@ export default function PlayerMetronome({
   onActiveBarChange,
   onPlaybackEnded,
 }: Readonly<PlayerMetronomeProps>) {
+  const { t } = useTranslation("player");
   const audioContextReady = useMainStore((state) => state.audioContextReady);
   const showMetronome = useMainStore((state) => state.showMetronome);
   const setAudioContextReady = useMainStore(
@@ -61,14 +63,14 @@ export default function PlayerMetronome({
       } catch (error) {
         console.warn("Failed to initialize audio context", error);
         if (showToastOnError) {
-          toast.error("Audio playback is not ready.", {
+          toast.error(t("metronome.audioNotReady.title"), {
             id: AUDIO_CONTEXT_INIT_TOAST_ID,
-            description: "Click Enable audio to hear the metronome.",
+            description: t("metronome.audioNotReady.description"),
             closeButton: false,
             dismissible: false,
             duration: Infinity,
             action: {
-              label: "Enable audio",
+              label: t("metronome.audioNotReady.enableAction"),
               onClick: () => {
                 metronomeService
                   .initializeAudioContext()
@@ -88,7 +90,7 @@ export default function PlayerMetronome({
         }
       }
     },
-    [setAudioContextReady],
+    [setAudioContextReady, t],
   );
 
   useEffect(() => {
@@ -105,7 +107,7 @@ export default function PlayerMetronome({
 
   const [activeBeat, setActiveBeat] = useState<CompiledBeatTiming | null>(null);
 
-  // Audio metronome
+  // Auditive metronome
   useEffect(() => {
     if (!audioContextReady || !playing || compiled.playlist.length === 0) {
       return;
@@ -278,10 +280,13 @@ export default function PlayerMetronome({
 
   const statusBarParts = [
     `${numerator}/${denominator}`,
-    `${effectiveBpm} bpm`,
+    t("metronome.bpm", { bpm: effectiveBpm }),
     visibleActiveBeat?.isCountIn
-      ? "Count in"
-      : `Bar ${visibleActiveBeat?.bar ?? idleBar}/${structure.totalBars}`,
+      ? t("metronome.countIn")
+      : t("metronome.bar", {
+          current: visibleActiveBeat?.bar ?? idleBar,
+          total: structure.totalBars,
+        }),
   ];
 
   if (
@@ -290,7 +295,10 @@ export default function PlayerMetronome({
     (visibleActiveBeat.willRepeat || visibleActiveBeat.passCount > 1)
   ) {
     statusBarParts.push(
-      `Repeat ${visibleActiveBeat.passIndex + 1}/${visibleActiveBeat.passCount}`,
+      t("metronome.repeat", {
+        current: visibleActiveBeat.passIndex + 1,
+        total: visibleActiveBeat.passCount,
+      }),
     );
   }
 

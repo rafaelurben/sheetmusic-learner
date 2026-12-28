@@ -2,6 +2,7 @@
  * (C) 2026. - Rafael Urben
  */
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type {
   MeterChangeDto,
   PieceStructureDto,
@@ -69,6 +70,7 @@ export default function PieceTimelineStrip({
   onSectionClick,
   onSelectElement,
 }: Readonly<PieceTimelineStripProps>) {
+  const { t } = useTranslation("piece");
   const [dragStartBar, setDragStartBar] = useState<number | null>(null);
   const [dragEndBar, setDragEndBar] = useState<number | null>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -151,7 +153,7 @@ export default function PieceTimelineStrip({
           x: eventStartX,
           endX: eventStartX,
           bpm: currentBpm,
-          title: `${event.targetBpm} BPM (Bar ${event.startBar}:${event.startBeat})${event.label ? ` · ${event.label}` : ""}`,
+          title: `${t("timeline.tempoSetTitle", { bpm: event.targetBpm, bar: event.startBar, beat: event.startBeat })}${event.label ? ` · ${event.label}` : ""}`,
         });
         cursorX = eventStartX;
       } else {
@@ -181,7 +183,14 @@ export default function PieceTimelineStrip({
           x: eventStartX,
           endX: rampEndX,
           bpm: startBpm,
-          title: `${startBpm} → ${event.targetBpm} BPM (Bar ${event.startBar}:${event.startBeat} → ${event.endBar ?? event.startBar}:${event.endBeat ?? event.startBeat})${event.label ? ` · ${event.label}` : ""}`,
+          title: `${t("timeline.tempoRampTitle", {
+            startBpm,
+            targetBpm: event.targetBpm,
+            startBar: event.startBar,
+            startBeat: event.startBeat,
+            endBar: event.endBar ?? event.startBar,
+            endBeat: event.endBeat ?? event.startBeat,
+          })}${event.label ? ` · ${event.label}` : ""}`,
         });
         currentBpm = event.targetBpm;
         cursorX = rampEndX;
@@ -216,7 +225,7 @@ export default function PieceTimelineStrip({
     }));
 
     return { tempoSparklinePath: path, tempoEventMarkers: markers };
-  }, [structure.meterChanges, structure.tempoEvents, totalBars]);
+  }, [structure.meterChanges, structure.tempoEvents, t, totalBars]);
 
   if (totalBars <= 0) {
     return null;
@@ -284,7 +293,7 @@ export default function PieceTimelineStrip({
   const handleQuickTempoSubmit = () => {
     if (!selectionRange) return;
     if (!quickBpm || quickBpm <= 0 || !quickBeat || quickBeat < 1) {
-      toast.error("Please enter a valid BPM (> 0) and beat (>= 1).");
+      toast.error(t("timeline.invalidTempo"));
       return;
     }
     stompPublishingService.pieceStructureCommand(pieceId, {
@@ -319,7 +328,7 @@ export default function PieceTimelineStrip({
       quickNumerator < 1 ||
       quickDenominator < 1
     ) {
-      toast.error("Please enter a valid time signature.");
+      toast.error(t("timeline.invalidMeter"));
       return;
     }
     stompPublishingService.pieceStructureCommand(pieceId, {
@@ -337,12 +346,16 @@ export default function PieceTimelineStrip({
       <CardContent className="w-full min-w-0 space-y-1.5 px-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-medium text-muted-foreground">
-            Timeline ({totalBars} bars)
-            {activeBar ? ` · Bar ${activeBar}` : ""}
+            {t("timeline.heading", {
+              bars: t("structure.barCount", { count: totalBars }),
+            })}
+            {activeBar
+              ? ` · ${t("timeline.activeBar", { bar: activeBar })}`
+              : ""}
             {canEdit
-              ? " · Click or drag bars to add events"
+              ? ` · ${t("timeline.editHint")}`
               : onBarClick
-                ? " · Click a bar to jump"
+                ? ` · ${t("timeline.jumpHint")}`
                 : ""}
           </span>
           {canEdit && selectionRange && !isDragging && (
@@ -360,17 +373,21 @@ export default function PieceTimelineStrip({
                         className="h-6 gap-1 px-2 text-xs"
                       >
                         <GaugeIcon className="size-3" />
-                        Tempo @ {selectionRange.start}
+                        {t("timeline.quickTempoButton", {
+                          bar: selectionRange.start,
+                        })}
                       </Button>
                     </PopoverTrigger>
                     <PopoverContent className="w-60 space-y-2 p-3" align="end">
                       <div className="text-xs font-medium">
-                        Tempo change at bar {selectionRange.start}
+                        {t("timeline.quickTempoTitle", {
+                          bar: selectionRange.start,
+                        })}
                       </div>
                       <div className="grid grid-cols-2 gap-2">
                         <div>
                           <Label className="text-xs text-muted-foreground">
-                            BPM
+                            {t("timeline.bpm")}
                           </Label>
                           <Input
                             className="mt-1 h-8"
@@ -386,7 +403,7 @@ export default function PieceTimelineStrip({
                         </div>
                         <div>
                           <Label className="text-xs text-muted-foreground">
-                            Beat
+                            {t("timeline.beat")}
                           </Label>
                           <Input
                             className="mt-1 h-8"
@@ -404,12 +421,12 @@ export default function PieceTimelineStrip({
                       </div>
                       <div>
                         <Label className="text-xs text-muted-foreground">
-                          Label (optional)
+                          {t("timeline.labelOptional")}
                         </Label>
                         <Input
                           className="mt-1 h-8"
                           maxLength={40}
-                          placeholder="e.g. Allegro"
+                          placeholder={t("timeline.labelPlaceholder")}
                           value={quickTempoLabel}
                           onChange={(e) => {
                             setQuickTempoLabel(e.target.value);
@@ -418,7 +435,7 @@ export default function PieceTimelineStrip({
                       </div>
                       <div className="flex justify-end">
                         <Button size="sm" onClick={handleQuickTempoSubmit}>
-                          Add tempo
+                          {t("timeline.addTempo")}
                         </Button>
                       </div>
                     </PopoverContent>
@@ -435,12 +452,16 @@ export default function PieceTimelineStrip({
                         className="h-6 gap-1 px-2 text-xs"
                       >
                         <MusicIcon className="size-3" />
-                        Meter @ {selectionRange.start}
+                        {t("timeline.quickMeterButton", {
+                          bar: selectionRange.start,
+                        })}
                       </Button>
                     </PopoverTrigger>
                     <PopoverContent className="w-52 space-y-2 p-3" align="end">
                       <div className="text-xs font-medium">
-                        Meter change at bar {selectionRange.start}
+                        {t("timeline.quickMeterTitle", {
+                          bar: selectionRange.start,
+                        })}
                       </div>
                       <TimeSignatureSelector
                         numerator={quickNumerator}
@@ -454,7 +475,7 @@ export default function PieceTimelineStrip({
                       />
                       <div className="flex justify-end">
                         <Button size="sm" onClick={handleQuickMeterSubmit}>
-                          Add meter
+                          {t("structure.meter.add")}
                         </Button>
                       </div>
                     </PopoverContent>
@@ -469,7 +490,10 @@ export default function PieceTimelineStrip({
                 onClick={handleQuickRepeat}
               >
                 <RepeatIcon className="size-3" />
-                Repeat {selectionRange.start}–{selectionRange.end} (2×)
+                {t("timeline.quickRepeat", {
+                  start: selectionRange.start,
+                  end: selectionRange.end,
+                })}
               </Button>
               {selectionRange.end > selectionRange.start && (
                 <Button
@@ -479,14 +503,17 @@ export default function PieceTimelineStrip({
                   onClick={handleQuickRamp}
                 >
                   <TrendingUpIcon className="size-3" />
-                  Accel. {selectionRange.start}–{selectionRange.end}
+                  {t("timeline.quickAccel", {
+                    start: selectionRange.start,
+                    end: selectionRange.end,
+                  })}
                 </Button>
               )}
               <Button
                 size="icon-sm"
                 variant="ghost"
                 className="h-6 w-6"
-                aria-label="Clear bar selection"
+                aria-label={t("timeline.clearSelectionAriaLabel")}
                 onClick={clearSelection}
               >
                 <XIcon className="size-3" />
@@ -568,7 +595,7 @@ export default function PieceTimelineStrip({
                     {bar}
                     {hasPause && (
                       <span
-                        title={`Pause after bar ${bar}`}
+                        title={t("structure.pauses.pauseAfterBar", { bar })}
                         className="absolute right-0 top-0 bottom-0 w-0.5 bg-amber-500"
                       />
                     )}
@@ -597,7 +624,12 @@ export default function PieceTimelineStrip({
                         left: `${(meterChange.startBar - 1) * BAR_WIDTH_PX}px`,
                         width: `${(endBar - meterChange.startBar + 1) * BAR_WIDTH_PX - 2}px`,
                       }}
-                      title={`${meterChange.numerator}/${meterChange.denominator} (Bars ${meterChange.startBar}–${endBar})`}
+                      title={t("timeline.meterTooltip", {
+                        numerator: meterChange.numerator,
+                        denominator: meterChange.denominator,
+                        startBar: meterChange.startBar,
+                        endBar,
+                      })}
                       onClick={
                         onSelectElement
                           ? () => {
@@ -641,7 +673,11 @@ export default function PieceTimelineStrip({
                         left: `${(section.startBar - 1) * BAR_WIDTH_PX}px`,
                         width: `${(section.endBar - section.startBar + 1) * BAR_WIDTH_PX - 2}px`,
                       }}
-                      title={`${section.name} (Bars ${section.startBar}–${section.endBar})`}
+                      title={t("timeline.sectionTooltip", {
+                        name: section.name,
+                        startBar: section.startBar,
+                        endBar: section.endBar,
+                      })}
                       onClick={
                         clickable
                           ? () => {
@@ -684,7 +720,11 @@ export default function PieceTimelineStrip({
                         left: `${(rule.startBar - 1) * BAR_WIDTH_PX}px`,
                         width: `${(rule.endBar - rule.startBar + 1) * BAR_WIDTH_PX - 2}px`,
                       }}
-                      title={`Repeat bars ${rule.startBar}–${rule.endBar} (${rule.repeatCount}×)`}
+                      title={t("timeline.repeatTooltip", {
+                        startBar: rule.startBar,
+                        endBar: rule.endBar,
+                        count: rule.repeatCount,
+                      })}
                       onClick={
                         onSelectElement
                           ? () => {
@@ -735,7 +775,11 @@ export default function PieceTimelineStrip({
                           left: `${(volta.startBar - 1) * BAR_WIDTH_PX}px`,
                           width: `${(volta.endBar - volta.startBar + 1) * BAR_WIDTH_PX - 2}px`,
                         }}
-                        title={`Ending ${label} (Bars ${volta.startBar}–${volta.endBar})`}
+                        title={t("timeline.voltaTooltip", {
+                          label,
+                          startBar: volta.startBar,
+                          endBar: volta.endBar,
+                        })}
                         onClick={
                           onSelectElement
                             ? () => {
@@ -768,7 +812,7 @@ export default function PieceTimelineStrip({
               width={totalWidth}
               height={24}
               className="block text-primary/80"
-              aria-label="Tempo curve overview"
+              aria-label={t("timeline.tempoCurveAriaLabel")}
             >
               <path
                 d={tempoSparklinePath}

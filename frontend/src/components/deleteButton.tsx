@@ -2,6 +2,7 @@
  * (C) 2026. - Rafael Urben
  */
 
+import { useTranslation } from "react-i18next";
 import { Trash2Icon } from "lucide-react";
 import { Button } from "@/shadcn/components/ui/button.tsx";
 import {
@@ -24,12 +25,17 @@ interface Props {
 
 export default function DeleteButton({
   title,
-  description = "This action cannot be undone.",
+  description,
   action,
   disabled = false,
   variant = "outline",
   size = "small",
 }: Readonly<Props>) {
+  const { t } = useTranslation(["home", "common"]);
+  const resolvedDescription = description
+    ? `${description}.`
+    : t("home:deleteButton.defaultDescription");
+
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -49,7 +55,7 @@ export default function DeleteButton({
       <PopoverContent className="w-80">
         <PopoverHeader>
           <PopoverTitle>{title}</PopoverTitle>
-          <PopoverDescription>{description}.</PopoverDescription>
+          <PopoverDescription>{resolvedDescription}</PopoverDescription>
         </PopoverHeader>
 
         <Button
@@ -59,7 +65,7 @@ export default function DeleteButton({
           className="mt-2"
         >
           <Trash2Icon />
-          <span>Delete</span>
+          <span>{t("common:actions.delete")}</span>
         </Button>
       </PopoverContent>
     </Popover>

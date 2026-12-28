@@ -2,6 +2,7 @@
  * (C) 2026. - Rafael Urben
  */
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/shadcn/components/ui/button";
 import {
   Dialog,
@@ -17,6 +18,7 @@ import type { VisibilityState } from "@/service/permissionUtils.ts";
 import { useRoomsApi } from "@/api/useAuthenticatedApiClient.ts";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { extractRestError } from "@/i18n/errorTranslation.ts";
 import { useMainStore } from "@/zustand/mainStore.ts";
 import {
   Select,
@@ -40,6 +42,7 @@ export function CreateRoomDialog({
   open,
   onOpenChange,
 }: Readonly<CreateRoomDialogProps>) {
+  const { t } = useTranslation(["home", "common"]);
   const NO_PIECE_VALUE = "__none__";
   const navigate = useNavigate();
   const roomsApi = useRoomsApi();
@@ -75,10 +78,12 @@ export function CreateRoomDialog({
       onOpenChange(false);
       resetDialog();
       void navigate(`/rooms/${newRoom.id}`);
-      toast.success("Successfully created new room!");
+      toast.success(t("home:dialogs.createRoom.success"));
     } catch (error) {
       console.error("Failed to create room:", error);
-      toast.error("Failed to create room!");
+      toast.error(
+        await extractRestError(error, "home:dialogs.createRoom.error"),
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -93,11 +98,13 @@ export function CreateRoomDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Create Room</DialogTitle>
+          <DialogTitle>{t("home:dialogs.createRoom.title")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-4">
           <div className="space-y-2">
-            <Label htmlFor="room-title">Title</Label>
+            <Label htmlFor="room-title">
+              {t("home:dialogs.roomFields.titleLabel")}
+            </Label>
             <Input
               id="room-title"
               value={roomTitle}
@@ -110,22 +117,26 @@ export function CreateRoomDialog({
                 }
               }}
               disabled={isSubmitting}
-              placeholder="Enter room title..."
+              placeholder={t("home:dialogs.roomFields.titlePlaceholder")}
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="room-piece">Piece</Label>
+            <Label htmlFor="room-piece">
+              {t("home:dialogs.roomFields.pieceLabel")}
+            </Label>
             <Select
               value={selectedPieceId}
               onValueChange={setSelectedPieceId}
               disabled={isSubmitting}
             >
               <SelectTrigger id="room-piece">
-                <SelectValue placeholder="Select a piece" />
+                <SelectValue
+                  placeholder={t("home:dialogs.roomFields.piecePlaceholder")}
+                />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={NO_PIECE_VALUE}>
-                  No piece selected
+                  {t("home:roomsOverview.noPieceSelected")}
                 </SelectItem>
                 {pieces.map((piece) => (
                   <SelectItem key={piece.id} value={piece.id}>
@@ -151,7 +162,7 @@ export function CreateRoomDialog({
             onClick={handleCancel}
             disabled={isSubmitting}
           >
-            Cancel
+            {t("common:actions.cancel")}
           </Button>
           <Button
             onClick={() => {
@@ -159,7 +170,9 @@ export function CreateRoomDialog({
             }}
             disabled={isSubmitting || !roomTitle.trim()}
           >
-            {isSubmitting ? "Creating..." : "Create"}
+            {isSubmitting
+              ? t("common:actions.creating")
+              : t("common:actions.create")}
           </Button>
         </DialogFooter>
       </DialogContent>

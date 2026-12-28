@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from "react";
 import { useAuth } from "react-oidc-context";
+import { useTranslation } from "react-i18next";
 import { Spinner } from "@/shadcn/components/ui/spinner.tsx";
 import {
   markAutoLoginAttempted,
@@ -13,6 +14,7 @@ const AppUnauthenticated = lazy(() => import("@/AppUnauthenticated.tsx"));
 
 export default function App() {
   const auth = useAuth();
+  const { t } = useTranslation("auth");
 
   // Keep session state active on user load & handle renewal/expiry events
   useEffect(() => {
@@ -61,8 +63,8 @@ export default function App() {
         <Spinner className="size-6" />
         <p className="text-sm text-muted-foreground">
           {auth.activeNavigator === "signoutRedirect"
-            ? "Signing out..."
-            : "Signing in..."}
+            ? t("signingOut")
+            : t("signingIn")}
         </p>
       </div>
     );

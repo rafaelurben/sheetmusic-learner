@@ -1,6 +1,7 @@
 /*
  * (C) 2026. - Rafael Urben
  */
+import { useTranslation } from "react-i18next";
 import {
   Avatar,
   AvatarFallback,
@@ -37,6 +38,8 @@ export default function PermissionCard({
   onPermissionTypeChange,
   onRemove,
 }: Readonly<PermissionCardProps>) {
+  const { t } = useTranslation(["home", "common"]);
+
   return (
     <Card className="border-2">
       <CardContent className="flex flex-wrap items-center gap-3">
@@ -67,14 +70,20 @@ export default function PermissionCard({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={PermissionType.Owner}>Owner</SelectItem>
-              <SelectItem value={PermissionType.Editor}>Editor</SelectItem>
-              <SelectItem value={PermissionType.Reader}>Reader</SelectItem>
+              <SelectItem value={PermissionType.Owner}>
+                {t("common:permissions.OWNER")}
+              </SelectItem>
+              <SelectItem value={PermissionType.Editor}>
+                {t("common:permissions.EDITOR")}
+              </SelectItem>
+              <SelectItem value={PermissionType.Reader}>
+                {t("common:permissions.READER")}
+              </SelectItem>
             </SelectContent>
           </Select>
           {editable && (
             <DeleteButton
-              title="Remove this user?"
+              title={t("home:permissions.removeUserTitle")}
               size="normal"
               variant="outline"
               action={() => {

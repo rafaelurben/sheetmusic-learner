@@ -2,6 +2,7 @@
  * (C) 2026. - Rafael Urben
  */
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { RoomDto } from "@/api/generated/openapi";
 import { Button } from "@/shadcn/components/ui/button.tsx";
 import {
@@ -35,6 +36,7 @@ function EditRoomDialogForm({
   room,
   onClose,
 }: Readonly<{ room: RoomDto; onClose: () => void }>) {
+  const { t } = useTranslation(["home", "common"]);
   const piecesById = useMainStore((state) => state.pieces);
   const pieces = useMemo(() => Object.values(piecesById), [piecesById]);
   const [roomTitle, setRoomTitle] = useState(room.title);
@@ -74,7 +76,9 @@ function EditRoomDialogForm({
     <>
       <div className="space-y-4 py-4">
         <div className="space-y-2">
-          <Label htmlFor="room-title">Title</Label>
+          <Label htmlFor="room-title">
+            {t("home:dialogs.roomFields.titleLabel")}
+          </Label>
           <Input
             id="room-title"
             value={roomTitle}
@@ -86,17 +90,23 @@ function EditRoomDialogForm({
                 handleSave();
               }
             }}
-            placeholder="Enter room title..."
+            placeholder={t("home:dialogs.roomFields.titlePlaceholder")}
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="room-piece">Piece</Label>
+          <Label htmlFor="room-piece">
+            {t("home:dialogs.roomFields.pieceLabel")}
+          </Label>
           <Select value={selectedPieceId} onValueChange={setSelectedPieceId}>
             <SelectTrigger id="room-piece">
-              <SelectValue placeholder="Select a piece" />
+              <SelectValue
+                placeholder={t("home:dialogs.roomFields.piecePlaceholder")}
+              />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={NO_PIECE_VALUE}>No piece selected</SelectItem>
+              <SelectItem value={NO_PIECE_VALUE}>
+                {t("home:roomsOverview.noPieceSelected")}
+              </SelectItem>
               {pieces.map((piece) => (
                 <SelectItem key={piece.id} value={piece.id}>
                   {piece.title}
@@ -108,10 +118,10 @@ function EditRoomDialogForm({
       </div>
       <DialogFooter>
         <Button variant="outline" onClick={onClose}>
-          Cancel
+          {t("common:actions.cancel")}
         </Button>
         <Button onClick={handleSave} disabled={!trimmedTitle}>
-          Save
+          {t("common:actions.save")}
         </Button>
       </DialogFooter>
     </>
@@ -123,11 +133,13 @@ export default function EditRoomDialog({
   onOpenChange,
   room,
 }: Readonly<EditRoomDialogProps>) {
+  const { t } = useTranslation("home");
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Edit Room</DialogTitle>
+          <DialogTitle>{t("dialogs.editRoom.title")}</DialogTitle>
         </DialogHeader>
         {open ? (
           <EditRoomDialogForm

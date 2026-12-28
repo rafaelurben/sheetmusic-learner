@@ -1,12 +1,10 @@
 /*
  * (C) 2026. - Rafael Urben
  */
+import { useTranslation } from "react-i18next";
 import { PermissionType } from "@/api/generated/openapi";
 import { Badge } from "@/shadcn/components/ui/badge.tsx";
-import {
-  getPermissionLabel,
-  getVisibilityInfo,
-} from "@/pages/overview/overviewUtils.ts";
+import { getVisibilityInfo } from "@/pages/overview/overviewUtils.ts";
 import {
   CrownIcon,
   EyeIcon,
@@ -21,28 +19,28 @@ interface RoleBadgeProps {
 }
 
 export function RoleBadge({ permissionType }: Readonly<RoleBadgeProps>) {
-  const label = getPermissionLabel(permissionType);
+  const { t } = useTranslation("common");
 
   switch (permissionType) {
     case PermissionType.Owner:
       return (
         <Badge variant="default">
           <CrownIcon />
-          {label}
+          {t("permissions.OWNER")}
         </Badge>
       );
     case PermissionType.Editor:
       return (
         <Badge variant="secondary">
           <PencilIcon />
-          {label}
+          {t("permissions.EDITOR")}
         </Badge>
       );
     case PermissionType.Reader:
       return (
         <Badge variant="outline">
           <EyeIcon />
-          {label}
+          {t("permissions.READER")}
         </Badge>
       );
   }
@@ -57,6 +55,7 @@ export function VisibilityBadge({
   isPublic,
   isDiscoverable,
 }: Readonly<VisibilityBadgeProps>) {
+  const { t } = useTranslation(["home", "common"]);
   const visibility = getVisibilityInfo(isPublic, isDiscoverable);
 
   switch (visibility.kind) {
@@ -67,7 +66,7 @@ export function VisibilityBadge({
           className="border-green-300 bg-green-50 text-green-900 dark:border-green-700 dark:bg-green-950/40 dark:text-green-200"
         >
           <LockIcon />
-          {visibility.label}
+          {t("common:visibility.private")}
         </Badge>
       );
     case "discoverable":
@@ -77,14 +76,14 @@ export function VisibilityBadge({
           className="border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200"
         >
           <GlobeIcon />
-          {visibility.label}
+          {t("common:visibility.discoverable")}
         </Badge>
       );
     case "unlisted":
       return (
         <Badge variant="outline">
           <LinkIcon />
-          {visibility.label}
+          {t("home:visibility.unlisted")}
         </Badge>
       );
   }

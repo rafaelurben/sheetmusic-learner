@@ -2,6 +2,7 @@
  * (C) 2026. - Rafael Urben
  */
 import { type SubmitEvent, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { Button } from "@/shadcn/components/ui/button.tsx";
 import {
   Dialog,
@@ -42,6 +43,7 @@ function EditPieceDialogForm({
   piece,
   onClose,
 }: Readonly<{ piece: PieceDto; onClose: () => void }>) {
+  const { t } = useTranslation("common");
   const [values, setValues] = useState<PieceMetadataFormValues>(() =>
     toFormValues(piece),
   );
@@ -91,9 +93,9 @@ function EditPieceDialogForm({
       </div>
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onClose}>
-          Cancel
+          {t("actions.cancel")}
         </Button>
-        <Button type="submit">Save</Button>
+        <Button type="submit">{t("actions.save")}</Button>
       </DialogFooter>
     </form>
   );
@@ -104,17 +106,25 @@ export default function EditPieceDialog({
   onOpenChange,
   piece,
 }: Readonly<EditPieceDialogProps>) {
+  const { t } = useTranslation("home");
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Edit Piece</DialogTitle>
+          <DialogTitle>{t("dialogs.editPiece.title")}</DialogTitle>
           <DialogDescription>
-            Fields marked with{" "}
-            <span className="text-destructive" aria-hidden="true">
-              *
-            </span>{" "}
-            are required.
+            <Trans
+              i18nKey="dialogs.requiredFieldsHint"
+              ns="home"
+              components={{
+                asterisk: (
+                  <span className="text-destructive" aria-hidden="true">
+                    *
+                  </span>
+                ),
+              }}
+            />
           </DialogDescription>
         </DialogHeader>
         {open ? (

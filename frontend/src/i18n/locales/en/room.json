@@ -1,0 +1,48 @@
+{
+  "unknownRoom": "Unknown room",
+  "header": {
+    "title": "Room: {{title}}",
+    "permissions": "Permissions"
+  },
+  "deleteConfirm": {
+    "title": "Delete this room?"
+  },
+  "emptyPiece": "No piece loaded for this room.",
+  "permissionsSheet": {
+    "title": "Permissions"
+  },
+  "notFound": {
+    "title": "Room not found",
+    "description": "This room was not found."
+  },
+  "errors": {
+    "loadFailed": "Failed to load room.",
+    "loadPieceFailed": "Failed to load piece for this room."
+  },
+  "toasts": {
+    "deleted": "Room deleted.",
+    "deleteFailed": "Failed to delete room.",
+    "visibilityUpdateFailed": "Failed to send visibility update request.",
+    "permissionAddSent": "Permission add request sent.",
+    "permissionAddFailed": "Failed to send add permission request.",
+    "permissionUpdateSent": "Permission update request sent.",
+    "permissionUpdateFailed": "Failed to send update permission request.",
+    "permissionRemoveSent": "Permission remove request sent.",
+    "permissionRemoveFailed": "Failed to send permission remove request."
+  },
+  "events": {
+    "newChatMessage": "New chat message!",
+    "anonymousUser": "A user",
+    "userJoined": "{{name}} joined the room.",
+    "userLeft": "{{name}} left the room.",
+    "roomDeleted": "The room you were in has been deleted.",
+    "pieceDeleted": "The piece shown in this room has been deleted."
+  },
+  "chat": {
+    "title": "Chat",
+    "toggle": "Toggle chat",
+    "empty": "Start chatting by sending a message. The chat history is only kept as long as you stay in this room.",
+    "placeholder": "Type a message...",
+    "send": "Send message"
+  }
+}
