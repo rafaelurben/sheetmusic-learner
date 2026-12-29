@@ -13,6 +13,16 @@ public interface S3Service {
    */
   String uploadFile(String key, String mediaType, MultipartFile file);
 
+  /**
+   * Upload raw bytes to S3.
+   *
+   * @return the public URL of the uploaded file.
+   */
+  String uploadFile(String key, String mediaType, byte[] content);
+
+  /** Download raw bytes of a file from S3. */
+  byte[] downloadFile(String key);
+
   /** Delete a file in S3. */
   void deleteFile(String key);
 }

@@ -29,6 +29,7 @@
   "piecesOverview": {
     "subtitle": "Verwalte Stücke, die direkt mit dir geteilt wurden, oder entdecke öffentliche Noten.",
     "createButton": "Stück erstellen",
+    "importButton": "Stück importieren",
     "searchPlaceholder": "Stücke nach Titel, Komponist:in, Schwierigkeitsgrad suchen...",
     "directAccess": {
       "title": "Stücke mit direktem Zugriff",
@@ -75,6 +76,20 @@
       "title": "Stück erstellen",
       "success": "Neues Stück erfolgreich erstellt!",
       "error": "Stück konnte nicht erstellt werden!"
+    },
+    "importPiece": {
+      "title": "Stück importieren",
+      "description": "Lade ein zuvor exportiertes Stück-ZIP-Archiv hoch, um ein neues privates Stück zu erstellen.",
+      "fileLabel": "Stück-Archiv (.zip)",
+      "selectFileHint": "Wähle ein aus sheetmusic-learner exportiertes .zip-Archiv aus (max. 50 MB).",
+      "selectedFile": "Ausgewählt: {{name}} ({{size}})",
+      "fileRequired": "Bitte wähle ein ZIP-Archiv zum Importieren aus.",
+      "invalidFileType": "Es werden nur .zip-Archive unterstützt.",
+      "fileTooLarge": "Die ausgewählte Datei überschreitet das 50-MB-Upload-Limit.",
+      "submit": "Importieren",
+      "submitting": "Importiere...",
+      "success": "Stück erfolgreich importiert!",
+      "error": "Stück konnte nicht importiert werden."
     },
     "editPiece": {
       "title": "Stück bearbeiten"

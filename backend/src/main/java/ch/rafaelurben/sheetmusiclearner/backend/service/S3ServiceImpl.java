@@ -44,6 +44,24 @@ public class S3ServiceImpl implements S3Service {
   }
 
   @Override
+  public String uploadFile(final String key, final String mediaType, final byte[] content) {
+    s3Client.putObject(
+        d -> d.bucket(s3Properties.getBucket()).key(key).contentType(mediaType),
+        RequestBody.fromBytes(content));
+
+    String publicUrl = String.format("%s/%s", resolvePublicBaseUrl(), trimLeadingSlash(key));
+    log.info("Uploaded score sheet to S3: {}", publicUrl);
+    return publicUrl;
+  }
+
+  @Override
+  public byte[] downloadFile(final String key) {
+    return s3Client
+        .getObjectAsBytes(b -> b.bucket(s3Properties.getBucket()).key(key))
+        .asByteArray();
+  }
+
+  @Override
   public void deleteFile(final String key) {
     s3Client.deleteObject(b -> b.bucket(s3Properties.getBucket()).key(key));
 

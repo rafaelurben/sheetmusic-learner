@@ -4,6 +4,8 @@
     "unknownPiece": "Unknown piece",
     "playInDialog": "Play in dialog",
     "permissions": "Permissions",
+    "export": "Export",
+    "exporting": "Exporting...",
     "history": "History",
     "deleteConfirm": "Delete this piece?",
     "notFoundTitle": "Piece not found",
@@ -12,6 +14,7 @@
   "toasts": {
     "deleted": "Piece deleted.",
     "deleteFailed": "Failed to delete piece.",
+    "exportFailed": "Failed to export piece.",
     "loadFailed": "Failed to load piece.",
     "deletedWhileViewing": "The piece you were viewing has been deleted.",
     "visibilityUpdateFailed": "Failed to send visibility update request.",

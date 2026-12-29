@@ -26,12 +26,16 @@ import {
 import { useMainStore } from "@/zustand/mainStore.ts";
 import { usePieceStore } from "@/zustand/pieceStore.ts";
 import { usePageTitle } from "@/zustand/pageTitleStore.ts";
-import { HistoryIcon, PlayIcon, UsersIcon } from "lucide-react";
+import { DownloadIcon, HistoryIcon, PlayIcon, UsersIcon } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import PiecePlayerDialog from "@/pages/piece/PiecePlayerDialog.tsx";
 import DeleteButton from "@/components/deleteButton.tsx";
+import {
+  extractFilenameFromContentDisposition,
+  triggerBlobDownload,
+} from "@/service/pieceTransferUtils.ts";
 
 export default function PiecePage() {
   const { t } = useTranslation("piece");
@@ -45,6 +49,7 @@ export default function PiecePage() {
   const [isPlayerOpen, setIsPlayerOpen] = useState(false);
   const [isEditingPiece, setIsEditingPiece] = useState(false);
   const [isDeletingPiece, setIsDeletingPiece] = useState(false);
+  const [isExportingPiece, setIsExportingPiece] = useState(false);
   const [timelineSelection, setTimelineSelection] =
     useState<TimelineSelection | null>(null);
 
@@ -74,6 +79,26 @@ export default function PiecePage() {
       toast.error(await extractRestError(error, "piece:toasts.deleteFailed"));
     } finally {
       setIsDeletingPiece(false);
+    }
+  };
+
+  const handleExportPiece = async () => {
+    if (!canEditPiece || isExportingPiece) return;
+
+    setIsExportingPiece(true);
+    try {
+      const response = await piecesApi.exportPieceRaw({ id: piece.id });
+      const blob = await response.value();
+      const filename = extractFilenameFromContentDisposition(
+        response.raw.headers.get("Content-Disposition"),
+        piece.title,
+      );
+      triggerBlobDownload(blob, filename);
+    } catch (error) {
+      console.error("Failed to export piece:", error);
+      toast.error(await extractRestError(error, "piece:toasts.exportFailed"));
+    } finally {
+      setIsExportingPiece(false);
     }
   };
 
@@ -169,16 +194,29 @@ export default function PiecePage() {
               {t("page.permissions")}
             </Button>
             {canEditPiece && (
-              <Button
-                variant="outline"
-                className="gap-2"
-                onClick={() => {
-                  setIsHistoryOpen(true);
-                }}
-              >
-                <HistoryIcon className="size-4" />
-                {t("page.history")}
-              </Button>
+              <>
+                <Button
+                  variant="outline"
+                  className="gap-2"
+                  disabled={isExportingPiece}
+                  onClick={() => {
+                    void handleExportPiece();
+                  }}
+                >
+                  <DownloadIcon className="size-4" />
+                  {isExportingPiece ? t("page.exporting") : t("page.export")}
+                </Button>
+                <Button
+                  variant="outline"
+                  className="gap-2"
+                  onClick={() => {
+                    setIsHistoryOpen(true);
+                  }}
+                >
+                  <HistoryIcon className="size-4" />
+                  {t("page.history")}
+                </Button>
+              </>
             )}
             {isOwner && (
               <DeleteButton

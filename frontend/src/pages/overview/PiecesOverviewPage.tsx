@@ -12,9 +12,11 @@ import {
   Music2Icon,
   PlusIcon,
   SearchIcon,
+  UploadIcon,
 } from "lucide-react";
 import type { PieceMetadataDto } from "@/api/generated/openapi";
 import { CreatePieceDialog } from "@/components/dialogs/CreatePieceDialog.tsx";
+import { ImportPieceDialog } from "@/components/dialogs/ImportPieceDialog.tsx";
 import {
   RoleBadge,
   VisibilityBadge,
@@ -108,6 +110,7 @@ export default function PiecesOverviewPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [roleFilter, setRoleFilter] = useState<RoleFilter>("ALL");
   const [isCreatingPiece, setIsCreatingPiece] = useState(false);
+  const [isImportingPiece, setIsImportingPiece] = useState(false);
 
   const { directAccess, publicDiscoverable } = useMemo(
     () => partitionByAccess(Object.values(piecesRecord)),
@@ -152,15 +155,26 @@ export default function PiecesOverviewPage() {
     [publicDiscoverable, searchTerm],
   );
 
-  const createButton = (
-    <Button
-      onClick={() => {
-        setIsCreatingPiece(true);
-      }}
-    >
-      <PlusIcon />
-      {t("home:piecesOverview.createButton")}
-    </Button>
+  const actionButtons = (
+    <div className="flex items-center gap-2">
+      <Button
+        variant="outline"
+        onClick={() => {
+          setIsImportingPiece(true);
+        }}
+      >
+        <UploadIcon />
+        {t("home:piecesOverview.importButton")}
+      </Button>
+      <Button
+        onClick={() => {
+          setIsCreatingPiece(true);
+        }}
+      >
+        <PlusIcon />
+        {t("home:piecesOverview.createButton")}
+      </Button>
+    </div>
   );
 
   return (
@@ -174,7 +188,7 @@ export default function PiecesOverviewPage() {
             {t("home:piecesOverview.subtitle")}
           </p>
         </div>
-        {createButton}
+        {actionButtons}
       </div>
 
       <div className="relative max-w-md">
@@ -207,7 +221,7 @@ export default function PiecesOverviewPage() {
         filteredEmptyDescription={t(
           "home:piecesOverview.directAccess.filteredEmptyDescription",
         )}
-        emptyAction={createButton}
+        emptyAction={actionButtons}
         headerAction={
           directAccess.length > 0 ? (
             <RoleFilterButtons value={roleFilter} onChange={setRoleFilter} />
@@ -246,6 +260,10 @@ export default function PiecesOverviewPage() {
       <CreatePieceDialog
         open={isCreatingPiece}
         onOpenChange={setIsCreatingPiece}
+      />
+      <ImportPieceDialog
+        open={isImportingPiece}
+        onOpenChange={setIsImportingPiece}
       />
     </div>
   );
