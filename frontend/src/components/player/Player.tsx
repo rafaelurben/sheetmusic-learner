@@ -161,6 +161,7 @@ export default function Player({
             canEdit={false}
             activeBar={currentBar}
             activeSectionId={currentSection?.id}
+            autoScrollActiveBar={playbackState.playing}
             onBarClick={showControls ? onBarChange : undefined}
             onSectionClick={showControls ? handleSectionChange : undefined}
           />

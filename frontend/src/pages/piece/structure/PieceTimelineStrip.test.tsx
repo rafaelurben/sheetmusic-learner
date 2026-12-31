@@ -379,4 +379,76 @@ describe("PieceTimelineStrip", () => {
       repeatRuleId: "r1",
     });
   });
+
+  it("auto-scrolls the timeline container during playback to keep activeBar visible", () => {
+    const longStructure: PieceStructureDto = {
+      ...sampleStructure,
+      totalBars: 60,
+    };
+
+    act(() => {
+      root.render(
+        <PieceTimelineStrip
+          pieceId="piece-1"
+          structure={longStructure}
+          canEdit={false}
+          activeBar={1}
+          autoScrollActiveBar={true}
+        />,
+      );
+    });
+
+    const scrollContainer = container.querySelector<HTMLDivElement>(
+      '[data-timeline-scroll-container="true"]',
+    );
+    expect(scrollContainer).not.toBeNull();
+    if (!scrollContainer) return;
+
+    Object.defineProperty(scrollContainer, "clientWidth", {
+      value: 200,
+      configurable: true,
+    });
+    Object.defineProperty(scrollContainer, "scrollWidth", {
+      value: 60 * 28,
+      configurable: true,
+    });
+    scrollContainer.scrollLeft = 0;
+
+    const scrollToSpy = vi.fn();
+    scrollContainer.scrollTo = scrollToSpy;
+
+    // Bar 30 is well beyond the 200px viewport (left = 29 * 28 = 812)
+    act(() => {
+      root.render(
+        <PieceTimelineStrip
+          pieceId="piece-1"
+          structure={longStructure}
+          canEdit={false}
+          activeBar={30}
+          autoScrollActiveBar={true}
+        />,
+      );
+    });
+
+    expect(scrollToSpy).toHaveBeenCalledWith({
+      left: 29 * 28 - 200 * 0.25,
+      behavior: "smooth",
+    });
+
+    // When autoScrollActiveBar is false (paused), changing activeBar does not auto-scroll
+    scrollToSpy.mockClear();
+    act(() => {
+      root.render(
+        <PieceTimelineStrip
+          pieceId="piece-1"
+          structure={longStructure}
+          canEdit={false}
+          activeBar={50}
+          autoScrollActiveBar={false}
+        />,
+      );
+    });
+
+    expect(scrollToSpy).not.toHaveBeenCalled();
+  });
 });

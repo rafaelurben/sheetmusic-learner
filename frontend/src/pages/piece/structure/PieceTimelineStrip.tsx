@@ -1,7 +1,7 @@
 /*
  * (C) 2026. - Rafael Urben
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type {
   MeterChangeDto,
@@ -48,6 +48,7 @@ interface PieceTimelineStripProps {
   canEdit: boolean;
   activeBar?: number | null;
   activeSectionId?: string;
+  autoScrollActiveBar?: boolean;
   selectedElement?: TimelineSelection | null;
   onBarClick?: (bar: number) => void;
   onSectionClick?: (sectionPosition: number) => void;
@@ -73,12 +74,14 @@ export default function PieceTimelineStrip({
   canEdit,
   activeBar,
   activeSectionId,
+  autoScrollActiveBar = false,
   selectedElement,
   onBarClick,
   onSectionClick,
   onSelectElement,
 }: Readonly<PieceTimelineStripProps>) {
   const { t } = useTranslation("piece");
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [dragStartBar, setDragStartBar] = useState<number | null>(null);
   const [dragEndBar, setDragEndBar] = useState<number | null>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -96,6 +99,54 @@ export default function PieceTimelineStrip({
 
   const totalBars = structure.totalBars;
   const totalWidth = Math.max(totalBars * BAR_WIDTH_PX, 240);
+
+  useEffect(() => {
+    if (
+      !autoScrollActiveBar ||
+      activeBar == null ||
+      activeBar < 1 ||
+      activeBar > totalBars
+    ) {
+      return;
+    }
+
+    const scrollContainer = scrollContainerRef.current;
+    if (!scrollContainer) {
+      return;
+    }
+
+    const { clientWidth, scrollWidth, scrollLeft } = scrollContainer;
+    if (clientWidth <= 0 || scrollWidth <= clientWidth) {
+      return;
+    }
+
+    const barLeft = (activeBar - 1) * BAR_WIDTH_PX;
+    const barRight = activeBar * BAR_WIDTH_PX;
+    const edgeMargin = Math.min(BAR_WIDTH_PX * 2, clientWidth * 0.2);
+
+    const isOutOfView =
+      barLeft < scrollLeft + edgeMargin ||
+      barRight > scrollLeft + clientWidth - edgeMargin;
+
+    if (!isOutOfView) {
+      return;
+    }
+
+    const maxScrollLeft = scrollWidth - clientWidth;
+    const targetScrollLeft = Math.max(
+      0,
+      Math.min(barLeft - clientWidth * 0.25, maxScrollLeft),
+    );
+
+    if (typeof scrollContainer.scrollTo === "function") {
+      scrollContainer.scrollTo({
+        left: targetScrollLeft,
+        behavior: "smooth",
+      });
+    } else {
+      scrollContainer.scrollLeft = targetScrollLeft;
+    }
+  }, [activeBar, autoScrollActiveBar, totalBars]);
 
   const sortedMeterChanges = useMemo(
     () => [...structure.meterChanges].sort((a, b) => a.startBar - b.startBar),
@@ -594,6 +645,8 @@ export default function PieceTimelineStrip({
         </div>
 
         <div
+          ref={scrollContainerRef}
+          data-timeline-scroll-container="true"
           className="w-full max-w-full overflow-x-auto pb-1 select-none"
           onMouseUp={() => {
             setIsDragging(false);
