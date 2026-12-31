@@ -3,6 +3,9 @@ package ch.rafaelurben.sheetmusiclearner.backend.service;
 
 import ch.rafaelurben.sheetmusiclearner.backend.api.dto.*;
 import ch.rafaelurben.sheetmusiclearner.backend.config.auditing.AuditRevisionListener;
+import ch.rafaelurben.sheetmusiclearner.backend.exceptions.BadRequestException;
+import ch.rafaelurben.sheetmusiclearner.backend.exceptions.ErrorCode;
+import ch.rafaelurben.sheetmusiclearner.backend.exceptions.ObjectNotFoundException;
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.PieceHistoryRevertedEvent;
 import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.PieceMapper;
 import ch.rafaelurben.sheetmusiclearner.backend.io.mapper.ScoreSheetMapper;
@@ -23,6 +26,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.hibernate.envers.AuditReader;
 import org.hibernate.envers.AuditReaderFactory;
+import org.hibernate.envers.exception.RevisionDoesNotExistException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -84,11 +88,32 @@ public class PieceHistoryServiceImpl implements PieceHistoryService {
 
   private Piece getHistoricalPiece(
       final AuditReader auditReader, final UUID pieceId, final Number revisionId) {
-    return Optional.ofNullable(auditReader.find(Piece.class, pieceId, revisionId))
-        .orElseThrow(
-            () ->
-                new IllegalArgumentException(
-                    "Revision not found: " + revisionId + " for piece: " + pieceId));
+    AuditRevisionEntry revisionEntry;
+    try {
+      revisionEntry = auditReader.findRevision(AuditRevisionEntry.class, revisionId);
+    } catch (RevisionDoesNotExistException e) {
+      throw new ObjectNotFoundException(
+          "Revision not found: " + revisionId + " for piece: " + pieceId);
+    }
+
+    if (revisionEntry.getRevisionKind() == RevisionKind.DELETE) {
+      throw new BadRequestException(
+          ErrorCode.PIECE_DELETE_REVISION_UNAVAILABLE,
+          "Cannot preview or revert to a delete revision: " + revisionId);
+    }
+
+    Piece historicalPiece = auditReader.find(Piece.class, pieceId, revisionId);
+    if (historicalPiece == null) {
+      Set<Number> pieceRevisions = new HashSet<>(auditReader.getRevisions(Piece.class, pieceId));
+      if (pieceRevisions.contains(revisionId)) {
+        throw new BadRequestException(
+            ErrorCode.PIECE_DELETE_REVISION_UNAVAILABLE,
+            "Cannot preview or revert to a delete revision: " + revisionId);
+      }
+      throw new ObjectNotFoundException(
+          "Revision not found: " + revisionId + " for piece: " + pieceId);
+    }
+    return historicalPiece;
   }
 
   @Override

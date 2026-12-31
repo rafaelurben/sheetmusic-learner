@@ -35,6 +35,7 @@
     "loading": "Loading history...",
     "empty": "No history available",
     "fetchFailed": "Failed to fetch piece history.",
+    "previewFailed": "Failed to preview piece revision.",
     "revertFailed": "Failed to revert piece.",
     "reverted": "Piece reverted to revision {{revisionId}}.",
     "summary": "{{revisions}} across {{days}}",
@@ -51,6 +52,7 @@
     "currentTooltip": "This is the current revision.",
     "revertTooltip": "This revision was created by reverting to another revision.",
     "restoreTooltip": "This revision was created by restoring a deleted piece.",
+    "deleteTooltip": "This revision was created by deleting the piece.",
     "preview": "Preview",
     "confirmRevertTitle": "Confirm Revert",
     "confirmRevertDescription": "Are you sure you want to revert to revision {{revisionId}}? This will restore all metadata, score sheets and sections to their state at that revision. User permissions will NOT be reverted."

@@ -106,15 +106,22 @@ export default function PieceHistory({ isOpen, pieceId }: Readonly<Props>) {
   };
 
   const handlePreviewClick = async (revision: PieceHistoryRevisionDto) => {
+    if (revision.revisionKind === "DELETE") return;
     setSelectedRevision(revision);
     setIsLoadingPreview(true);
-    const piece = await piecesApi.previewPieceAtRevision({
-      id: pieceId,
-      revisionId: revision.revisionId,
-    });
-    setPreviewPiece(piece);
-    setIsLoadingPreview(false);
-    setIsPreviewPlayerOpen(true);
+    try {
+      const piece = await piecesApi.previewPieceAtRevision({
+        id: pieceId,
+        revisionId: revision.revisionId,
+      });
+      setPreviewPiece(piece);
+      setIsPreviewPlayerOpen(true);
+    } catch (error: unknown) {
+      console.error("Failed to preview piece revision:", error);
+      toast.error(await extractRestError(error, "piece:history.previewFailed"));
+    } finally {
+      setIsLoadingPreview(false);
+    }
   };
 
   const handleConfirmRevert = async () => {
@@ -211,6 +218,7 @@ export default function PieceHistory({ isOpen, pieceId }: Readonly<Props>) {
               <CollapsibleContent className="space-y-2 px-3 pb-3 pt-1">
                 {group.revisions.map((revision) => {
                   const revisionDate = new Date(revision.timestamp);
+                  const isDeleteRevision = revision.revisionKind === "DELETE";
                   return (
                     <div
                       key={revision.revisionId}
@@ -248,6 +256,15 @@ export default function PieceHistory({ isOpen, pieceId }: Readonly<Props>) {
                               {t("common:actions.restore")}
                             </Badge>
                           )}
+                          {isDeleteRevision && (
+                            <Badge
+                              className="ms-1"
+                              variant="destructive"
+                              title={t("history.deleteTooltip")}
+                            >
+                              {t("common:actions.delete")}
+                            </Badge>
+                          )}
                         </div>
                         <div className="text-sm text-muted-foreground">
                           {revision.user.firstName} {revision.user.lastName}
@@ -273,7 +290,7 @@ export default function PieceHistory({ isOpen, pieceId }: Readonly<Props>) {
                         onClick={() => {
                           void handlePreviewClick(revision);
                         }}
-                        disabled={isLoadingPreview}
+                        disabled={isLoadingPreview || isDeleteRevision}
                         className="ml-2"
                       >
                         {isLoadingPreview &&
@@ -290,7 +307,10 @@ export default function PieceHistory({ isOpen, pieceId }: Readonly<Props>) {
                         onClick={() => {
                           handleRevertClick(revision);
                         }}
-                        disabled={revision.revisionId === newestRevisionId}
+                        disabled={
+                          revision.revisionId === newestRevisionId ||
+                          isDeleteRevision
+                        }
                         className="ml-2"
                       >
                         <RotateCcw className="mr-2 h-4 w-4" />

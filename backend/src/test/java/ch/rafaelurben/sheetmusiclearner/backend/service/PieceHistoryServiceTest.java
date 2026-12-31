@@ -5,6 +5,11 @@ import static org.hibernate.Hibernate.initialize;
 import static org.junit.jupiter.api.Assertions.*;
 
 import ch.rafaelurben.sheetmusiclearner.backend.api.dto.*;
+import ch.rafaelurben.sheetmusiclearner.backend.exceptions.BadRequestException;
+import ch.rafaelurben.sheetmusiclearner.backend.exceptions.ErrorCode;
+import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.GeneralPieceNowAvailableEvent;
+import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.GeneralPieceNowUnavailableEvent;
+import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.PieceDeletedEvent;
 import ch.rafaelurben.sheetmusiclearner.backend.io.async.dto.event.PieceHistoryRevertedEvent;
 import ch.rafaelurben.sheetmusiclearner.backend.model.*;
 import ch.rafaelurben.sheetmusiclearner.backend.model.structure.*;
@@ -18,6 +23,7 @@ import jakarta.persistence.EntityManager;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.hibernate.envers.AuditReaderFactory;
 import org.junit.jupiter.api.Test;
@@ -28,6 +34,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 class PieceHistoryServiceTest extends BaseSpringBootTest {
 
   @Autowired private PieceHistoryServiceImpl pieceHistoryService;
+  @Autowired private PieceService pieceService;
+  @Autowired private AdminService adminService;
   @Autowired private PieceRepository pieceRepository;
   @Autowired private PermissionRepository permissionRepository;
   @Autowired private UserRepository userRepository;
@@ -128,6 +136,70 @@ class PieceHistoryServiceTest extends BaseSpringBootTest {
                 pieceRepository.delete(pieceToDelete);
                 pieceRepository.flush();
               });
+    }
+  }
+
+  @Test
+  void deleteAndRestoreCreatesDeleteRevisionThatCannotBePreviewedOrReverted() {
+    User owner = persistUser("owner");
+    User admin = persistUser("admin");
+    Piece originalPiece = persistOriginalPieceGraph();
+    persistPermission(originalPiece, owner, PermissionType.OWNER);
+
+    UUID pieceId = originalPiece.getId();
+
+    try {
+      TestUsers.setCurrentUser(owner);
+      pieceService.deletePiece(owner, pieceId);
+      getMessageAsserter()
+          .assertSendToUsers(
+              Set.of(owner.getId()),
+              GeneralPieceNowUnavailableEvent.class,
+              payload -> assertEquals(pieceId, payload.pieceId()));
+      getMessageAsserter()
+          .assertSend(Destinations.topicPiece(pieceId), PieceDeletedEvent.class, null);
+
+      TestUsers.setCurrentUser(admin, List.of("ADMIN"));
+      adminService.restorePiece(admin, pieceId);
+      getMessageAsserter()
+          .assertSendToUser(
+              admin.getId(),
+              GeneralPieceNowAvailableEvent.class,
+              payload -> assertEquals(pieceId, payload.piece().getId()));
+
+      List<PieceHistoryRevisionDto> history =
+          pieceHistoryService.getPieceHistoryById(admin, pieceId);
+
+      assertEquals(3, history.size());
+      assertEquals(RevisionKind.RESTORE, history.get(0).getRevisionKind());
+      assertEquals(RevisionKind.DELETE, history.get(1).getRevisionKind());
+      assertEquals(RevisionKind.DEFAULT, history.get(2).getRevisionKind());
+
+      Integer deleteRevisionId = history.get(1).getRevisionId();
+
+      BadRequestException previewEx =
+          assertThrows(
+              BadRequestException.class,
+              () -> pieceHistoryService.previewPieceAtRevision(admin, pieceId, deleteRevisionId));
+      assertEquals(ErrorCode.PIECE_DELETE_REVISION_UNAVAILABLE, previewEx.getErrorCode());
+
+      BadRequestException revertEx =
+          assertThrows(
+              BadRequestException.class,
+              () -> pieceHistoryService.restorePieceToRevision(admin, pieceId, deleteRevisionId));
+      assertEquals(ErrorCode.PIECE_DELETE_REVISION_UNAVAILABLE, revertEx.getErrorCode());
+    } finally {
+      entityManager.clear();
+      new TransactionTemplate(transactionManager)
+          .executeWithoutResult(
+              ignored ->
+                  pieceRepository
+                      .findById(pieceId)
+                      .ifPresent(
+                          piece -> {
+                            pieceRepository.delete(piece);
+                            pieceRepository.flush();
+                          }));
     }
   }
 

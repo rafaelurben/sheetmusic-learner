@@ -1129,7 +1129,7 @@ components:
 
     RevisionKind:
       type: string
-      enum: [ DEFAULT, REVERT, RESTORE ]
+      enum: [ DEFAULT, REVERT, RESTORE, DELETE ]
 
     PieceHistoryRevisionDto:
       type: object
