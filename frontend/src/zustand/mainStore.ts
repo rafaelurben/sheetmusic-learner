@@ -83,6 +83,64 @@ export interface MainStoreState {
   applyUserPermissionEvent: (event: UserPermissionEventDto) => void;
 }
 
+export const DISPLAY_OPTIONS_STORAGE_KEY =
+  "sheetmusic-learner.player-display-options";
+
+export interface PlayerDisplayOptions {
+  showMetronome: boolean;
+  showTimeline: boolean;
+  sectionHighlightingEnabled: boolean;
+}
+
+const DEFAULT_DISPLAY_OPTIONS: PlayerDisplayOptions = {
+  showMetronome: false,
+  showTimeline: false,
+  sectionHighlightingEnabled: true,
+};
+
+export function loadDisplayOptions(): PlayerDisplayOptions {
+  try {
+    const raw = globalThis.localStorage.getItem(DISPLAY_OPTIONS_STORAGE_KEY);
+    if (!raw) {
+      return { ...DEFAULT_DISPLAY_OPTIONS };
+    }
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null) {
+      return { ...DEFAULT_DISPLAY_OPTIONS };
+    }
+    const record = parsed as Record<string, unknown>;
+    return {
+      showMetronome:
+        typeof record.showMetronome === "boolean"
+          ? record.showMetronome
+          : DEFAULT_DISPLAY_OPTIONS.showMetronome,
+      showTimeline:
+        typeof record.showTimeline === "boolean"
+          ? record.showTimeline
+          : DEFAULT_DISPLAY_OPTIONS.showTimeline,
+      sectionHighlightingEnabled:
+        typeof record.sectionHighlightingEnabled === "boolean"
+          ? record.sectionHighlightingEnabled
+          : DEFAULT_DISPLAY_OPTIONS.sectionHighlightingEnabled,
+    };
+  } catch {
+    return { ...DEFAULT_DISPLAY_OPTIONS };
+  }
+}
+
+function saveDisplayOptions(options: PlayerDisplayOptions): void {
+  try {
+    globalThis.localStorage.setItem(
+      DISPLAY_OPTIONS_STORAGE_KEY,
+      JSON.stringify(options),
+    );
+  } catch {
+    // Ignore storage access errors (e.g. private mode or quota exceeded)
+  }
+}
+
+const initialDisplayOptions = loadDisplayOptions();
+
 export const useMainStore = create<MainStoreState>((set) => ({
   rooms: {},
   pieces: {},
@@ -90,9 +148,9 @@ export const useMainStore = create<MainStoreState>((set) => ({
   piecesLoaded: false,
   connected: null,
   audioContextReady: false,
-  showMetronome: false,
-  showTimeline: false,
-  sectionHighlightingEnabled: true,
+  showMetronome: initialDisplayOptions.showMetronome,
+  showTimeline: initialDisplayOptions.showTimeline,
+  sectionHighlightingEnabled: initialDisplayOptions.sectionHighlightingEnabled,
   countIn: true,
   currentUser: null,
   setConnected: (value) => {
@@ -102,13 +160,37 @@ export const useMainStore = create<MainStoreState>((set) => ({
     set({ audioContextReady: value });
   },
   setShowMetronome: (value) => {
-    set({ showMetronome: value });
+    set((state) => {
+      const next: PlayerDisplayOptions = {
+        showMetronome: value,
+        showTimeline: state.showTimeline,
+        sectionHighlightingEnabled: state.sectionHighlightingEnabled,
+      };
+      saveDisplayOptions(next);
+      return { showMetronome: value };
+    });
   },
   setShowTimeline: (value) => {
-    set({ showTimeline: value });
+    set((state) => {
+      const next: PlayerDisplayOptions = {
+        showMetronome: state.showMetronome,
+        showTimeline: value,
+        sectionHighlightingEnabled: state.sectionHighlightingEnabled,
+      };
+      saveDisplayOptions(next);
+      return { showTimeline: value };
+    });
   },
   setSectionHighlightingEnabled: (value) => {
-    set({ sectionHighlightingEnabled: value });
+    set((state) => {
+      const next: PlayerDisplayOptions = {
+        showMetronome: state.showMetronome,
+        showTimeline: state.showTimeline,
+        sectionHighlightingEnabled: value,
+      };
+      saveDisplayOptions(next);
+      return { sectionHighlightingEnabled: value };
+    });
   },
   setCountIn: (value) => {
     set({ countIn: value });

@@ -7,7 +7,11 @@ import {
   type PieceMetadataDto,
   type RoomMetadataDto,
 } from "@/api/generated/openapi";
-import { useMainStore } from "@/zustand/mainStore.ts";
+import {
+  DISPLAY_OPTIONS_STORAGE_KEY,
+  loadDisplayOptions,
+  useMainStore,
+} from "@/zustand/mainStore.ts";
 
 function makePiece(
   overrides: Partial<PieceMetadataDto> = {},
@@ -39,11 +43,15 @@ function makeRoom(overrides: Partial<RoomMetadataDto> = {}): RoomMetadataDto {
 
 describe("mainStore", () => {
   beforeEach(() => {
+    globalThis.localStorage.removeItem(DISPLAY_OPTIONS_STORAGE_KEY);
     useMainStore.setState({
       pieces: {},
       rooms: {},
       piecesLoaded: false,
       roomsLoaded: false,
+      showMetronome: false,
+      showTimeline: false,
+      sectionHighlightingEnabled: true,
     });
   });
 
@@ -310,5 +318,45 @@ describe("mainStore", () => {
     expect(
       useMainStore.getState().rooms["room-1"].userPermissionType,
     ).toBeUndefined();
+  });
+
+  it("persists player display options to localStorage and loads them back", () => {
+    const store = useMainStore.getState();
+    store.setShowMetronome(true);
+    store.setShowTimeline(true);
+    store.setSectionHighlightingEnabled(false);
+
+    const raw = globalThis.localStorage.getItem(DISPLAY_OPTIONS_STORAGE_KEY);
+    expect(raw).not.toBeNull();
+    expect(loadDisplayOptions()).toEqual({
+      showMetronome: true,
+      showTimeline: true,
+      sectionHighlightingEnabled: false,
+    });
+  });
+
+  it("falls back to defaults when stored display options are missing or invalid", () => {
+    expect(loadDisplayOptions()).toEqual({
+      showMetronome: false,
+      showTimeline: false,
+      sectionHighlightingEnabled: true,
+    });
+
+    globalThis.localStorage.setItem(DISPLAY_OPTIONS_STORAGE_KEY, "not-json");
+    expect(loadDisplayOptions()).toEqual({
+      showMetronome: false,
+      showTimeline: false,
+      sectionHighlightingEnabled: true,
+    });
+
+    globalThis.localStorage.setItem(
+      DISPLAY_OPTIONS_STORAGE_KEY,
+      JSON.stringify({ showMetronome: true, showTimeline: "invalid" }),
+    );
+    expect(loadDisplayOptions()).toEqual({
+      showMetronome: true,
+      showTimeline: false,
+      sectionHighlightingEnabled: true,
+    });
   });
 });
