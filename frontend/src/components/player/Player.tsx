@@ -2,7 +2,7 @@
  * (C) 2026. - Rafael Urben
  */
 import { Card, CardContent } from "@/shadcn/components/ui/card.tsx";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { PieceDto } from "@/api/generated/openapi";
 import PlayerMetronome from "@/components/player/PlayerMetronome.tsx";
 import PlayerSheetDisplay from "@/components/player/PlayerSheetDisplay.tsx";
@@ -10,6 +10,7 @@ import PlayerPlaybackControls from "@/components/player/PlayerPlaybackControls.t
 import PieceTimelineStrip from "@/pages/piece/structure/PieceTimelineStrip.tsx";
 import { useMainStore } from "@/zustand/mainStore.ts";
 import { useSorted } from "@/service/hooks.ts";
+import { resolveSectionLookahead } from "@/service/metronomeUtils.ts";
 import type { PlayerSectionState } from "@/interfaces/player/playerSectionState.ts";
 
 import "./player.css";
@@ -82,6 +83,24 @@ export default function Player({
             currentBar >= section.startBar && currentBar <= section.endBar,
         );
 
+  const idleLookahead = useMemo(
+    () => resolveSectionLookahead(piece.structure, currentBar),
+    [piece.structure, currentBar],
+  );
+
+  const nextSectionId =
+    effectiveSectionState !== null
+      ? effectiveSectionState.nextSectionId
+      : idleLookahead.nextSectionId;
+  const willRepeat =
+    effectiveSectionState !== null
+      ? effectiveSectionState.willRepeat
+      : idleLookahead.willRepeat;
+  const willPauseAfter =
+    effectiveSectionState !== null
+      ? effectiveSectionState.willPauseAfter
+      : idleLookahead.willPauseAfter;
+
   const handleManualPause = () => {
     onPause(currentBar);
   };
@@ -130,6 +149,9 @@ export default function Player({
         <PlayerSheetDisplay
           piece={piece}
           currentSectionId={currentSection?.id}
+          nextSectionId={nextSectionId ?? undefined}
+          willRepeat={willRepeat}
+          willPauseAfter={willPauseAfter}
           sectionPlaybackState={effectiveSectionState}
         />
 

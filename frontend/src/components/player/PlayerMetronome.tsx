@@ -178,13 +178,17 @@ export default function PlayerMetronome({
             compiled.countInDurationMs +
             timing.offsetMs;
           onSectionStateChange({
+            sectionId: timing.sectionId,
             sectionPosition: timing.sectionPosition,
+            nextSectionId: timing.nextSectionId,
+            nextSectionPosition: timing.nextSectionPosition,
             startTimeMs,
             initialDelayMs: startTimeMs - Date.now(),
             durationMs: timing.durationMs,
             repeatIndex: timing.repeatIndex,
             repeatCount: timing.repeatCount,
             willRepeat: timing.willRepeat,
+            willPauseAfter: timing.willPauseAfter,
           });
         }, offsetMs),
       );
@@ -202,13 +206,17 @@ export default function PlayerMetronome({
             compiled.countInDurationMs +
             currentTiming.offsetMs;
           onSectionStateChange({
+            sectionId: currentTiming.sectionId,
             sectionPosition: currentTiming.sectionPosition,
+            nextSectionId: currentTiming.nextSectionId,
+            nextSectionPosition: currentTiming.nextSectionPosition,
             startTimeMs,
             initialDelayMs: startTimeMs - Date.now(),
             durationMs: currentTiming.durationMs,
             repeatIndex: currentTiming.repeatIndex,
             repeatCount: currentTiming.repeatCount,
             willRepeat: currentTiming.willRepeat,
+            willPauseAfter: currentTiming.willPauseAfter,
           });
         }, 0),
       );

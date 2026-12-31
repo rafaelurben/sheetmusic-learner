@@ -29,11 +29,20 @@ export interface MeterInfo {
   bpmDisplayUnit: BpmDisplayUnit | null;
 }
 
+export interface ActiveRepeatFrame {
+  id: string;
+  startBar: number;
+  endBar: number;
+  passIndex: number;
+  passCount: number;
+}
+
 export interface UnrolledBar {
   bar: number;
   passIndex: number;
   passCount: number;
   willRepeat: boolean;
+  activeRepeats: ActiveRepeatFrame[];
 }
 
 export interface CompiledBeatTiming {
@@ -318,6 +327,7 @@ export function unrollPlaybackBars(
     passCount: number,
     activeVoltas?: VoltaDto[],
     parentRepeatId?: string,
+    activeRepeats: ActiveRepeatFrame[] = [],
   ): boolean => {
     const passNumber = passIndex + 1;
     const childRepeats = findOuterRepeatsInRange(
@@ -337,6 +347,7 @@ export function unrollPlaybackBars(
           passIndex,
           passCount,
           willRepeat: passIndex < passCount - 1,
+          activeRepeats,
         });
         if (shouldPauseAfterBar(bar, passIndex, pauseRules)) {
           stoppedAfterBar = bar;
@@ -347,6 +358,16 @@ export function unrollPlaybackBars(
       if (shouldPlayBarOnPass(repeat.startBar, passNumber, activeVoltas)) {
         const count = Math.max(2, repeat.repeatCount);
         for (let p = 0; p < count; p++) {
+          const nextRepeats: ActiveRepeatFrame[] = [
+            ...activeRepeats,
+            {
+              id: repeat.id,
+              startBar: repeat.startBar,
+              endBar: repeat.endBar,
+              passIndex: p,
+              passCount: count,
+            },
+          ];
           const stopped = emitRange(
             repeat.startBar,
             repeat.endBar,
@@ -354,6 +375,7 @@ export function unrollPlaybackBars(
             count,
             repeat.voltas,
             repeat.id,
+            nextRepeats,
           );
           if (stopped) {
             return true;
@@ -372,6 +394,7 @@ export function unrollPlaybackBars(
         passIndex,
         passCount,
         willRepeat: passIndex < passCount - 1,
+        activeRepeats,
       });
       if (shouldPauseAfterBar(bar, passIndex, pauseRules)) {
         stoppedAfterBar = bar;
@@ -407,6 +430,15 @@ export function unrollPlaybackBars(
       count,
       outer.voltas,
       outer.id,
+      [
+        {
+          id: outer.id,
+          startBar: outer.startBar,
+          endBar: outer.endBar,
+          passIndex: initialPassIndex,
+          passCount: count,
+        },
+      ],
     );
     for (let p = initialPassIndex + 1; p < count && !stopped; p++) {
       stopped = emitRange(
@@ -416,6 +448,15 @@ export function unrollPlaybackBars(
         count,
         outer.voltas,
         outer.id,
+        [
+          {
+            id: outer.id,
+            startBar: outer.startBar,
+            endBar: outer.endBar,
+            passIndex: p,
+            passCount: count,
+          },
+        ],
       );
     }
     if (!stopped && outer.endBar < structure.totalBars) {
@@ -538,6 +579,7 @@ export function compilePlaybackTimeline(
     section: SectionDto;
     startOffsetMs: number;
     durationMs: number;
+    wholeRepeatKey: string;
     passIndex: number;
     passCount: number;
     willRepeat: boolean;
@@ -548,11 +590,14 @@ export function compilePlaybackTimeline(
     sectionTimings.push({
       sectionId: activeSectionRun.section.id,
       sectionPosition: activeSectionRun.section.position,
+      nextSectionId: null,
+      nextSectionPosition: null,
       offsetMs: activeSectionRun.startOffsetMs - countInDurationMs,
       durationMs: activeSectionRun.durationMs,
       repeatIndex: activeSectionRun.passIndex,
       repeatCount: activeSectionRun.passCount,
       willRepeat: activeSectionRun.willRepeat,
+      willPauseAfter: false,
     });
     activeSectionRun = null;
   };
@@ -605,24 +650,34 @@ export function compilePlaybackTimeline(
     }
 
     if (section) {
-      const sameRun = activeSectionRun?.section.id === section.id;
+      const wholeSectionRepeats = unrolled.activeRepeats.filter(
+        (r) => r.startBar <= section.startBar && r.endBar >= section.endBar,
+      );
+      const innermostWholeRepeat = wholeSectionRepeats.at(-1);
+      const wholeRepeatKey = wholeSectionRepeats
+        .map((r) => `${r.id}:${String(r.passIndex)}`)
+        .join("|");
+      const wholePassIndex = innermostWholeRepeat?.passIndex ?? 0;
+      const wholePassCount = innermostWholeRepeat?.passCount ?? 1;
+      const wholeWillRepeat = wholeSectionRepeats.some(
+        (r) => r.passIndex < r.passCount - 1,
+      );
+
+      const sameRun =
+        activeSectionRun?.section.id === section.id &&
+        activeSectionRun.wholeRepeatKey === wholeRepeatKey;
       if (sameRun && activeSectionRun) {
         activeSectionRun.durationMs += barDurationMs;
-        activeSectionRun.passIndex = unrolled.passIndex;
-        activeSectionRun.passCount = Math.max(
-          activeSectionRun.passCount,
-          unrolled.passCount,
-        );
-        activeSectionRun.willRepeat = unrolled.willRepeat;
       } else {
         flushSectionRun();
         activeSectionRun = {
           section,
           startOffsetMs: barStartOffsetMs,
           durationMs: barDurationMs,
-          passIndex: unrolled.passIndex,
-          passCount: unrolled.passCount,
-          willRepeat: unrolled.willRepeat,
+          wholeRepeatKey,
+          passIndex: wholePassIndex,
+          passCount: wholePassCount,
+          willRepeat: wholeWillRepeat,
         };
       }
     } else {
@@ -636,6 +691,52 @@ export function compilePlaybackTimeline(
       ? stoppedAfterBar + 1
       : undefined;
 
+  const findNextDistinctSectionAfterPause = (
+    currentSectionId: string,
+  ): SectionDto | undefined => {
+    if (nextBar === undefined) {
+      return undefined;
+    }
+    const postPause = unrollPlaybackBars(structure, nextBar);
+    for (const postBar of postPause.bars) {
+      const candidate = findSectionForBar(postBar.bar, sortedSections);
+      if (candidate && candidate.id !== currentSectionId) {
+        return candidate;
+      }
+    }
+    return sortedSections.find(
+      (s) => s.startBar >= nextBar && s.id !== currentSectionId,
+    );
+  };
+
+  for (let i = 0; i < sectionTimings.length; i++) {
+    const current = sectionTimings[i];
+    const nextDistinct = sectionTimings
+      .slice(i + 1)
+      .find((candidate) => candidate.sectionId !== current.sectionId);
+
+    if (nextDistinct) {
+      current.nextSectionId = nextDistinct.sectionId;
+      current.nextSectionPosition = nextDistinct.sectionPosition;
+    } else if (stoppedAfterBar !== undefined) {
+      const postPauseSection = findNextDistinctSectionAfterPause(
+        current.sectionId,
+      );
+      if (postPauseSection) {
+        current.nextSectionId = postPauseSection.id;
+        current.nextSectionPosition = postPauseSection.position;
+      }
+    }
+  }
+
+  if (stoppedAfterBar !== undefined && sectionTimings.length > 0) {
+    const stoppedSection = findSectionForBar(stoppedAfterBar, sortedSections);
+    const lastTiming = sectionTimings[sectionTimings.length - 1];
+    if (!stoppedSection || stoppedSection.id === lastTiming.sectionId) {
+      lastTiming.willPauseAfter = true;
+    }
+  }
+
   return {
     playlist,
     beatTimings,
@@ -643,6 +744,65 @@ export function compilePlaybackTimeline(
     countInDurationMs,
     totalDurationMs: currentOffsetMs - countInDurationMs,
     nextBar,
+  };
+}
+
+export interface SectionLookahead {
+  currentSectionId: string | null;
+  nextSectionId: string | null;
+  willRepeat: boolean;
+  willPauseAfter: boolean;
+}
+
+export function resolveSectionLookahead(
+  structure: PieceStructureDto | undefined,
+  currentBar: number,
+): SectionLookahead {
+  if (!structure || structure.totalBars <= 0) {
+    return {
+      currentSectionId: null,
+      nextSectionId: null,
+      willRepeat: false,
+      willPauseAfter: false,
+    };
+  }
+
+  const compiled = compilePlaybackTimeline(structure, currentBar, 1, false);
+  const sortedSections = [...structure.sections].sort(
+    (a, b) => a.position - b.position,
+  );
+  const currentSection = findSectionForBar(
+    resolveStartBar(structure, currentBar),
+    sortedSections,
+  );
+
+  if (!currentSection) {
+    return {
+      currentSectionId: null,
+      nextSectionId: null,
+      willRepeat: false,
+      willPauseAfter: false,
+    };
+  }
+
+  const firstTiming = compiled.sectionTimings.at(0);
+  if (firstTiming?.sectionId === currentSection.id) {
+    return {
+      currentSectionId: currentSection.id,
+      nextSectionId: firstTiming.nextSectionId,
+      willRepeat: firstTiming.willRepeat,
+      willPauseAfter: firstTiming.willPauseAfter,
+    };
+  }
+
+  const nextPositional = sortedSections.find(
+    (s) => s.position > currentSection.position && s.id !== currentSection.id,
+  );
+  return {
+    currentSectionId: currentSection.id,
+    nextSectionId: nextPositional?.id ?? null,
+    willRepeat: false,
+    willPauseAfter: false,
   };
 }
 

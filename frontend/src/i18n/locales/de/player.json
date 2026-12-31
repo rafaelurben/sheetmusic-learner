@@ -41,6 +41,12 @@
     "displayOptions": {
       "openLabel": "Anzeigeoptionen öffnen",
       "title": "Anzeigeoptionen",
+      "viewMode": {
+        "label": "Ansichtsmodus",
+        "alternating": "Wechselnd (ohne Sprung)",
+        "stacked": "Aktuell & nächster",
+        "full": "Ganze Seite"
+      },
       "showMetronome": "Metronom anzeigen",
       "highlightSection": "Aktuellen Abschnitt hervorheben",
       "showTimeline": "Zeitachse anzeigen"
@@ -52,6 +58,11 @@
   },
   "sheetDisplay": {
     "noScoreSheets": "Dieses Stück hat noch keine Notenblätter.",
-    "sectionWillRepeat": "Dieser Abschnitt wird wiederholt"
+    "sectionWillRepeat": "Dieser Abschnitt wird wiederholt",
+    "sectionWillPause": "Wiedergabe pausiert nach diesem Abschnitt",
+    "currentBadge": "Aktuell",
+    "nextBadge": "Nächster",
+    "endOfPiece": "Ende des Stücks",
+    "missingScoreSheet": "Kein Notenblatt zugewiesen"
   }
 }
