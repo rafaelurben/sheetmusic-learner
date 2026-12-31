@@ -4,6 +4,7 @@ package ch.rafaelurben.sheetmusiclearner.backend.service;
 import static org.hibernate.Hibernate.initialize;
 
 import ch.rafaelurben.sheetmusiclearner.backend.api.dto.*;
+import ch.rafaelurben.sheetmusiclearner.backend.config.auditing.AuditRevisionListener;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.BadRequestException;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.ErrorCode;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.ObjectNotFoundException;
@@ -22,6 +23,8 @@ import java.util.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 @RequiredArgsConstructor
@@ -114,8 +117,25 @@ public class RoomServiceImpl implements RoomService {
     boolean wasDiscoverable = room.isDiscoverable();
     Collection<UUID> permittedUserIds = permissionService.getPermittedUserIds(room);
 
-    roomRepository.delete(room);
-    roomRepository.flush();
+    AuditRevisionListener.setRevisionKind(RevisionKind.DELETE);
+    if (TransactionSynchronizationManager.isSynchronizationActive()) {
+      TransactionSynchronizationManager.registerSynchronization(
+          new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+              AuditRevisionListener.clearRevisionKind();
+            }
+          });
+    }
+
+    try {
+      roomRepository.delete(room);
+      roomRepository.flush();
+    } finally {
+      if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+        AuditRevisionListener.clearRevisionKind();
+      }
+    }
 
     permissionService.notifyDeleted(
         wasDiscoverable,

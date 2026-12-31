@@ -4,6 +4,7 @@ package ch.rafaelurben.sheetmusiclearner.backend.service;
 import static org.hibernate.Hibernate.initialize;
 
 import ch.rafaelurben.sheetmusiclearner.backend.api.dto.*;
+import ch.rafaelurben.sheetmusiclearner.backend.config.auditing.AuditRevisionListener;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.BadRequestException;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.ErrorCode;
 import ch.rafaelurben.sheetmusiclearner.backend.exceptions.InsufficientPermissionException;
@@ -30,6 +31,8 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 @Service
@@ -174,8 +177,25 @@ public class PieceServiceImpl implements PieceService {
 
     permissionService.ensurePermission(piece, user, EnumSet.of(PermissionType.OWNER));
 
-    pieceRepository.delete(piece);
-    pieceRepository.flush();
+    AuditRevisionListener.setRevisionKind(RevisionKind.DELETE);
+    if (TransactionSynchronizationManager.isSynchronizationActive()) {
+      TransactionSynchronizationManager.registerSynchronization(
+          new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+              AuditRevisionListener.clearRevisionKind();
+            }
+          });
+    }
+
+    try {
+      pieceRepository.delete(piece);
+      pieceRepository.flush();
+    } finally {
+      if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+        AuditRevisionListener.clearRevisionKind();
+      }
+    }
 
     return piece;
   }

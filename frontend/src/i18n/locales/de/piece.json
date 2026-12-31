@@ -35,6 +35,7 @@
     "loading": "Verlauf wird geladen...",
     "empty": "Kein Verlauf verfügbar",
     "fetchFailed": "Verlauf des Stücks konnte nicht geladen werden.",
+    "previewFailed": "Vorschau der Stückversion konnte nicht geladen werden.",
     "revertFailed": "Stück konnte nicht zurückgesetzt werden.",
     "reverted": "Stück auf Version {{revisionId}} zurückgesetzt.",
     "summary": "{{revisions}} an {{days}}",
@@ -51,6 +52,7 @@
     "currentTooltip": "Dies ist die aktuelle Version.",
     "revertTooltip": "Diese Version wurde durch Zurücksetzen auf eine andere Version erstellt.",
     "restoreTooltip": "Diese Version wurde durch Wiederherstellen eines gelöschten Stücks erstellt.",
+    "deleteTooltip": "Diese Version wurde durch Löschen des Stücks erstellt.",
     "preview": "Vorschau",
     "confirmRevertTitle": "Zurücksetzen bestätigen",
     "confirmRevertDescription": "Möchtest du wirklich auf Version {{revisionId}} zurücksetzen? Dadurch werden alle Metadaten, Notenblätter und Abschnitte auf den Stand dieser Version zurückgesetzt. Benutzerberechtigungen werden NICHT zurückgesetzt."

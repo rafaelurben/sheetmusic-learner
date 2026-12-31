@@ -51,6 +51,7 @@
     "PERMISSION_ALREADY_EXISTS": "User already has permission for this {{resource}}.",
     "VISIBILITY_DISCOVERABLE_REQUIRES_PUBLIC": "A resource cannot be discoverable without being public.",
     "PIECE_DELETE_IN_USE": "Cannot delete piece because it is still used in at least one room.",
+    "PIECE_DELETE_REVISION_UNAVAILABLE": "A delete revision cannot be previewed or reverted to.",
     "PIECE_ALREADY_EXISTS_RESTORE": "Piece already exists and cannot be restored.",
     "PIECE_IMPORT_EMPTY_FILE": "The selected import file is empty.",
     "PIECE_IMPORT_INVALID_ZIP": "The uploaded file is not a valid ZIP archive.",
