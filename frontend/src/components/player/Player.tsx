@@ -50,6 +50,14 @@ export default function Player({
   );
   const [isFullScreen, setIsFullScreen] = useState(false);
   const showTimeline = useMainStore((s) => s.showTimeline);
+  const setActiveViewerMode = useMainStore((s) => s.setActiveViewerMode);
+
+  useEffect(() => {
+    setActiveViewerMode(showControls ? "control" : "readonly");
+    return () => {
+      setActiveViewerMode("none");
+    };
+  }, [setActiveViewerMode, showControls]);
 
   const effectiveSectionState = playbackState.playing
     ? sectionStateOverride
@@ -140,6 +148,8 @@ export default function Player({
         <PlayerPlaybackControls
           sections={sortedSections}
           currentSection={currentSection}
+          currentBar={currentBar}
+          totalBars={piece.structure.totalBars}
           playing={playbackState.playing}
           readonly={!showControls}
           tempoMultiplier={playbackState.tempoMultiplier}
@@ -149,6 +159,7 @@ export default function Player({
           onTempoMultiplierChange={onTempoMultiplierChange}
           onCountInChange={onCountInChange}
           onSectionChange={handleSectionChange}
+          onBarChange={onBarChange}
           onFullscreenToggle={handleToggleFullscreen}
           isFullScreen={isFullScreen}
           allowFullScreen={allowFullScreen}

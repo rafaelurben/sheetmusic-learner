@@ -1,4 +1,4 @@
-import { ChevronsUpDown, LogOutIcon } from "lucide-react";
+import { ChevronsUpDown, KeyboardIcon, LogOutIcon } from "lucide-react";
 
 import {
   Avatar,
@@ -12,6 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/shadcn/components/ui/dropdown-menu";
+import { Kbd } from "@/shadcn/components/ui/kbd.tsx";
 import { LanguageDropdownSubMenu } from "@/components/i18n/LanguageSwitcher.tsx";
 import { useTranslation } from "react-i18next";
 import {
@@ -22,6 +23,7 @@ import {
 } from "@/shadcn/components/ui/sidebar";
 import { useAuth } from "react-oidc-context";
 import { startLogout } from "@/service/authUtils.ts";
+import { useMainStore } from "@/zustand/mainStore.ts";
 
 export function NavUser({
   user,
@@ -34,7 +36,10 @@ export function NavUser({
 }>) {
   const { isMobile } = useSidebar();
   const auth = useAuth();
-  const { t } = useTranslation("common");
+  const { t } = useTranslation(["common", "shortcuts"]);
+  const setShortcutGuideOpen = useMainStore(
+    (state) => state.setShortcutGuideOpen,
+  );
 
   return (
     <SidebarMenu>
@@ -63,13 +68,22 @@ export function NavUser({
             sideOffset={4}
           >
             <LanguageDropdownSubMenu />
+            <DropdownMenuItem
+              onClick={() => {
+                setShortcutGuideOpen(true);
+              }}
+            >
+              <KeyboardIcon />
+              <span>{t("shortcuts:menuItem")}</span>
+              <Kbd className="ml-auto">?</Kbd>
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
               variant="destructive"
               onClick={() => void startLogout(auth)}
             >
               <LogOutIcon />
-              {t("navigation.logOut")}
+              {t("common:navigation.logOut")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

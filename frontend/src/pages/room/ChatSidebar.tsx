@@ -17,20 +17,44 @@ import {
 } from "@/shadcn/components/ui/avatar.tsx";
 import { stompPublishingService } from "@/service/stompPublishingService.ts";
 import type { SubmitEvent } from "react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { UserDto } from "@/api/generated/openapi";
 import { useTranslation } from "react-i18next";
 import { formatDateTime } from "@/i18n/format.ts";
+import { useKeyboardShortcuts } from "@/service/shortcuts/useKeyboardShortcuts.ts";
 
 export default function ChatSidebar() {
   const { t } = useTranslation(["room", "common"]);
   const roomId = useRoomStore((state) => state.room.id);
   const chatMessages = useRoomStore((state) => state.chatMessages);
   const currentUser = useMainStore((state) => state.currentUser);
-  const { toggleSidebar } = useSidebar();
+  const shortcutGuideOpen = useMainStore((state) => state.shortcutGuideOpen);
+  const { toggleSidebar, open, openMobile, isMobile } = useSidebar();
 
   const [messageInput, setMessageInput] = useState("");
   const formRef = useRef<HTMLFormElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const isChatOpen = isMobile ? openMobile : open;
+
+  useKeyboardShortcuts(
+    [
+      {
+        keys: ["c"],
+        onTrigger: () => {
+          toggleSidebar();
+        },
+      },
+    ],
+    { enabled: !shortcutGuideOpen, ignoreWhenDialogOpen: true },
+  );
+
+  useEffect(() => {
+    if (isChatOpen) {
+      requestAnimationFrame(() => {
+        inputRef.current?.focus();
+      });
+    }
+  }, [isChatOpen]);
 
   const handleSendMessage = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -147,6 +171,7 @@ export default function ChatSidebar() {
         {/* Chat Input */}
         <form className="flex gap-2" ref={formRef} onSubmit={handleSendMessage}>
           <Input
+            ref={inputRef}
             name="message"
             placeholder={t("chat.placeholder")}
             className="flex-1"

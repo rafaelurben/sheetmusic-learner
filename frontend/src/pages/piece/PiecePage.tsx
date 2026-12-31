@@ -1,4 +1,10 @@
 import { Button } from "@/shadcn/components/ui/button";
+import { Kbd } from "@/shadcn/components/ui/kbd.tsx";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/shadcn/components/ui/tooltip.tsx";
 import { type PermissionType } from "@/api/generated/openapi";
 import { usePiecesApi } from "@/api/useAuthenticatedApiClient.ts";
 import { extractRestError } from "@/i18n/errorTranslation.ts";
@@ -36,12 +42,14 @@ import {
   extractFilenameFromContentDisposition,
   triggerBlobDownload,
 } from "@/service/pieceTransferUtils.ts";
+import { useKeyboardShortcuts } from "@/service/shortcuts/useKeyboardShortcuts.ts";
 
 export default function PiecePage() {
   const { t } = useTranslation("piece");
   const piece = usePieceStore((state) => state.piece);
   const currentUserId = useMainStore((state) => state.currentUser?.id);
   const removePiece = useMainStore((state) => state.removePiece);
+  const shortcutGuideOpen = useMainStore((state) => state.shortcutGuideOpen);
   const piecesApi = usePiecesApi();
 
   const [isPermissionsOpen, setIsPermissionsOpen] = useState(false);
@@ -166,6 +174,26 @@ export default function PiecePage() {
 
   usePageTitle(piece.title);
 
+  useKeyboardShortcuts(
+    [
+      {
+        keys: ["p"],
+        onTrigger: () => {
+          setIsPlayerOpen(true);
+        },
+      },
+    ],
+    {
+      enabled:
+        !isPlayerOpen &&
+        !isEditingPiece &&
+        !isPermissionsOpen &&
+        !isHistoryOpen &&
+        !shortcutGuideOpen,
+      ignoreWhenDialogOpen: true,
+    },
+  );
+
   return (
     <div className="flex w-full min-w-0 lg:h-[calc(100svh-5.5rem)] lg:overflow-hidden">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 p-2 pt-0">
@@ -174,15 +202,23 @@ export default function PiecePage() {
             {t("page.heading", { title: piece.title })}
           </h1>
           <div className="flex items-center gap-2">
-            <Button
-              className="gap-2"
-              onClick={() => {
-                setIsPlayerOpen(true);
-              }}
-              aria-description={t("page.playInDialog")}
-            >
-              <PlayIcon className="size-4" />
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  className="gap-2"
+                  onClick={() => {
+                    setIsPlayerOpen(true);
+                  }}
+                  aria-label={t("page.playInDialog")}
+                >
+                  <PlayIcon className="size-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent className="flex items-center gap-2">
+                <span>{t("page.playInDialog")}</span>
+                <Kbd>P</Kbd>
+              </TooltipContent>
+            </Tooltip>
             <Button
               variant="outline"
               className="gap-2"

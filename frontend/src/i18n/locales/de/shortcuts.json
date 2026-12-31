@@ -1,0 +1,52 @@
+{
+  "menuItem": "Tastenkürzel",
+  "guide": {
+    "title": "Tastenkürzel",
+    "description": "Steuere Navigation und Wiedergabe schneller mit der Tastatur.",
+    "editorOnly": "Nur Bearbeiter:innen"
+  },
+  "keys": {
+    "space": "Leertaste",
+    "esc": "Esc",
+    "or": "oder"
+  },
+  "scopes": {
+    "global": "Überall",
+    "viewerPlayback": "Player — Wiedergabe & Navigation",
+    "viewerView": "Player — Ansicht & Optionen",
+    "room": "Raum",
+    "piece": "Stück"
+  },
+  "actions": {
+    "global": {
+      "toggleGuide": "Tastenkürzel anzeigen oder ausblenden",
+      "toggleSidebar": "Navigationsleiste umschalten",
+      "closeOverlay": "Geöffnetes Popover oder Dialog schliessen"
+    },
+    "viewer": {
+      "playPause": "Wiedergabe starten oder pausieren",
+      "prevSection": "Vorheriger Abschnitt",
+      "nextSection": "Nächster Abschnitt",
+      "prevBar": "Vorheriger Takt",
+      "nextBar": "Nächster Takt",
+      "restart": "Von vorne starten",
+      "jumpBar": "Zu Takt springen",
+      "jumpSection": "Zu Abschnitt springen",
+      "speedDown": "Geschwindigkeit verringern",
+      "speedUp": "Geschwindigkeit erhöhen",
+      "speedReset": "Geschwindigkeit auf 1.00x zurücksetzen",
+      "displayOptions": "Anzeigeoptionen öffnen",
+      "playbackOptions": "Wiedergabeoptionen öffnen",
+      "fullscreen": "Vollbild umschalten",
+      "toggleMetronome": "Metronom umschalten",
+      "toggleTimeline": "Zeitachse umschalten",
+      "toggleHighlight": "Abschnittshervorhebung umschalten"
+    },
+    "room": {
+      "toggleChat": "Raum-Chat umschalten"
+    },
+    "piece": {
+      "openPlayer": "Player öffnen"
+    }
+  }
+}

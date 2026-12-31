@@ -45,6 +45,8 @@ function mergeRoomMetadata(
   };
 }
 
+export type ActiveViewerMode = "none" | "readonly" | "control";
+
 export interface MainStoreState {
   connected: boolean | null;
   audioContextReady: boolean;
@@ -52,6 +54,8 @@ export interface MainStoreState {
   showTimeline: boolean;
   sectionHighlightingEnabled: boolean;
   countIn: boolean;
+  shortcutGuideOpen: boolean;
+  activeViewerMode: ActiveViewerMode;
   rooms: Record<string, RoomMetadataDto>;
   pieces: Record<string, PieceMetadataDto>;
   roomsLoaded: boolean;
@@ -64,6 +68,9 @@ export interface MainStoreState {
   setShowTimeline: (value: boolean) => void;
   setSectionHighlightingEnabled: (value: boolean) => void;
   setCountIn: (value: boolean) => void;
+  setShortcutGuideOpen: (open: boolean) => void;
+  toggleShortcutGuide: () => void;
+  setActiveViewerMode: (mode: ActiveViewerMode) => void;
   setCurrentUser: (user: UserDto) => void;
 
   setRooms: (rooms: RoomMetadataDto[]) => void;
@@ -152,6 +159,8 @@ export const useMainStore = create<MainStoreState>((set) => ({
   showTimeline: initialDisplayOptions.showTimeline,
   sectionHighlightingEnabled: initialDisplayOptions.sectionHighlightingEnabled,
   countIn: true,
+  shortcutGuideOpen: false,
+  activeViewerMode: "none",
   currentUser: null,
   setConnected: (value) => {
     set({ connected: value });
@@ -194,6 +203,15 @@ export const useMainStore = create<MainStoreState>((set) => ({
   },
   setCountIn: (value) => {
     set({ countIn: value });
+  },
+  setShortcutGuideOpen: (open) => {
+    set({ shortcutGuideOpen: open });
+  },
+  toggleShortcutGuide: () => {
+    set((state) => ({ shortcutGuideOpen: !state.shortcutGuideOpen }));
+  },
+  setActiveViewerMode: (mode) => {
+    set({ activeViewerMode: mode });
   },
   setCurrentUser: (user) => {
     set({ currentUser: user });
