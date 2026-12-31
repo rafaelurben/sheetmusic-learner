@@ -211,4 +211,15 @@ describe("PlayerPlaybackControls keyboard shortcuts", () => {
     expect(props.onPlay).not.toHaveBeenCalled();
     expect(props.onFullscreenToggle).not.toHaveBeenCalled();
   });
+
+  it("renders view mode dropdown in display options popover", () => {
+    useMainStore.setState({ sheetDisplayMode: "stacked" });
+    renderControls();
+
+    pressKey("d");
+
+    const trigger = document.querySelector("#display-view-mode");
+    expect(trigger).not.toBeNull();
+    expect(trigger?.textContent).toContain("Current & next");
+  });
 });

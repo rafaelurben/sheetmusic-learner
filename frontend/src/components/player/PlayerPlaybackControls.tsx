@@ -9,6 +9,7 @@ import {
   EyeIcon,
   HashIcon,
   HighlighterIcon,
+  LayoutPanelTopIcon,
   Maximize2Icon,
   MetronomeIcon,
   Minimize2Icon,
@@ -22,13 +23,20 @@ import { Button } from "@/shadcn/components/ui/button.tsx";
 import { Input } from "@/shadcn/components/ui/input.tsx";
 import { Kbd } from "@/shadcn/components/ui/kbd.tsx";
 import { Label } from "@/shadcn/components/ui/label.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/shadcn/components/ui/select.tsx";
 import { Switch } from "@/shadcn/components/ui/switch.tsx";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/shadcn/components/ui/tooltip.tsx";
-import { useMainStore } from "@/zustand/mainStore.ts";
+import { type SheetDisplayMode, useMainStore } from "@/zustand/mainStore.ts";
 import {
   Popover,
   PopoverContent,
@@ -107,6 +115,8 @@ export default function PlayerPlaybackControls({
   const setSectionHighlightingEnabled = useMainStore(
     (s) => s.setSectionHighlightingEnabled,
   );
+  const sheetDisplayMode = useMainStore((s) => s.sheetDisplayMode);
+  const setSheetDisplayMode = useMainStore((s) => s.setSheetDisplayMode);
   const shortcutGuideOpen = useMainStore((s) => s.shortcutGuideOpen);
 
   const [activePopover, setActivePopover] = useState<ActivePopover>(null);
@@ -656,6 +666,37 @@ export default function PlayerPlaybackControls({
             </PopoverHeader>
 
             <div className="mt-4 flex flex-col gap-3">
+              <div className="flex flex-col gap-1.5">
+                <Label
+                  className="text-sm font-medium flex items-center gap-2"
+                  htmlFor="display-view-mode"
+                >
+                  <LayoutPanelTopIcon size="1rem" />{" "}
+                  {t("controls.displayOptions.viewMode.label")}
+                </Label>
+                <Select
+                  value={sheetDisplayMode}
+                  onValueChange={(value) => {
+                    setSheetDisplayMode(value as SheetDisplayMode);
+                  }}
+                >
+                  <SelectTrigger id="display-view-mode" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="stacked">
+                      {t("controls.displayOptions.viewMode.stacked")}
+                    </SelectItem>
+                    <SelectItem value="alternating">
+                      {t("controls.displayOptions.viewMode.alternating")}
+                    </SelectItem>
+                    <SelectItem value="full">
+                      {t("controls.displayOptions.viewMode.full")}
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
               <div className="flex items-center justify-between">
                 <Label
                   className="text-sm font-medium flex items-center gap-2"

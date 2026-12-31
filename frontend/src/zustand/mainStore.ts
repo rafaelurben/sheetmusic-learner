@@ -47,12 +47,25 @@ function mergeRoomMetadata(
 
 export type ActiveViewerMode = "none" | "readonly" | "control";
 
+export type SheetDisplayMode = "full" | "stacked" | "alternating";
+
+const VALID_SHEET_DISPLAY_MODES = new Set<string>([
+  "full",
+  "stacked",
+  "alternating",
+]);
+
+function isSheetDisplayMode(value: unknown): value is SheetDisplayMode {
+  return typeof value === "string" && VALID_SHEET_DISPLAY_MODES.has(value);
+}
+
 export interface MainStoreState {
   connected: boolean | null;
   audioContextReady: boolean;
   showMetronome: boolean;
   showTimeline: boolean;
   sectionHighlightingEnabled: boolean;
+  sheetDisplayMode: SheetDisplayMode;
   countIn: boolean;
   shortcutGuideOpen: boolean;
   activeViewerMode: ActiveViewerMode;
@@ -67,6 +80,7 @@ export interface MainStoreState {
   setShowMetronome: (value: boolean) => void;
   setShowTimeline: (value: boolean) => void;
   setSectionHighlightingEnabled: (value: boolean) => void;
+  setSheetDisplayMode: (mode: SheetDisplayMode) => void;
   setCountIn: (value: boolean) => void;
   setShortcutGuideOpen: (open: boolean) => void;
   toggleShortcutGuide: () => void;
@@ -97,12 +111,14 @@ export interface PlayerDisplayOptions {
   showMetronome: boolean;
   showTimeline: boolean;
   sectionHighlightingEnabled: boolean;
+  sheetDisplayMode: SheetDisplayMode;
 }
 
 const DEFAULT_DISPLAY_OPTIONS: PlayerDisplayOptions = {
   showMetronome: false,
   showTimeline: false,
   sectionHighlightingEnabled: true,
+  sheetDisplayMode: "stacked",
 };
 
 export function loadDisplayOptions(): PlayerDisplayOptions {
@@ -129,6 +145,9 @@ export function loadDisplayOptions(): PlayerDisplayOptions {
         typeof record.sectionHighlightingEnabled === "boolean"
           ? record.sectionHighlightingEnabled
           : DEFAULT_DISPLAY_OPTIONS.sectionHighlightingEnabled,
+      sheetDisplayMode: isSheetDisplayMode(record.sheetDisplayMode)
+        ? record.sheetDisplayMode
+        : DEFAULT_DISPLAY_OPTIONS.sheetDisplayMode,
     };
   } catch {
     return { ...DEFAULT_DISPLAY_OPTIONS };
@@ -158,6 +177,7 @@ export const useMainStore = create<MainStoreState>((set) => ({
   showMetronome: initialDisplayOptions.showMetronome,
   showTimeline: initialDisplayOptions.showTimeline,
   sectionHighlightingEnabled: initialDisplayOptions.sectionHighlightingEnabled,
+  sheetDisplayMode: initialDisplayOptions.sheetDisplayMode,
   countIn: true,
   shortcutGuideOpen: false,
   activeViewerMode: "none",
@@ -174,6 +194,7 @@ export const useMainStore = create<MainStoreState>((set) => ({
         showMetronome: value,
         showTimeline: state.showTimeline,
         sectionHighlightingEnabled: state.sectionHighlightingEnabled,
+        sheetDisplayMode: state.sheetDisplayMode,
       };
       saveDisplayOptions(next);
       return { showMetronome: value };
@@ -185,6 +206,7 @@ export const useMainStore = create<MainStoreState>((set) => ({
         showMetronome: state.showMetronome,
         showTimeline: value,
         sectionHighlightingEnabled: state.sectionHighlightingEnabled,
+        sheetDisplayMode: state.sheetDisplayMode,
       };
       saveDisplayOptions(next);
       return { showTimeline: value };
@@ -196,9 +218,22 @@ export const useMainStore = create<MainStoreState>((set) => ({
         showMetronome: state.showMetronome,
         showTimeline: state.showTimeline,
         sectionHighlightingEnabled: value,
+        sheetDisplayMode: state.sheetDisplayMode,
       };
       saveDisplayOptions(next);
       return { sectionHighlightingEnabled: value };
+    });
+  },
+  setSheetDisplayMode: (mode) => {
+    set((state) => {
+      const next: PlayerDisplayOptions = {
+        showMetronome: state.showMetronome,
+        showTimeline: state.showTimeline,
+        sectionHighlightingEnabled: state.sectionHighlightingEnabled,
+        sheetDisplayMode: mode,
+      };
+      saveDisplayOptions(next);
+      return { sheetDisplayMode: mode };
     });
   },
   setCountIn: (value) => {

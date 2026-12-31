@@ -9,6 +9,7 @@ import {
   compilePlaybackTimeline,
   createRampPreviewPlaylist,
   evaluateBpmAt,
+  resolveSectionLookahead,
   unrollPlaybackBars,
 } from "@/service/metronomeUtils.ts";
 
@@ -332,5 +333,106 @@ describe("metronomeUtils", () => {
       null,
       null,
     ]);
+  });
+
+  it("computes playback-aware nextSectionId across multi-section repeats, self-repeats, and end of piece", () => {
+    const structure = createBaseStructure({
+      repeatRules: [
+        { id: "r1", startBar: 1, endBar: 8, repeatCount: 2, voltas: [] },
+      ],
+    });
+
+    const compiled = compilePlaybackTimeline(structure, 1, 1, false);
+    // Passes: s1 (p0) -> s2 (p0) -> s1 (p1) -> s2 (p1) -> end
+    expect(compiled.sectionTimings.map((t) => t.nextSectionId)).toEqual([
+      "s2",
+      "s1",
+      "s2",
+      null,
+    ]);
+
+    // Full-section self-repeat: s1 repeats twice, then s2
+    const selfRepeatStructure = createBaseStructure({
+      repeatRules: [
+        { id: "r-self", startBar: 1, endBar: 4, repeatCount: 2, voltas: [] },
+      ],
+    });
+    const selfCompiled = compilePlaybackTimeline(
+      selfRepeatStructure,
+      1,
+      1,
+      false,
+    );
+    expect(selfCompiled.sectionTimings).toHaveLength(3);
+    expect(selfCompiled.sectionTimings[0].sectionId).toBe("s1");
+    expect(selfCompiled.sectionTimings[0].willRepeat).toBe(true);
+    // Next distinct section is s2 (never duplicates s1)
+    expect(selfCompiled.sectionTimings[0].nextSectionId).toBe("s2");
+    expect(selfCompiled.sectionTimings[1].sectionId).toBe("s1");
+    expect(selfCompiled.sectionTimings[1].willRepeat).toBe(false);
+    expect(selfCompiled.sectionTimings[1].nextSectionId).toBe("s2");
+    expect(selfCompiled.sectionTimings[2].sectionId).toBe("s2");
+    expect(selfCompiled.sectionTimings[2].nextSectionId).toBeNull();
+  });
+
+  it("sets willPauseAfter and resolves next distinct section across pause rules (including mid-section)", () => {
+    // Pause at end of s1 (bar 4)
+    const endPause = createBaseStructure({
+      pauseRules: [{ id: "p1", afterBar: 4 }],
+    });
+    const compiledEnd = compilePlaybackTimeline(endPause, 1, 1, false);
+    expect(compiledEnd.sectionTimings).toHaveLength(1);
+    expect(compiledEnd.sectionTimings[0].sectionId).toBe("s1");
+    expect(compiledEnd.sectionTimings[0].willPauseAfter).toBe(true);
+    expect(compiledEnd.sectionTimings[0].nextSectionId).toBe("s2");
+
+    // Mid-section pause inside s1 (after bar 2) -> still shows s2 as next distinct section
+    const midPause = createBaseStructure({
+      pauseRules: [{ id: "p2", afterBar: 2 }],
+    });
+    const compiledMid = compilePlaybackTimeline(midPause, 1, 1, false);
+    expect(compiledMid.sectionTimings).toHaveLength(1);
+    expect(compiledMid.sectionTimings[0].sectionId).toBe("s1");
+    expect(compiledMid.sectionTimings[0].willPauseAfter).toBe(true);
+    expect(compiledMid.sectionTimings[0].nextSectionId).toBe("s2");
+
+    // Idle lookahead matches playback lookahead
+    expect(resolveSectionLookahead(midPause, 1)).toEqual({
+      currentSectionId: "s1",
+      nextSectionId: "s2",
+      willRepeat: false,
+      willPauseAfter: true,
+    });
+  });
+
+  it("does not split section timing or show repeat indicator for intra-section repeats like [1,4] and [5,8] inside [1,8]", () => {
+    const structure = createBaseStructure({
+      totalBars: 8,
+      repeatRules: [
+        { id: "r1", startBar: 1, endBar: 4, repeatCount: 2, voltas: [] },
+        { id: "r2", startBar: 5, endBar: 8, repeatCount: 2, voltas: [] },
+      ],
+      sections: [
+        {
+          id: "s-full",
+          position: 0,
+          name: "Full 8-bar section",
+          startBar: 1,
+          endBar: 8,
+          scoreSheetId: "sheet-1",
+          posX1: 0,
+          posY1: 0,
+          posX2: 1,
+          posY2: 1,
+        },
+      ],
+    });
+
+    const compiled = compilePlaybackTimeline(structure, 1, 1, false);
+    // 16 played bars total (4*2 + 4*2), all merged into a single section timing
+    expect(compiled.sectionTimings).toHaveLength(1);
+    expect(compiled.sectionTimings[0].sectionId).toBe("s-full");
+    expect(compiled.sectionTimings[0].willRepeat).toBe(false);
+    expect(compiled.sectionTimings[0].durationMs).toBeCloseTo(16 * 4 * 500);
   });
 });

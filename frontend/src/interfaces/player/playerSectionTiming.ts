@@ -7,7 +7,10 @@ export interface PlayerSectionTiming {
   durationMs: number;
   sectionId: string;
   sectionPosition: number;
+  nextSectionId: string | null;
+  nextSectionPosition: number | null;
   repeatIndex: number;
   repeatCount: number;
   willRepeat: boolean;
+  willPauseAfter: boolean;
 }

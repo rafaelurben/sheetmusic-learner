@@ -41,6 +41,12 @@
     "displayOptions": {
       "openLabel": "Open display options",
       "title": "Display options",
+      "viewMode": {
+        "label": "View mode",
+        "alternating": "Alternating (no jump)",
+        "stacked": "Current & next",
+        "full": "Full page"
+      },
       "showMetronome": "Show metronome",
       "highlightSection": "Highlight current section",
       "showTimeline": "Show timeline"
@@ -52,6 +58,11 @@
   },
   "sheetDisplay": {
     "noScoreSheets": "This piece has no score sheets yet.",
-    "sectionWillRepeat": "This section will repeat"
+    "sectionWillRepeat": "This section will repeat",
+    "sectionWillPause": "Playback pauses after this section",
+    "currentBadge": "Current",
+    "nextBadge": "Next",
+    "endOfPiece": "End of piece",
+    "missingScoreSheet": "No score sheet assigned"
   }
 }

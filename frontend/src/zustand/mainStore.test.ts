@@ -52,6 +52,7 @@ describe("mainStore", () => {
       showMetronome: false,
       showTimeline: false,
       sectionHighlightingEnabled: true,
+      sheetDisplayMode: "stacked",
     });
   });
 
@@ -325,6 +326,7 @@ describe("mainStore", () => {
     store.setShowMetronome(true);
     store.setShowTimeline(true);
     store.setSectionHighlightingEnabled(false);
+    store.setSheetDisplayMode("alternating");
 
     const raw = globalThis.localStorage.getItem(DISPLAY_OPTIONS_STORAGE_KEY);
     expect(raw).not.toBeNull();
@@ -332,6 +334,7 @@ describe("mainStore", () => {
       showMetronome: true,
       showTimeline: true,
       sectionHighlightingEnabled: false,
+      sheetDisplayMode: "alternating",
     });
   });
 
@@ -340,6 +343,7 @@ describe("mainStore", () => {
       showMetronome: false,
       showTimeline: false,
       sectionHighlightingEnabled: true,
+      sheetDisplayMode: "stacked",
     });
 
     globalThis.localStorage.setItem(DISPLAY_OPTIONS_STORAGE_KEY, "not-json");
@@ -347,16 +351,22 @@ describe("mainStore", () => {
       showMetronome: false,
       showTimeline: false,
       sectionHighlightingEnabled: true,
+      sheetDisplayMode: "stacked",
     });
 
     globalThis.localStorage.setItem(
       DISPLAY_OPTIONS_STORAGE_KEY,
-      JSON.stringify({ showMetronome: true, showTimeline: "invalid" }),
+      JSON.stringify({
+        showMetronome: true,
+        showTimeline: "invalid",
+        sheetDisplayMode: "unknown-mode",
+      }),
     );
     expect(loadDisplayOptions()).toEqual({
       showMetronome: true,
       showTimeline: false,
       sectionHighlightingEnabled: true,
+      sheetDisplayMode: "stacked",
     });
   });
 });
