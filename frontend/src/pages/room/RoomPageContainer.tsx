@@ -1,5 +1,5 @@
 import { useNavigate, useParams } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { stompService } from "@/service/stompService.ts";
 import { useRoomStore } from "@/zustand/roomStore.ts";
 import { usePieceStore } from "@/zustand/pieceStore.ts";
@@ -42,6 +42,24 @@ export default function RoomPageContainer() {
   const roomsApi = useRoomsApi();
   const piecesApi = usePiecesApi();
   const navigate = useNavigate();
+  const tRef = useRef(t);
+
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
+
+  useEffect(() => {
+    return () => {
+      resetRoomStore();
+      resetPieceStore();
+    };
+  }, [id, resetRoomStore, resetPieceStore]);
+
+  useEffect(() => {
+    return () => {
+      resetPieceStore();
+    };
+  }, [room.pieceId, resetPieceStore]);
 
   usePageTitle(roomFromMainStore?.title ?? t("unknownRoom"));
 
@@ -60,28 +78,32 @@ export default function RoomPageContainer() {
         switch (handlingResult.type) {
           case "chat-message":
             if (handlingResult.senderId !== currentUserId) {
-              toast.message(t("events.newChatMessage"), {
+              toast.message(tRef.current("events.newChatMessage"), {
                 duration: 1500,
               });
             }
             break;
           case "user-joined":
             toast.info(
-              t("events.userJoined", {
-                name: handlingResult.userFullName || t("events.anonymousUser"),
+              tRef.current("events.userJoined", {
+                name:
+                  handlingResult.userFullName ||
+                  tRef.current("events.anonymousUser"),
               }),
             );
             break;
           case "user-left":
             toast.info(
-              t("events.userLeft", {
-                name: handlingResult.userFullName || t("events.anonymousUser"),
+              tRef.current("events.userLeft", {
+                name:
+                  handlingResult.userFullName ||
+                  tRef.current("events.anonymousUser"),
               }),
             );
             break;
           case "room-deleted":
             void navigate("/");
-            toast.info(t("events.roomDeleted"));
+            toast.info(tRef.current("events.roomDeleted"));
             break;
           default:
             console.warn(`Unhandled event type ${event.type} for room ${id}`);
@@ -91,8 +113,6 @@ export default function RoomPageContainer() {
 
       return () => {
         stompService.removeSubscription(`/topic/room.${id}`, subId);
-        resetRoomStore();
-        resetPieceStore();
       };
     }
   }, [
@@ -101,10 +121,7 @@ export default function RoomPageContainer() {
     notFound,
     currentUserId,
     navigate,
-    resetRoomStore,
-    resetPieceStore,
     applyRoomEvent,
-    t,
   ]);
 
   // Sync room API
@@ -190,22 +207,14 @@ export default function RoomPageContainer() {
       applyPieceEvent(event);
 
       if (event.type === "piece-deleted") {
-        toast.info(t("events.pieceDeleted"));
+        toast.info(tRef.current("events.pieceDeleted"));
       }
     });
 
     return () => {
       stompService.removeSubscription(pieceTopic, subId);
-      resetPieceStore();
     };
-  }, [
-    initialLoadComplete,
-    notFound,
-    room.pieceId,
-    applyPieceEvent,
-    resetPieceStore,
-    t,
-  ]);
+  }, [initialLoadComplete, notFound, room.pieceId, applyPieceEvent]);
 
   if (notFound) {
     return (

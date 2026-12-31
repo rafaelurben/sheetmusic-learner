@@ -2,7 +2,7 @@
  * (C) 2026. - Rafael Urben
  */
 import { useNavigate, useParams } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { usePiecesApi } from "@/api/useAuthenticatedApiClient.ts";
 import { ResponseError } from "@/api/generated/openapi";
@@ -32,6 +32,17 @@ export default function PiecePageContainer() {
 
   const { setPiece, reset, initialLoadComplete, applyPieceEvent } =
     usePieceStore();
+  const tRef = useRef(t);
+
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
+
+  useEffect(() => {
+    return () => {
+      reset();
+    };
+  }, [id, reset]);
 
   usePageTitle(pieceFromMainStore?.title ?? t("page.unknownPiece"));
 
@@ -76,15 +87,14 @@ export default function PiecePageContainer() {
 
       if (event.type === "piece-deleted") {
         void navigate("/");
-        toast.info(t("toasts.deletedWhileViewing"));
+        toast.info(tRef.current("toasts.deletedWhileViewing"));
       }
     });
 
     return () => {
       stompService.removeSubscription(`/topic/piece.${id}`, subId);
-      reset();
     };
-  }, [id, initialLoadComplete, notFound, applyPieceEvent, navigate, reset, t]);
+  }, [id, initialLoadComplete, notFound, applyPieceEvent, navigate]);
 
   if (notFound) {
     return (
