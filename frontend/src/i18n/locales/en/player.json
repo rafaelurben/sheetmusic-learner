@@ -3,6 +3,7 @@
     "audioNotReady": {
       "title": "Auditive metronome is not ready.",
       "description": "Click Enable audio to hear the auditive metronome.",
+      "blockedDescription": "Your browser is blocking audio playback. Click Enable audio again, or allow Auto-Play for this website in your browser settings (in Safari: Settings → Websites → Auto-Play) and reload the page.",
       "enableAction": "Enable audio"
     },
     "bpm": "{{bpm}} BPM",

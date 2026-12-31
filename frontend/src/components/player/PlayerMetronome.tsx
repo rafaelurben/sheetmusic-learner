@@ -58,6 +58,36 @@ export default function PlayerMetronome({
 
   const initializeAudioContext = useCallback(
     async (showToastOnError: boolean) => {
+      const showToast = (blockedAfterClick: boolean) => {
+        toast.error(t("metronome.audioNotReady.title"), {
+          id: AUDIO_CONTEXT_INIT_TOAST_ID,
+          description: blockedAfterClick
+            ? t("metronome.audioNotReady.blockedDescription")
+            : t("metronome.audioNotReady.description"),
+          closeButton: false,
+          dismissible: false,
+          duration: Infinity,
+          action: {
+            label: t("metronome.audioNotReady.enableAction"),
+            onClick: () => {
+              metronomeService
+                .initializeAudioContext()
+                .then(() => {
+                  setAudioContextReady(true);
+                  toast.dismiss(AUDIO_CONTEXT_INIT_TOAST_ID);
+                })
+                .catch((retryError: unknown) => {
+                  console.error(
+                    "Failed to initialize audio context",
+                    retryError,
+                  );
+                  showToast(true);
+                });
+            },
+          },
+        });
+      };
+
       try {
         await metronomeService.initializeAudioContext();
         setAudioContextReady(true);
@@ -65,35 +95,29 @@ export default function PlayerMetronome({
       } catch (error) {
         console.warn("Failed to initialize audio context", error);
         if (showToastOnError) {
-          toast.error(t("metronome.audioNotReady.title"), {
-            id: AUDIO_CONTEXT_INIT_TOAST_ID,
-            description: t("metronome.audioNotReady.description"),
-            closeButton: false,
-            dismissible: false,
-            duration: Infinity,
-            action: {
-              label: t("metronome.audioNotReady.enableAction"),
-              onClick: () => {
-                metronomeService
-                  .initializeAudioContext()
-                  .then(() => {
-                    setAudioContextReady(true);
-                    toast.dismiss(AUDIO_CONTEXT_INIT_TOAST_ID);
-                  })
-                  .catch((retryError: unknown) => {
-                    console.error(
-                      "Failed to initialize audio context",
-                      retryError,
-                    );
-                  });
-              },
-            },
-          });
+          showToast(false);
         }
       }
     },
     [setAudioContextReady, t],
   );
+
+  useEffect(() => {
+    const syncState = (running: boolean) => {
+      setAudioContextReady(running);
+      if (running) {
+        toast.dismiss(AUDIO_CONTEXT_INIT_TOAST_ID);
+      }
+    };
+
+    if (metronomeService.isAudioContextRunning()) {
+      syncState(true);
+    }
+
+    return metronomeService.subscribeAudioState((state) => {
+      syncState(state === "running");
+    });
+  }, [setAudioContextReady]);
 
   useEffect(() => {
     if (!audioContextReady) {

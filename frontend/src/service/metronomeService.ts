@@ -7,18 +7,39 @@ import type { PlayerPlaylistItem } from "../interfaces/player/playerPlaylistItem
 import type { SoundName } from "@/interfaces/player/soundName.ts";
 import { SOUND_FILES } from "@/data/soundFiles.ts";
 
-class MetronomeService {
-  private readonly audioContext: AudioContext;
-  private readonly soundsMap: Record<SoundName, AudioBuffer> = {} as Record<
-    SoundName,
-    AudioBuffer
-  >;
+const AUDIO_RESUME_TIMEOUT_MS = 500;
+const PAST_BEAT_TOLERANCE_SEC = 0.05;
 
-  constructor() {
+export class MetronomeService {
+  private readonly audioContext: AudioContext;
+  private readonly soundsMap: Partial<Record<SoundName, AudioBuffer>> = {};
+  private readonly stateListeners = new Set<
+    (state: AudioContextState) => void
+  >();
+  private gestureListenersAttached = false;
+
+  private readonly handleUserGesture = () => {
+    if (this.audioContext.state === "running") {
+      this.detachUserGestureListeners();
+      return;
+    }
+    this.unlockAudioContext();
+  };
+
+  constructor(audioContext?: AudioContext) {
     try {
-      this.audioContext = new AudioContext();
+      this.audioContext = audioContext ?? new AudioContext();
       this.audioContext.addEventListener("statechange", () => {
-        console.log(`AudioContext state changed: ${this.audioContext.state}`);
+        const state = this.audioContext.state;
+        console.log(`AudioContext state changed: ${state}`);
+        if (state === "running") {
+          this.detachUserGestureListeners();
+        } else {
+          this.attachUserGestureListeners();
+        }
+        this.stateListeners.forEach((listener) => {
+          listener(state);
+        });
       });
     } catch (error) {
       toast.error("Web Audio API is not supported in this browser");
@@ -28,20 +49,65 @@ class MetronomeService {
       );
     }
 
+    if (this.audioContext.state !== "running") {
+      this.attachUserGestureListeners();
+    }
+
     for (const [name, url] of Object.entries(SOUND_FILES)) {
-      void this.loadSound(url).then((buffer) => {
-        this.soundsMap[name as SoundName] = buffer;
-      });
+      void this.loadSound(url)
+        .then((buffer) => {
+          this.soundsMap[name as SoundName] = buffer;
+        })
+        .catch((error: unknown) => {
+          console.error(`Failed to load metronome sound ${name}:`, error);
+        });
     }
 
     // Fix for iOS/iPadOS not playing if mute switch is on
     if (
-      /iP(ad|od|hone)/i.test(window.navigator.userAgent) &&
+      typeof navigator !== "undefined" &&
+      /iP(ad|od|hone)/i.test(navigator.userAgent) &&
       "audioSession" in navigator
     ) {
       console.log("Applying iOS fix for audio playback");
       // @ts-expect-error - audioSession is not yet in TypeScript lib.dom.d.ts
       navigator.audioSession.type = "playback";
+    }
+  }
+
+  private attachUserGestureListeners() {
+    if (this.gestureListenersAttached || typeof window === "undefined") {
+      return;
+    }
+    this.gestureListenersAttached = true;
+    window.addEventListener("pointerdown", this.handleUserGesture, {
+      passive: true,
+    });
+    window.addEventListener("keydown", this.handleUserGesture, {
+      passive: true,
+    });
+  }
+
+  private detachUserGestureListeners() {
+    if (!this.gestureListenersAttached || typeof window === "undefined") {
+      return;
+    }
+    this.gestureListenersAttached = false;
+    window.removeEventListener("pointerdown", this.handleUserGesture);
+    window.removeEventListener("keydown", this.handleUserGesture);
+  }
+
+  private unlockAudioContext() {
+    try {
+      void this.audioContext.resume();
+      // Play a silent 1-sample buffer to unlock WebAudio on Safari/WebKit
+      const silentBuffer = this.audioContext.createBuffer(1, 1, 22050);
+      const source = this.audioContext.createBufferSource();
+      source.buffer = silentBuffer;
+      source.connect(this.audioContext.destination);
+      source.start(0);
+    } catch {
+      // Ignore unlock errors; resume() state will be checked separately
     }
   }
 
@@ -84,44 +150,100 @@ class MetronomeService {
   ) {
     const sources: AudioBufferSourceNode[] = [];
     let scheduledTime = startTime;
+    const now = this.audioContext.currentTime;
     for (const item of items) {
       // Ignore playback in the past and silent beats
       if (
         item.sound !== null &&
         item.gain > 0 &&
-        scheduledTime >= this.audioContext.currentTime
+        scheduledTime >= now - PAST_BEAT_TOLERANCE_SEC
       ) {
-        sources.push(
-          this.playSound(this.soundsMap[item.sound], scheduledTime, item.gain),
-        );
+        const buffer = this.soundsMap[item.sound];
+        if (buffer) {
+          sources.push(
+            this.playSound(buffer, Math.max(scheduledTime, now), item.gain),
+          );
+        }
       }
       scheduledTime += item.duration;
     }
 
     return () => {
       sources.forEach((source) => {
-        source.stop();
+        try {
+          source.stop();
+        } catch {
+          // Ignore sources that already ended or were never started
+        }
       });
     };
   }
 
-  public async initializeAudioContext() {
-    return new Promise((resolve, reject) => {
-      if (this.audioContext.state === "running") {
-        console.debug("AudioContext is already running");
-        return;
-      }
-      console.debug("Resuming AudioContext...");
-      void this.audioContext.resume(); // will neither reject nor resolve if blocked by autoplay policy
+  public isAudioContextRunning(): boolean {
+    return this.audioContext.state === "running";
+  }
 
-      setTimeout(() => {
+  public subscribeAudioState(
+    listener: (state: AudioContextState) => void,
+  ): () => void {
+    this.stateListeners.add(listener);
+    return () => {
+      this.stateListeners.delete(listener);
+    };
+  }
+
+  public async initializeAudioContext(): Promise<void> {
+    if (this.audioContext.state === "running") {
+      console.debug("AudioContext is already running");
+      return;
+    }
+
+    return new Promise<void>((resolve, reject) => {
+      let settled = false;
+
+      const onStateChange = () => {
+        if (this.audioContext.state === "running") {
+          finish();
+        }
+      };
+
+      const timeoutId = setTimeout(() => {
         console.debug("AudioContext state: ", this.audioContext.state);
         if (this.audioContext.state === "running") {
-          resolve("AudioContext is ready");
+          finish();
         } else {
-          reject(new Error("AudioContext still not ready..."));
+          finish(new Error("AudioContext still not ready..."));
         }
-      }, 500);
+      }, AUDIO_RESUME_TIMEOUT_MS);
+
+      const finish = (error?: Error) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeoutId);
+        this.audioContext.removeEventListener("statechange", onStateChange);
+        if (error) {
+          reject(error);
+        } else {
+          resolve();
+        }
+      };
+
+      this.audioContext.addEventListener("statechange", onStateChange);
+
+      console.debug("Resuming AudioContext...");
+      this.unlockAudioContext();
+
+      // Resume may resolve immediately if user activation is present, or stay pending if blocked by autoplay policy
+      void this.audioContext
+        .resume()
+        .then(() => {
+          if (this.audioContext.state === "running") {
+            finish();
+          }
+        })
+        .catch((error: unknown) => {
+          console.debug("AudioContext.resume() rejected:", error);
+        });
     });
   }
 
@@ -135,6 +257,10 @@ class MetronomeService {
     items: PlayerPlaylistItem[],
     scheduledStart: Date,
   ) {
+    if (this.audioContext.state !== "running") {
+      void this.audioContext.resume();
+    }
+
     const timeDiff = scheduledStart.getTime() - Date.now();
 
     return this.playMetronomePlaylistInternalTime(
