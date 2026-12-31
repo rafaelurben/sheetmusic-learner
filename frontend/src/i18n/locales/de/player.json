@@ -3,6 +3,7 @@
     "audioNotReady": {
       "title": "Auditives Metronom ist nicht bereit.",
       "description": "Klicke auf Audio aktivieren, um das auditive Metronom zu hören.",
+      "blockedDescription": "Dein Browser blockiert die Audiowiedergabe. Klicke erneut auf Audio aktivieren oder erlaube automatische Wiedergabe für diese Website in deinen Browser-Einstellungen (in Safari: Einstellungen → Websites → Automatische Wiedergabe) und lade die Seite neu.",
       "enableAction": "Audio aktivieren"
     },
     "bpm": "{{bpm}} BPM",
