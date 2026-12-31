@@ -1,0 +1,52 @@
+{
+  "menuItem": "Keyboard shortcuts",
+  "guide": {
+    "title": "Keyboard shortcuts",
+    "description": "Navigate and control playback faster using your keyboard.",
+    "editorOnly": "Editor only"
+  },
+  "keys": {
+    "space": "Space",
+    "esc": "Esc",
+    "or": "or"
+  },
+  "scopes": {
+    "global": "Everywhere",
+    "viewerPlayback": "Viewer — Playback & Navigation",
+    "viewerView": "Viewer — View & Options",
+    "room": "Room",
+    "piece": "Piece"
+  },
+  "actions": {
+    "global": {
+      "toggleGuide": "Show or hide keyboard shortcuts",
+      "toggleSidebar": "Toggle navigation sidebar",
+      "closeOverlay": "Close open popover or dialog"
+    },
+    "viewer": {
+      "playPause": "Play or pause",
+      "prevSection": "Previous section",
+      "nextSection": "Next section",
+      "prevBar": "Previous bar",
+      "nextBar": "Next bar",
+      "restart": "Restart from beginning",
+      "jumpBar": "Jump to bar",
+      "jumpSection": "Jump to section",
+      "speedDown": "Decrease playback speed",
+      "speedUp": "Increase playback speed",
+      "speedReset": "Reset playback speed to 1.00x",
+      "displayOptions": "Open display options",
+      "playbackOptions": "Open playback options",
+      "fullscreen": "Toggle fullscreen",
+      "toggleMetronome": "Toggle metronome",
+      "toggleTimeline": "Toggle timeline",
+      "toggleHighlight": "Toggle section highlighting"
+    },
+    "room": {
+      "toggleChat": "Toggle room chat"
+    },
+    "piece": {
+      "openPlayer": "Open player"
+    }
+  }
+}

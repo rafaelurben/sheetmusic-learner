@@ -32,6 +32,8 @@ import {
   translateBackendError,
   translateBackendErrorTitle,
 } from "@/i18n/errorTranslation.ts";
+import ShortcutGuideDialog from "@/components/shortcuts/ShortcutGuideDialog.tsx";
+import { useKeyboardShortcuts } from "@/service/shortcuts/useKeyboardShortcuts.ts";
 
 const RoomsOverviewPage = lazy(
   () => import("@/pages/overview/RoomsOverviewPage.tsx"),
@@ -65,6 +67,21 @@ export default function AppAuthenticated() {
     (store) => store.applyUserPermissionEvent,
   );
   const connected = useMainStore((store) => store.connected);
+  const toggleShortcutGuide = useMainStore(
+    (store) => store.toggleShortcutGuide,
+  );
+
+  useKeyboardShortcuts(
+    [
+      {
+        keys: ["?"],
+        onTrigger: () => {
+          toggleShortcutGuide();
+        },
+      },
+    ],
+    { enabled: true },
+  );
 
   const usersApi = useUsersApi();
   const piecesApi = usePiecesApi();
@@ -337,6 +354,7 @@ export default function AppAuthenticated() {
           </main>
         </SidebarInset>
       </SidebarProvider>
+      <ShortcutGuideDialog />
     </div>
   );
 }

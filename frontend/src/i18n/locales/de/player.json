@@ -12,9 +12,25 @@
     "repeat": "Wiederholung {{current}}/{{total}}"
   },
   "controls": {
+    "play": "Wiedergabe starten",
+    "pause": "Pausieren",
+    "restart": "Von vorne starten",
+    "previousSection": "Vorheriger Abschnitt",
+    "nextSection": "Nächster Abschnitt",
     "noSections": "Keine Abschnitte verfügbar!",
     "unknownSection": "Unbekannter Abschnitt",
     "sectionPosition": "Abschnitt {{current}} von {{total}} ({{name}})",
+    "jumpBar": {
+      "openLabel": "Zu Takt springen",
+      "title": "Zu Takt springen",
+      "description": "Gib eine Taktnummer zwischen 1 und {{total}} ein.",
+      "inputLabel": "Taktnummer",
+      "submit": "Los"
+    },
+    "jumpSection": {
+      "title": "Zu Abschnitt springen",
+      "barRange": "Takte {{start}}–{{end}}"
+    },
     "playbackOptions": {
       "openLabel": "Wiedergabeoptionen öffnen",
       "title": "Wiedergabeoptionen",

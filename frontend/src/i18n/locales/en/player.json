@@ -12,9 +12,25 @@
     "repeat": "Repeat {{current}}/{{total}}"
   },
   "controls": {
+    "play": "Play",
+    "pause": "Pause",
+    "restart": "Restart from beginning",
+    "previousSection": "Previous section",
+    "nextSection": "Next section",
     "noSections": "No sections available!",
     "unknownSection": "Unknown section",
     "sectionPosition": "Section {{current}} of {{total}} ({{name}})",
+    "jumpBar": {
+      "openLabel": "Jump to bar",
+      "title": "Jump to bar",
+      "description": "Enter a bar number between 1 and {{total}}.",
+      "inputLabel": "Bar number",
+      "submit": "Go"
+    },
+    "jumpSection": {
+      "title": "Jump to section",
+      "barRange": "Bars {{start}}–{{end}}"
+    },
     "playbackOptions": {
       "openLabel": "Open playback options",
       "title": "Playback options",

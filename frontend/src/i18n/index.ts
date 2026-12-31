@@ -13,6 +13,7 @@ import enHome from "./locales/en/home.json";
 import enPiece from "./locales/en/piece.json";
 import enPlayer from "./locales/en/player.json";
 import enRoom from "./locales/en/room.json";
+import enShortcuts from "./locales/en/shortcuts.json";
 
 import deAdmin from "./locales/de/admin.json";
 import deAuth from "./locales/de/auth.json";
@@ -22,6 +23,7 @@ import deHome from "./locales/de/home.json";
 import dePiece from "./locales/de/piece.json";
 import dePlayer from "./locales/de/player.json";
 import deRoom from "./locales/de/room.json";
+import deShortcuts from "./locales/de/shortcuts.json";
 
 export const SUPPORTED_LANGUAGES = ["en", "de"] as const;
 export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
@@ -41,6 +43,7 @@ export const resources = {
     player: enPlayer,
     admin: enAdmin,
     errors: enErrors,
+    shortcuts: enShortcuts,
   },
   de: {
     common: deCommon,
@@ -51,6 +54,7 @@ export const resources = {
     player: dePlayer,
     admin: deAdmin,
     errors: deErrors,
+    shortcuts: deShortcuts,
   },
 } as const;
 
@@ -146,6 +150,7 @@ void i18n
       "player",
       "admin",
       "errors",
+      "shortcuts",
     ],
     supportedLngs: [...SUPPORTED_LANGUAGES],
     nonExplicitSupportedLngs: true,

@@ -147,6 +147,7 @@ export default function RoomPage() {
     <SidebarProvider
       className="min-h-0 h-[calc(100vh-4.5rem)] lg:h-[calc(100vh-5.5rem)]"
       defaultOpen={false}
+      enableKeyboardShortcut={false}
       style={
         {
           "--sidebar-width": "24rem",
