@@ -779,9 +779,9 @@ export interface NextCountedNoteRef {
 }
 
 /**
- * Finds the immediately following counted note for a gebundener Ruf.
- * Operates on flattened events so Rufe can enter, stay inside, or exit tuplets
- * and cross barlines seamlessly.
+ * Finds the next counted note for a gebundener Ruf, skipping over any intervening rests
+ * (within the same bar or across barlines).
+ * Operates on flattened events so Rufe can enter, stay inside, or exit tuplets seamlessly.
  */
 export function findNextCountedNote(
   bars: ScoreBar[],
@@ -792,24 +792,26 @@ export function findNextCountedNote(
   if (currentBarIdx < 0) return null;
 
   const currentPositioned = getPositionedEvents(bars[currentBarIdx]);
-  if (flatEventIndex + 1 < currentPositioned.length) {
-    const nextEv = currentPositioned[flatEventIndex + 1].event;
-    return nextEv.type === "note"
-      ? { barNumber, eventIndex: flatEventIndex + 1, event: nextEv }
-      : null;
+  for (let i = flatEventIndex + 1; i < currentPositioned.length; i++) {
+    const ev = currentPositioned[i].event;
+    if (ev.type === "note") {
+      return { barNumber, eventIndex: i, event: ev };
+    }
   }
 
-  // Cross-bar check: first flattened event of the next bar
-  if (currentBarIdx + 1 < bars.length) {
-    const nextBar = bars[currentBarIdx + 1];
+  // Continue scanning subsequent bars, skipping any intervening rests
+  for (let bIdx = currentBarIdx + 1; bIdx < bars.length; bIdx++) {
+    const nextBar = bars[bIdx];
     const nextPositioned = getPositionedEvents(nextBar);
-    const firstEv = nextPositioned.at(0)?.event;
-    if (firstEv?.type === "note") {
-      return {
-        barNumber: nextBar.barNumber,
-        eventIndex: 0,
-        event: firstEv,
-      };
+    for (let i = 0; i < nextPositioned.length; i++) {
+      const ev = nextPositioned[i].event;
+      if (ev.type === "note") {
+        return {
+          barNumber: nextBar.barNumber,
+          eventIndex: i,
+          event: ev,
+        };
+      }
     }
   }
 

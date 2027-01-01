@@ -1401,23 +1401,30 @@ export default function ZuendstoffScoreCanvas({
                     );
                   })}
 
-                  {/* Incoming cross-row Ruf slur if previous bar ended with a counted Ruf */}
+                  {/* Incoming cross-row Ruf slur if an earlier bar on a previous row connects to a note in this bar */}
                   {idxInRow === 0 &&
                     bar.barNumber > 1 &&
                     (() => {
-                      const prevBar = bars.find(
-                        (b) => b.barNumber === bar.barNumber - 1,
-                      );
-                      const lastPrevEvent = prevBar
-                        ? getPositionedEvents(prevBar).at(-1)?.event
-                        : undefined;
-                      const firstEvent = positioned.at(0)?.event;
-                      if (
-                        lastPrevEvent?.type === "note" &&
-                        lastPrevEvent.countedRufToNext &&
-                        firstEvent?.type === "note"
-                      ) {
-                        const firstCoord = eventCoords.get(firstEvent.id);
+                      const firstNoteInBar = positioned.find(
+                        (p) => p.event.type === "note",
+                      )?.event;
+                      if (!firstNoteInBar) return null;
+                      // Walk backward across previous bars to find the most recent counted note
+                      let prevNote: ScoreEvent | null = null;
+                      for (let bNum = bar.barNumber - 1; bNum >= 1; bNum--) {
+                        const pb = bars.find((b) => b.barNumber === bNum);
+                        if (!pb) continue;
+                        const pbPositioned = getPositionedEvents(pb);
+                        for (let i = pbPositioned.length - 1; i >= 0; i--) {
+                          if (pbPositioned[i].event.type === "note") {
+                            prevNote = pbPositioned[i].event;
+                            break;
+                          }
+                        }
+                        if (prevNote) break;
+                      }
+                      if (prevNote?.countedRufToNext) {
+                        const firstCoord = eventCoords.get(firstNoteInBar.id);
                         if (firstCoord) {
                           return (
                             <path

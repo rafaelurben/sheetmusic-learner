@@ -301,4 +301,34 @@ describe("compileDrumPlayback ornaments & Rufe", () => {
     expect(drum.hits[6].offsetMs).toBeCloseTo(800, 1);
     expect(drum.hits[7].offsetMs).toBeCloseTo(900, 1);
   });
+
+  it("spans a gebundener 9er-Ruf across a quarter note plus an intervening 16th rest", () => {
+    // At 120 BPM in 2/4: quarter = 500ms, 16th = 125ms -> landing note at 625ms
+    const bars: ScoreBar[] = [
+      {
+        barNumber: 1,
+        events: [
+          {
+            id: "n1",
+            type: "note",
+            duration: 4,
+            hand: "left",
+            countedRufToNext: { strokeCount: 9, tremoloSlashes: 3 },
+          },
+          { id: "r1", type: "rest", duration: 16 },
+          { id: "n2", type: "note", duration: 16, hand: "right" },
+          { id: "r2", type: "rest", duration: 8 },
+        ],
+      },
+    ];
+
+    const { drum } = compileDrumPlayback(makeStructure(120), bars);
+    // Single-Einschlag 9er-Ruf (L -> R): 1 Einschlag + 8 tremolo + 1 Abschlag = 10 hits
+    expect(drum.hits).toHaveLength(10);
+    expect(drum.hits[0].offsetMs).toBeCloseTo(0, 1);
+    // Last tremolo stroke falls past 500ms (inside the 16th rest span up to 625ms)
+    expect(drum.hits[8].offsetMs).toBeGreaterThan(500);
+    expect(drum.hits[8].offsetMs).toBeLessThan(625);
+    expect(drum.hits[9].offsetMs).toBeCloseTo(625, 1);
+  });
 });

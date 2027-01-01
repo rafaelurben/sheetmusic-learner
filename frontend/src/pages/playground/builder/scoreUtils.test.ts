@@ -367,4 +367,33 @@ describe("scoreUtils", () => {
       beamLevel: 2,
     });
   });
+
+  it("resolves gebundene Rufe across intervening rests", () => {
+    // Quarter note (9er-Ruf) + 16th rest + landing note
+    const bars = [
+      {
+        barNumber: 1,
+        events: [
+          {
+            id: "n1",
+            type: "note" as const,
+            duration: 4 as const,
+            hand: "left" as const,
+            countedRufToNext: { strokeCount: 9, tremoloSlashes: 3 as const },
+          },
+          { id: "r1", type: "rest" as const, duration: 16 as const },
+          {
+            id: "n2",
+            type: "note" as const,
+            duration: 16 as const,
+            hand: "right" as const,
+          },
+          { id: "r2", type: "rest" as const, duration: 8 as const },
+        ],
+      },
+    ];
+    const target = findNextCountedNote(bars, 1, 0);
+    expect(target).not.toBeNull();
+    expect(target?.event.id).toBe("n2");
+  });
 });

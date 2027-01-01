@@ -46,7 +46,7 @@ Left-handed *Schlepp* and *Doublé* are exact mirrors (`R` grace before `L` main
 
 ## 4. Rufe (*Auftakt-Rufe* & *Gebundene Rufe*)
 
-A **Ruf** is an odd-numbered roll figure (`3`, `5`, `7`, `9`, `11`, …, up to **`33er`**) that always ends on a **counted** landing note (*Abschlag*). A Ruf never ends on an uncounted note, and it may cross barlines.
+A **Ruf** is an odd-numbered roll figure (`3`, `5`, `7`, `9`, `11`, …, up to **`33er`**) that always ends on a **counted** landing note (*Abschlag*). A Ruf never ends on an uncounted note; it may cross barlines and span across intervening pauses (e.g., a *gebundener 9er-Ruf* spanning a quarter note plus a 16th pause into the landing note).
 
 ### General Notation Rules & Multi-Glyph Tremolo Decomposition
 - The tremolo ghost note(s) represent the exact `N - 1` double-stroke **32nd notes** of the roll.

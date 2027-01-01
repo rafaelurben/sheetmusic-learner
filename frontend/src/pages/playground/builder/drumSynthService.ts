@@ -9,12 +9,8 @@ import {
 } from "@/service/metronomeUtils.ts";
 import { metronomeService } from "@/service/metronomeService.ts";
 import { fracToNumber } from "./fraction.ts";
-import {
-  findNextCountedNote,
-  getGebundenerRufMode,
-  getPositionedEvents,
-} from "./scoreUtils.ts";
-import type { Hand, ScoreBar } from "./types.ts";
+import { getGebundenerRufMode, getPositionedEvents } from "./scoreUtils.ts";
+import type { Hand, ScoreBar, ScoreEvent } from "./types.ts";
 
 export interface ScheduledDrumHit {
   offsetMs: number;
@@ -137,6 +133,17 @@ export function compileDrumPlayback(
   const hits: ScheduledDrumHit[] = [];
   const spans: ScheduledEventSpan[] = [];
 
+  // Flatten all unrolled events first so gebundene Rufe can span across intervening rests & barlines
+  interface UnrolledEventEntry {
+    barNumber: number;
+    event: ScoreEvent;
+    startMs: number;
+    endMs: number;
+    avgBeatMs: number;
+    denominator: number;
+  }
+
+  const unrolledEvents: UnrolledEventEntry[] = [];
   for (const ub of unrolledBars) {
     const scoreBar = barMap.get(ub.barNumber);
     if (!scoreBar) continue;
@@ -159,122 +166,137 @@ export function compileDrumPlayback(
         endMs,
       });
 
-      if (item.event.type !== "note") {
-        continue;
-      }
+      unrolledEvents.push({
+        barNumber: ub.barNumber,
+        event: item.event,
+        startMs,
+        endMs,
+        avgBeatMs,
+        denominator: ub.denominator,
+      });
+    }
+  }
 
-      const hand: Hand = item.event.hand ?? "right";
-      const wholeNoteMs = avgBeatMs * ub.denominator;
-      const sixteenthMs = wholeNoteMs / 16;
-      const thirtySecondMs = wholeNoteMs / 32;
+  for (let idx = 0; idx < unrolledEvents.length; idx++) {
+    const entry = unrolledEvents[idx];
+    if (entry.event.type !== "note") {
+      continue;
+    }
 
-      // 1. Auftakt-Ruf (double-hit start: Schlepp + N - 1 strokes spaced as 32nds before Abschlag)
-      // e.g. right-handed 5er-Auftakt-Ruf = Schlepp(L) + RR + LL + R(Abschlag) = 6 physical hits
-      if (item.event.uncountedRufBefore) {
-        const { strokeCount, startHand } = item.event.uncountedRufBefore;
-        const preStrokes = Math.max(2, strokeCount - 1);
-        const totalPreMs = preStrokes * thirtySecondMs;
-        const firstTremoloMs = startMs - totalPreMs;
+    const { event, startMs, endMs, avgBeatMs, denominator } = entry;
+    const hand: Hand = event.hand ?? "right";
+    const wholeNoteMs = avgBeatMs * denominator;
+    const sixteenthMs = wholeNoteMs / 16;
+    const thirtySecondMs = wholeNoteMs / 32;
 
-        // Schlepp before the first double-hit of the Auftakt-Ruf
-        const schleppMs = firstTremoloMs - 28;
-        if (schleppMs >= 0) {
-          hits.push({
-            offsetMs: schleppMs,
-            hand: oppositeHand(startHand),
-            gain: 0.34,
-            isGrace: true,
-          });
-        }
+    // 1. Auftakt-Ruf (double-hit start: Schlepp + N - 1 strokes spaced as 32nds before Abschlag)
+    if (event.uncountedRufBefore) {
+      const { strokeCount, startHand } = event.uncountedRufBefore;
+      const preStrokes = Math.max(2, strokeCount - 1);
+      const totalPreMs = preStrokes * thirtySecondMs;
+      const firstTremoloMs = startMs - totalPreMs;
 
-        for (let i = 0; i < preStrokes; i++) {
-          const t = firstTremoloMs + i * thirtySecondMs;
-          if (t >= 0) {
-            hits.push({
-              offsetMs: t,
-              hand: diddleHandAt(startHand, i),
-              gain: 0.48 + (0.2 * i) / Math.max(1, preStrokes - 1),
-              isGrace: i > 0,
-            });
-          }
-        }
-      }
-
-      // 2. Single-note ornaments (Schlepp / Doublé)
-      if (item.event.ornament?.kind === "schlepp") {
-        const graceMs = Math.max(0, startMs - 28);
-        hits.push({
-          offsetMs: graceMs,
-          hand: oppositeHand(hand),
-          gain: 0.34,
-          isGrace: true,
-        });
-      } else if (item.event.ornament?.kind === "double") {
-        // A Doublé consists of a same-hand hit ~1/16 before the note, then a Schlepp at the note
-        const earlyMs = Math.max(0, startMs - sixteenthMs);
-        const schleppMs = Math.max(0, startMs - 28);
-        hits.push({
-          offsetMs: earlyMs,
-          hand,
-          gain: 0.36,
-          isGrace: true,
-        });
+      const schleppMs = firstTremoloMs - 28;
+      if (schleppMs >= 0) {
         hits.push({
           offsetMs: schleppMs,
-          hand: oppositeHand(hand),
+          hand: oppositeHand(startHand),
           gain: 0.34,
           isGrace: true,
         });
       }
 
-      // 3. Main note (Einschlag) + optional Gebundener Ruf (single-Einschlag vs double-Einschlag)
-      if (item.event.countedRufToNext) {
-        const { strokeCount } = item.event.countedRufToNext;
-        const nextNote = findNextCountedNote(bars, ub.barNumber, item.index);
-        const endHand: Hand = nextNote?.event.hand ?? hand;
-        const mode = getGebundenerRufMode(strokeCount, hand, endHand);
-        const tremoloStrokes = Math.max(2, strokeCount - 1);
-        const spanMs = Math.max(20, endMs - startMs);
-
-        if (mode === "single-einschlag") {
-          // Single Einschlag (not counted) + N - 1 tremolo strokes on opposite hand -> Abschlag
+      for (let i = 0; i < preStrokes; i++) {
+        const t = firstTremoloMs + i * thirtySecondMs;
+        if (t >= 0) {
           hits.push({
-            offsetMs: startMs,
-            hand,
-            gain: 0.9,
+            offsetMs: t,
+            hand: diddleHandAt(startHand, i),
+            gain: 0.48 + (0.2 * i) / Math.max(1, preStrokes - 1),
+            isGrace: i > 0,
           });
-          const tremoloStartHand = oppositeHand(hand);
-          const stepMs = spanMs / (tremoloStrokes + 1);
-          for (let i = 0; i < tremoloStrokes; i++) {
-            hits.push({
-              offsetMs: startMs + (i + 1) * stepMs,
-              hand: diddleHandAt(tremoloStartHand, i),
-              gain: 0.46 + (0.2 * i) / Math.max(1, tremoloStrokes - 1),
-              isGrace: true,
-            });
-          }
-        } else {
-          // Double Einschlag: Einschlag itself is already the start of the N - 1 tremolo strokes
-          const stepMs = spanMs / tremoloStrokes;
-          for (let i = 0; i < tremoloStrokes; i++) {
-            hits.push({
-              offsetMs: startMs + i * stepMs,
-              hand: diddleHandAt(hand, i),
-              gain:
-                i === 0
-                  ? 0.78
-                  : 0.46 + (0.2 * i) / Math.max(1, tremoloStrokes - 1),
-              isGrace: i > 0,
-            });
-          }
         }
-      } else {
+      }
+    }
+
+    // 2. Single-note ornaments (Schlepp / Doublé)
+    if (event.ornament?.kind === "schlepp") {
+      const graceMs = Math.max(0, startMs - 28);
+      hits.push({
+        offsetMs: graceMs,
+        hand: oppositeHand(hand),
+        gain: 0.34,
+        isGrace: true,
+      });
+    } else if (event.ornament?.kind === "double") {
+      const earlyMs = Math.max(0, startMs - sixteenthMs);
+      const schleppMs = Math.max(0, startMs - 28);
+      hits.push({
+        offsetMs: earlyMs,
+        hand,
+        gain: 0.36,
+        isGrace: true,
+      });
+      hits.push({
+        offsetMs: schleppMs,
+        hand: oppositeHand(hand),
+        gain: 0.34,
+        isGrace: true,
+      });
+    }
+
+    // 3. Main note (Einschlag) + optional Gebundener Ruf (spanning any intervening rests)
+    if (event.countedRufToNext) {
+      const { strokeCount } = event.countedRufToNext;
+      let nextNoteEntry: UnrolledEventEntry | null = null;
+      for (let j = idx + 1; j < unrolledEvents.length; j++) {
+        if (unrolledEvents[j].event.type === "note") {
+          nextNoteEntry = unrolledEvents[j];
+          break;
+        }
+      }
+      const endHand: Hand = nextNoteEntry?.event.hand ?? hand;
+      const mode = getGebundenerRufMode(strokeCount, hand, endHand);
+      const tremoloStrokes = Math.max(2, strokeCount - 1);
+      const landingMs = nextNoteEntry ? nextNoteEntry.startMs : endMs;
+      const spanMs = Math.max(20, landingMs - startMs);
+
+      if (mode === "single-einschlag") {
         hits.push({
           offsetMs: startMs,
           hand,
           gain: 0.9,
         });
+        const tremoloStartHand = oppositeHand(hand);
+        const stepMs = spanMs / (tremoloStrokes + 1);
+        for (let i = 0; i < tremoloStrokes; i++) {
+          hits.push({
+            offsetMs: startMs + (i + 1) * stepMs,
+            hand: diddleHandAt(tremoloStartHand, i),
+            gain: 0.46 + (0.2 * i) / Math.max(1, tremoloStrokes - 1),
+            isGrace: true,
+          });
+        }
+      } else {
+        const stepMs = spanMs / tremoloStrokes;
+        for (let i = 0; i < tremoloStrokes; i++) {
+          hits.push({
+            offsetMs: startMs + i * stepMs,
+            hand: diddleHandAt(hand, i),
+            gain:
+              i === 0
+                ? 0.78
+                : 0.46 + (0.2 * i) / Math.max(1, tremoloStrokes - 1),
+            isGrace: i > 0,
+          });
+        }
       }
+    } else {
+      hits.push({
+        offsetMs: startMs,
+        hand,
+        gain: 0.9,
+      });
     }
   }
 
