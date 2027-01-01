@@ -47,8 +47,8 @@ In addition to *Schlepp*, *Doublé*, and *Rufe*, five common uncounted ghost-not
 
 | Figure | Visual Notation | Audio / Sticking Behavior |
 | --- | --- | --- |
-| **Single *Vorschlag*** | Single small grace note before the main note (no *Bindebogen*). | Open *Schlepp*: quiet opposite-hand grace stroke ~60 ms before the main hit. |
-| **Single *Nachschlag*** | Single small grace note after the main note (same hand, no *Bindebogen*). | Played like a double hit: quiet same-hand stroke ~40 ms after the main hit. |
+| **Single *Vorschlag*** | Single small grace note before the main note connected with a plain *Bindebogen*. | Open *Schlepp*: quiet opposite-hand grace stroke ~60 ms before the main hit. |
+| **Single *Nachschlag*** | Single small grace note after the main note (same hand) connected with a plain *Bindebogen*. | Played like a double hit: quiet same-hand stroke ~40 ms after the main hit. |
 | **Double hit between two notes** | Pack of **two beamed 16th ghost notes** (no tremolo slashes, no *Bindebogen*) after the note. | Two rapid opposite-hand hits spaced in the second half of the gap before the next note (similar to a *gebundener 3er-Ruf*). |
 | **Double hit before a note** | Pack of **two beamed 16th ghost notes** on the **opposite hand** (no tremolo slashes) with a plain *Bindebogen* from the **1st ghost note** to the main note. | Two rapid opposite-hand hits (~75 ms & ~35 ms before the main note), closer to the main hit than a between-notes double hit. |
 | **Double hit after a note (opposing hands)** | Pack of **two beamed 16th ghost notes** on **opposing hands** (e.g. `L` + `R` after `R`) with a plain *Bindebogen* from the **main note** to the **2nd ghost note**. | Rapid alternating roll-off after the main hit (e.g. `R` main, `L` at +40 ms, `R` at +80 ms = `RLR`). |

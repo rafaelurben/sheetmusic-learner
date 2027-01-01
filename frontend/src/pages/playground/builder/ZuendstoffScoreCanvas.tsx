@@ -1255,13 +1255,22 @@ export default function ZuendstoffScoreCanvas({
                         )}
 
                         {/* Uncounted ghost note(s) BEFORE this note */}
-                        {event.ghostBefore?.kind === "vorschlag" &&
-                          renderSingleGraceNote(
-                            ex - 16,
-                            event.ghostBefore.hand,
-                            color,
-                            `ghost-before-${event.id}`,
-                          )}
+                        {event.ghostBefore?.kind === "vorschlag" && (
+                          <g>
+                            {renderSingleGraceNote(
+                              ex - 16,
+                              event.ghostBefore.hand,
+                              color,
+                              `ghost-before-${event.id}`,
+                            )}
+                            {renderPlainBindebogen(
+                              ex - 16,
+                              ex,
+                              color,
+                              `ghost-before-slur-${event.id}`,
+                            )}
+                          </g>
+                        )}
                         {event.ghostBefore?.kind === "double-before" &&
                           (() => {
                             const opp: Hand =
@@ -1289,13 +1298,22 @@ export default function ZuendstoffScoreCanvas({
                           })()}
 
                         {/* Uncounted ghost note(s) AFTER this note */}
-                        {event.ghostAfter?.kind === "nachschlag" &&
-                          renderSingleGraceNote(
-                            ex + 16,
-                            event.ghostAfter.hand,
-                            color,
-                            `ghost-after-${event.id}`,
-                          )}
+                        {event.ghostAfter?.kind === "nachschlag" && (
+                          <g>
+                            {renderSingleGraceNote(
+                              ex + 16,
+                              event.ghostAfter.hand,
+                              color,
+                              `ghost-after-${event.id}`,
+                            )}
+                            {renderPlainBindebogen(
+                              ex,
+                              ex + 16,
+                              color,
+                              `ghost-after-slur-${event.id}`,
+                            )}
+                          </g>
+                        )}
                         {event.ghostAfter?.kind === "double-between" &&
                           renderDouble16thGhostPack(
                             ex + 15,
