@@ -368,6 +368,43 @@ describe("scoreUtils", () => {
     });
   });
 
+  it("starts a beamed Notenpaket under a leading pause (e.g. 16th rest + 8th note + 16th note)", () => {
+    const bar = {
+      barNumber: 1,
+      events: [
+        { id: "r1", type: "rest" as const, duration: 16 as const },
+        {
+          id: "n1",
+          type: "note" as const,
+          duration: 8 as const,
+          hand: "right" as const,
+        },
+        {
+          id: "n2",
+          type: "note" as const,
+          duration: 16 as const,
+          hand: "left" as const,
+        },
+        { id: "r2", type: "rest" as const, duration: 4 as const },
+      ],
+    };
+    const positioned = getPositionedEvents(bar);
+    const groups = computeBeamingGroups(positioned, 2, 4);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].eventIndices).toEqual([1, 2]);
+    // Primary 8th beam starts under the leading 16th rest (index 0) and spans to index 2
+    expect(groups[0].segments).toContainEqual({
+      fromIndex: 0,
+      toIndex: 2,
+      beamLevel: 1,
+    });
+    expect(groups[0].stubs).toContainEqual({
+      eventIndex: 2,
+      direction: "left",
+      beamLevel: 2,
+    });
+  });
+
   it("resolves gebundene Rufe across intervening rests", () => {
     // Quarter note (9er-Ruf) + 16th rest + landing note
     const bars = [

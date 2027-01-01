@@ -894,18 +894,15 @@ export function computeBeamingGroups(
   let currentPkg = -1;
 
   const flush = () => {
-    // Trim leading/trailing rests since rests have no stems to anchor outer beam ends
-    let start = 0;
+    // Keep leading rests inside the Notenpaket (beam starts under the leading pause),
+    // and only trim trailing rests since there is no following stem to anchor the right end.
     let end = current.length - 1;
-    while (start <= end && current[start].event.type === "rest") {
-      start++;
-    }
-    while (end >= start && current[end].event.type === "rest") {
+    while (end >= 0 && current[end].event.type === "rest") {
       end--;
     }
-    const trimmed = current.slice(start, end + 1);
+    const trimmed = current.slice(0, end + 1);
     const noteCount = trimmed.filter((it) => it.event.type === "note").length;
-    if (noteCount >= 2) {
+    if (noteCount >= 1 && trimmed.length >= 2) {
       groups.push(buildBeamingGroup(trimmed));
     }
     current = [];
@@ -978,10 +975,10 @@ function buildBeamingGroup(items: PositionedEvent[]): BeamingGroup {
   const segments: BeamSegment[] = [];
   const stubs: BeamStub[] = [];
 
-  // Primary 8th beam spans continuously from first note to last note (bridging interior rests)
+  // Primary 8th beam spans continuously from first item (including a leading rest) to the last note
   segments.push({
-    fromIndex: noteIndices[0],
-    toIndex: noteIndices[noteIndices.length - 1],
+    fromIndex: items[0].index,
+    toIndex: items[items.length - 1].index,
     beamLevel: 1,
   });
 

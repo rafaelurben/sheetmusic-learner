@@ -108,10 +108,16 @@ interface HoverPreview {
   insideTupletId?: string;
 }
 
-function renderRestGlyph(event: ScoreEvent, x: number, color: string) {
+function renderRestGlyph(
+  event: ScoreEvent,
+  x: number,
+  color: string,
+  yOffset = 0,
+) {
+  const baseY = STAFF_Y + yOffset;
   const dotted = Boolean(event.dotted);
   const dot = dotted ? (
-    <circle cx={x + 11} cy={STAFF_Y - 4} r={2} fill={color} />
+    <circle cx={x + 11} cy={baseY - 4} r={2} fill={color} />
   ) : null;
 
   switch (event.duration) {
@@ -119,7 +125,7 @@ function renderRestGlyph(event: ScoreEvent, x: number, color: string) {
       // Whole rest hangs below the staff line
       return (
         <g>
-          <rect x={x - 6} y={STAFF_Y} width={12} height={5} fill={color} />
+          <rect x={x - 6} y={baseY} width={12} height={5} fill={color} />
           {dot}
         </g>
       );
@@ -127,7 +133,7 @@ function renderRestGlyph(event: ScoreEvent, x: number, color: string) {
       // Half rest sits on top of the staff line
       return (
         <g>
-          <rect x={x - 6} y={STAFF_Y - 5} width={12} height={5} fill={color} />
+          <rect x={x - 6} y={baseY - 5} width={12} height={5} fill={color} />
           {dot}
         </g>
       );
@@ -136,7 +142,7 @@ function renderRestGlyph(event: ScoreEvent, x: number, color: string) {
       return (
         <g>
           <path
-            d={`M ${x - 2} ${STAFF_Y - 12} L ${x + 3.5} ${STAFF_Y - 5} L ${x - 2.5} ${STAFF_Y + 1} L ${x + 3.5} ${STAFF_Y + 7} C ${x} ${STAFF_Y + 9}, ${x - 3} ${STAFF_Y + 11}, ${x + 1} ${STAFF_Y + 14}`}
+            d={`M ${x - 2} ${baseY - 12} L ${x + 3.5} ${baseY - 5} L ${x - 2.5} ${baseY + 1} L ${x + 3.5} ${baseY + 7} C ${x} ${baseY + 9}, ${x - 3} ${baseY + 11}, ${x + 1} ${baseY + 14}`}
             stroke={color}
             strokeWidth={2.2}
             strokeLinecap="round"
@@ -159,14 +165,14 @@ function renderRestGlyph(event: ScoreEvent, x: number, color: string) {
               ? 3
               : 4;
       const flagStepY = flagCount === 4 ? 4.4 : 5.2;
-      const startY = flagCount === 4 ? STAFF_Y - 8 : STAFF_Y - 6;
+      const startY = flagCount === 4 ? baseY - 8 : baseY - 6;
       return (
         <g>
           <line
             x1={x + 3}
-            y1={STAFF_Y - 10}
+            y1={baseY - 10}
             x2={x - 3.5}
-            y2={STAFF_Y + 14}
+            y2={baseY + 14}
             stroke={color}
             strokeWidth={1.6}
             strokeLinecap="round"
@@ -756,6 +762,20 @@ export default function ZuendstoffScoreCanvas({
               const beamedIndices = new Set(
                 beamingGroups.flatMap((g) => g.eventIndices),
               );
+              const beamedRestIndices = new Set<number>();
+              for (const g of beamingGroups) {
+                const primary = g.segments.find((s) => s.beamLevel === 1);
+                if (!primary) continue;
+                for (
+                  let idx = primary.fromIndex;
+                  idx <= primary.toIndex;
+                  idx++
+                ) {
+                  if (positioned.at(idx)?.event.type === "rest") {
+                    beamedRestIndices.add(idx);
+                  }
+                }
+              }
 
               const isActiveBar = activeBar === bar.barNumber;
               const isLastBarOverall = bar.barNumber === structure.totalBars;
@@ -1148,6 +1168,8 @@ export default function ZuendstoffScoreCanvas({
                         : "currentColor";
 
                     if (event.type === "rest") {
+                      const isInBeamedPackage = beamedRestIndices.has(index);
+                      const restYOffset = isInBeamedPackage ? 14 : 0;
                       return (
                         <g
                           key={event.id}
@@ -1166,7 +1188,7 @@ export default function ZuendstoffScoreCanvas({
                           {isSelected && (
                             <rect
                               x={ex - 8}
-                              y={STAFF_Y - 18}
+                              y={STAFF_Y + restYOffset - 18}
                               width={Math.max(18, proportionalWidth - 2)}
                               height={36}
                               rx={4}
@@ -1174,7 +1196,7 @@ export default function ZuendstoffScoreCanvas({
                               strokeWidth={1}
                             />
                           )}
-                          {renderRestGlyph(event, ex, color)}
+                          {renderRestGlyph(event, ex, color, restYOffset)}
                         </g>
                       );
                     }

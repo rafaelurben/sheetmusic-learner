@@ -22,7 +22,7 @@ Whole notes (`1`) and half notes (`1/2`) use hollow noteheads positioned the sam
 - **Proportional spacing (*KlaKom Anhang Abb. 1*)**: Horizontal distances between notes are proportional to their rhythmic duration so note lengths are immediately readable.
 - **Automatic beaming / *Notenpakete* (*KlaKom Anhang Abb. 2*)**:
   - Notes are grouped into beat-sized packages according to the time signature (e.g., quarter-note packages in `2/4`, `3/4`, `4/4`; dotted-quarter packages in `6/8`, `9/8`, `12/8`).
-  - Interior beamable rests (`1/8`..`1/64`) inside a *Notenpaket* stay bridged under the primary 8th beam for readability, while secondary beams break cleanly into stubs on adjacent notes.
+  - Beamable rests (`1/8`..`1/64`) at the start or interior of a *Notenpaket* stay packaged under the primary 8th beam (lowered beneath the staff line, with the beam starting directly under any leading pause), while secondary beams break cleanly into stubs on adjacent notes.
   - Avoid beaming across beat boundaries (such as combining two quarter beats into one package).
 - **32nd-note separation (*KlaKom Anhang Abb. 4*)**:
   - When 32nd notes appear alongside 16ths or 8ths inside the same *Notenpaket*, secondary beams (16th/32nd) are broken at 8th-note boundaries so the 32nd subdivision is connected to the rest of the package by a single 8th beam for readability.
