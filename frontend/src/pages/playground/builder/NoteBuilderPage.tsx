@@ -6,8 +6,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@/shadcn/components/ui/badge.tsx";
 import { Button } from "@/shadcn/components/ui/button.tsx";
-import { Switch } from "@/shadcn/components/ui/switch.tsx";
-import { Label } from "@/shadcn/components/ui/label.tsx";
 import PieceStructureInspector from "@/pages/piece/structure/PieceStructureInspector.tsx";
 import PieceTimelineStrip from "@/pages/piece/structure/PieceTimelineStrip.tsx";
 import type { TimelineSelection } from "@/pages/piece/structure/timelineSelection.ts";
@@ -16,13 +14,12 @@ import { getMeterAtBar } from "@/service/metronomeUtils.ts";
 import { usePageTitle } from "@/zustand/pageTitleStore.ts";
 import { toast } from "sonner";
 import {
-  DrumIcon,
   EraserIcon,
   PlayIcon,
   PlusIcon,
   RotateCcwIcon,
+  SettingsIcon,
   SquareIcon,
-  Volume2Icon,
 } from "lucide-react";
 import {
   createBlankPlaygroundState,
@@ -46,6 +43,7 @@ import NotePaletteToolbar, {
   type EntryMode,
 } from "./NotePaletteToolbar.tsx";
 import ZuendstoffScoreCanvas from "./ZuendstoffScoreCanvas.tsx";
+import BuilderSettingsDialog from "./BuilderSettingsDialog.tsx";
 import { drumSynthEngine } from "./drumSynthService.ts";
 
 const PLAYGROUND_PIECE_ID = "playground-builder";
@@ -75,7 +73,8 @@ export default function NoteBuilderPage() {
     eventId: string;
   } | null>(null);
 
-  // Playback state
+  // Playback & settings state
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [enableMetronome, setEnableMetronome] = useState(true);
   const [enableDrums, setEnableDrums] = useState(true);
@@ -311,49 +310,18 @@ export default function NoteBuilderPage() {
               )}
             </Button>
 
-            <div className="flex items-center gap-1.5 rounded-md border border-border px-2 py-1">
-              <DrumIcon className="size-3.5 text-muted-foreground" />
-              <Label
-                htmlFor="builder-enable-drums"
-                className="text-xs text-muted-foreground"
-              >
-                {t("playground:builder.playback.drums")}
-              </Label>
-              <Switch
-                id="builder-enable-drums"
-                checked={enableDrums}
-                onCheckedChange={setEnableDrums}
-              />
-            </div>
-
-            <div className="flex items-center gap-1.5 rounded-md border border-border px-2 py-1">
-              <Volume2Icon className="size-3.5 text-muted-foreground" />
-              <Label
-                htmlFor="builder-enable-metronome"
-                className="text-xs text-muted-foreground"
-              >
-                {t("playground:builder.playback.metronome")}
-              </Label>
-              <Switch
-                id="builder-enable-metronome"
-                checked={enableMetronome}
-                onCheckedChange={setEnableMetronome}
-              />
-            </div>
-
-            <div className="flex items-center gap-1.5 rounded-md border border-border px-2 py-1">
-              <Label
-                htmlFor="builder-count-in"
-                className="text-xs text-muted-foreground"
-              >
-                {t("playground:builder.playback.countIn")}
-              </Label>
-              <Switch
-                id="builder-count-in"
-                checked={countIn}
-                onCheckedChange={setCountIn}
-              />
-            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="gap-1.5"
+              onClick={() => {
+                setIsSettingsOpen(true);
+              }}
+            >
+              <SettingsIcon className="size-3.5" />
+              {t("playground:builder.settings.button")}
+            </Button>
 
             <Button
               type="button"
@@ -402,12 +370,6 @@ export default function NoteBuilderPage() {
               onDottedChange={setDotted}
               defaultHand={defaultHand}
               onDefaultHandChange={setDefaultHand}
-              gridSubdivision={gridSubdivision}
-              onGridSubdivisionChange={setGridSubdivision}
-              showGridlines={showGridlines}
-              onShowGridlinesChange={setShowGridlines}
-              barsPerLine={barsPerLine}
-              onBarsPerLineChange={setBarsPerLine}
               selectedEvent={selectedEventInfo}
               onUpdateSelectedEvent={handleUpdateSelectedEvent}
               onDeleteSelectedEvent={handleDeleteSelectedEvent}
@@ -464,6 +426,23 @@ export default function NoteBuilderPage() {
           onCommand={handleStructureCommand}
         />
       </div>
+
+      <BuilderSettingsDialog
+        open={isSettingsOpen}
+        onOpenChange={setIsSettingsOpen}
+        enableDrums={enableDrums}
+        onEnableDrumsChange={setEnableDrums}
+        enableMetronome={enableMetronome}
+        onEnableMetronomeChange={setEnableMetronome}
+        countIn={countIn}
+        onCountInChange={setCountIn}
+        gridSubdivision={gridSubdivision}
+        onGridSubdivisionChange={setGridSubdivision}
+        showGridlines={showGridlines}
+        onShowGridlinesChange={setShowGridlines}
+        barsPerLine={barsPerLine}
+        onBarsPerLineChange={setBarsPerLine}
+      />
     </div>
   );
 }

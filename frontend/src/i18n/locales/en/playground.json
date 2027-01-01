@@ -49,6 +49,12 @@
       "metronome": "Metronome",
       "countIn": "Count-in"
     },
+    "settings": {
+      "button": "Settings",
+      "title": "Builder Settings",
+      "playbackSection": "Playback & Metronome",
+      "displaySection": "Display"
+    },
     "actions": {
       "addBar": "Add bar",
       "loadExample": "Example"

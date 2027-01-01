@@ -5,16 +5,7 @@
 import { useTranslation } from "react-i18next";
 import { Button } from "@/shadcn/components/ui/button.tsx";
 import { Input } from "@/shadcn/components/ui/input.tsx";
-import { Label } from "@/shadcn/components/ui/label.tsx";
 import { Separator } from "@/shadcn/components/ui/separator.tsx";
-import { Switch } from "@/shadcn/components/ui/switch.tsx";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/shadcn/components/ui/select.tsx";
 import { Badge } from "@/shadcn/components/ui/badge.tsx";
 import {
   BASE_DURATIONS,
@@ -37,12 +28,6 @@ interface NotePaletteToolbarProps {
   onDottedChange: (dotted: boolean) => void;
   defaultHand: Hand;
   onDefaultHandChange: (hand: Hand) => void;
-  gridSubdivision: BaseDuration;
-  onGridSubdivisionChange: (sub: BaseDuration) => void;
-  showGridlines: boolean;
-  onShowGridlinesChange: (show: boolean) => void;
-  barsPerLine: BarsPerLineOption;
-  onBarsPerLineChange: (option: BarsPerLineOption) => void;
   selectedEvent: {
     barNumber: number;
     event: ScoreEvent;
@@ -159,12 +144,6 @@ export default function NotePaletteToolbar({
   onDottedChange,
   defaultHand,
   onDefaultHandChange,
-  gridSubdivision,
-  onGridSubdivisionChange,
-  showGridlines,
-  onShowGridlinesChange,
-  barsPerLine,
-  onBarsPerLineChange,
   selectedEvent,
   onUpdateSelectedEvent,
   onDeleteSelectedEvent,
@@ -302,90 +281,6 @@ export default function NotePaletteToolbar({
           >
             {t("builder.tools.leftHandShort")}
           </Button>
-        </div>
-
-        {/* Right-aligned canvas view controls */}
-        <div className="ml-auto flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-1.5">
-            <Label
-              htmlFor="builder-grid-snap"
-              className="text-xs text-muted-foreground whitespace-nowrap"
-            >
-              {t("builder.view.grid")}
-            </Label>
-            <Select
-              value={String(gridSubdivision)}
-              onValueChange={(v) => {
-                onGridSubdivisionChange(Number(v) as BaseDuration);
-              }}
-            >
-              <SelectTrigger
-                id="builder-grid-snap"
-                className="h-7 w-20 text-xs"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="4">1/4</SelectItem>
-                <SelectItem value="8">1/8</SelectItem>
-                <SelectItem value="16">1/16</SelectItem>
-                <SelectItem value="32">1/32</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <Switch
-              id="builder-show-gridlines"
-              checked={showGridlines}
-              onCheckedChange={onShowGridlinesChange}
-            />
-            <Label
-              htmlFor="builder-show-gridlines"
-              className="text-xs text-muted-foreground whitespace-nowrap"
-            >
-              {t("builder.view.gridlines")}
-            </Label>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <Label
-              htmlFor="builder-bars-per-line"
-              className="text-xs text-muted-foreground whitespace-nowrap"
-            >
-              {t("builder.view.wrap")}
-            </Label>
-            <Select
-              value={barsPerLine}
-              onValueChange={(v) => {
-                onBarsPerLineChange(v as BarsPerLineOption);
-              }}
-            >
-              <SelectTrigger
-                id="builder-bars-per-line"
-                className="h-7 w-28 text-xs"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="2">
-                  {t("builder.view.barsCount", { count: 2 })}
-                </SelectItem>
-                <SelectItem value="4">
-                  {t("builder.view.barsCount", { count: 4 })}
-                </SelectItem>
-                <SelectItem value="6">
-                  {t("builder.view.barsCount", { count: 6 })}
-                </SelectItem>
-                <SelectItem value="8">
-                  {t("builder.view.barsCount", { count: 8 })}
-                </SelectItem>
-                <SelectItem value="scroll">
-                  {t("builder.view.continuous")}
-                </SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
         </div>
       </div>
 

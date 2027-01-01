@@ -49,6 +49,12 @@
       "metronome": "Metronom",
       "countIn": "Einzählen"
     },
+    "settings": {
+      "button": "Einstellungen",
+      "title": "Builder-Einstellungen",
+      "playbackSection": "Wiedergabe & Metronom",
+      "displaySection": "Darstellung"
+    },
     "actions": {
       "addBar": "Takt +",
       "loadExample": "Beispiel"
