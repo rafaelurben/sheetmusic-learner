@@ -33,6 +33,8 @@ import type {
   BeamSegment,
   BeamStub,
   CountedRuf,
+  GhostAfter,
+  GhostBefore,
   Hand,
   NoteOrnament,
   PositionedEvent,
@@ -267,6 +269,8 @@ export interface NewEventInput {
   dotted?: boolean;
   hand?: Hand;
   ornament?: NoteOrnament;
+  ghostBefore?: GhostBefore;
+  ghostAfter?: GhostAfter;
   uncountedRufBefore?: UncountedRuf;
   countedRufToNext?: CountedRuf;
 }
@@ -280,6 +284,8 @@ function buildScoreEvent(input: NewEventInput): ScoreEvent {
         dotted: input.dotted ? true : undefined,
         hand: input.hand ?? "right",
         ornament: input.ornament,
+        ghostBefore: input.ghostBefore,
+        ghostAfter: input.ghostAfter,
         uncountedRufBefore: input.uncountedRufBefore,
         countedRufToNext: input.countedRufToNext,
       }
@@ -589,6 +595,8 @@ export interface UpdateEventPatch {
   dotted?: boolean;
   hand?: Hand;
   ornament?: NoteOrnament | null;
+  ghostBefore?: GhostBefore | null;
+  ghostAfter?: GhostAfter | null;
   uncountedRufBefore?: UncountedRuf | null;
   countedRufToNext?: CountedRuf | null;
 }
@@ -622,6 +630,14 @@ export function updateEventInBar(
       patch.ornament === null
         ? undefined
         : (patch.ornament ?? found.event.ornament),
+    ghostBefore:
+      patch.ghostBefore === null
+        ? undefined
+        : (patch.ghostBefore ?? found.event.ghostBefore),
+    ghostAfter:
+      patch.ghostAfter === null
+        ? undefined
+        : (patch.ghostAfter ?? found.event.ghostAfter),
     uncountedRufBefore:
       patch.uncountedRufBefore === null
         ? undefined
@@ -668,6 +684,10 @@ export function updateEventInBar(
                 ...ev,
                 hand: ev.type === "note" ? nextEvent.hand : undefined,
                 ornament: ev.type === "note" ? nextEvent.ornament : undefined,
+                ghostBefore:
+                  ev.type === "note" ? nextEvent.ghostBefore : undefined,
+                ghostAfter:
+                  ev.type === "note" ? nextEvent.ghostAfter : undefined,
                 uncountedRufBefore:
                   ev.type === "note" ? nextEvent.uncountedRufBefore : undefined,
                 countedRufToNext:
@@ -700,6 +720,8 @@ export function updateEventInBar(
           ...item,
           hand: item.type === "note" ? nextEvent.hand : undefined,
           ornament: item.type === "note" ? nextEvent.ornament : undefined,
+          ghostBefore: item.type === "note" ? nextEvent.ghostBefore : undefined,
+          ghostAfter: item.type === "note" ? nextEvent.ghostAfter : undefined,
           uncountedRufBefore:
             item.type === "note" ? nextEvent.uncountedRufBefore : undefined,
           countedRufToNext:

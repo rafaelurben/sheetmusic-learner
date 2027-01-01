@@ -331,4 +331,48 @@ describe("compileDrumPlayback ornaments & Rufe", () => {
     expect(drum.hits[8].offsetMs).toBeLessThan(625);
     expect(drum.hits[9].offsetMs).toBeCloseTo(625, 1);
   });
+
+  it("schedules vorschlag, double-before, nachschlag, double-between, and double-after-opposing", () => {
+    const bars: ScoreBar[] = [
+      {
+        barNumber: 1,
+        events: [
+          { id: "r0", type: "rest", duration: 8 },
+          {
+            id: "n1",
+            type: "note",
+            duration: 8,
+            hand: "right",
+            ghostBefore: { kind: "double-before", hand: "left" },
+            ghostAfter: { kind: "double-after-opposing", hand: "left" },
+          },
+          {
+            id: "n2",
+            type: "note",
+            duration: 4,
+            hand: "left",
+            ghostBefore: { kind: "vorschlag", hand: "right" },
+            ghostAfter: { kind: "nachschlag", hand: "left" },
+          },
+        ],
+      },
+    ];
+
+    const { drum } = compileDrumPlayback(makeStructure(120), bars);
+    // n1 at 250ms: double-before (L at 175, L at 215) + main (R at 250) + double-after-opposing (L at 290, R at 330)
+    // n2 at 500ms: vorschlag (R at 440) + main (L at 500) + nachschlag (L at 540)
+    expect(drum.hits.map((h) => h.hand)).toEqual([
+      "left",
+      "left",
+      "right",
+      "left",
+      "right",
+      "right",
+      "left",
+      "left",
+    ]);
+    expect(drum.hits.map((h) => h.offsetMs)).toEqual([
+      175, 215, 250, 290, 330, 440, 500, 540,
+    ]);
+  });
 });

@@ -334,6 +334,111 @@ function renderRufGhostGlyph(
   );
 }
 
+function renderPlainBindebogen(
+  x1: number,
+  x2: number,
+  color: string,
+  key: string,
+) {
+  const baseY = STAFF_Y - 19;
+  const midX = (x1 + x2) / 2;
+  const peakY = baseY - 10;
+  return (
+    <path
+      key={key}
+      d={`M ${x1} ${baseY} Q ${midX} ${peakY}, ${x2} ${baseY}`}
+      stroke={color}
+      strokeWidth={1.4}
+      fill="none"
+      className="pointer-events-none"
+    />
+  );
+}
+
+function renderSingleGraceNote(
+  gx: number,
+  hand: Hand,
+  color: string,
+  key: string,
+) {
+  const gy = hand === "right" ? STAFF_Y - 3.8 : STAFF_Y + 3.8;
+  const gStemX = gx - 3.1;
+  const gStemBottom = STAFF_Y + 23;
+  return (
+    <g key={key}>
+      <circle cx={gx} cy={gy} r={3.1} fill={color} />
+      <line
+        x1={gStemX}
+        y1={gy}
+        x2={gStemX}
+        y2={gStemBottom}
+        stroke={color}
+        strokeWidth={1.3}
+      />
+      <path
+        d={`M ${gStemX} ${gStemBottom} C ${gStemX + 4} ${gStemBottom - 1.5}, ${gStemX + 6.5} ${gStemBottom - 5}, ${gStemX + 5} ${gStemBottom - 8}`}
+        stroke={color}
+        strokeWidth={1.4}
+        fill="none"
+      />
+    </g>
+  );
+}
+
+function renderDouble16thGhostPack(
+  gx1: number,
+  gx2: number,
+  hand1: Hand,
+  hand2: Hand,
+  color: string,
+  key: string,
+) {
+  const gy1 = hand1 === "right" ? STAFF_Y - 3.8 : STAFF_Y + 3.8;
+  const gy2 = hand2 === "right" ? STAFF_Y - 3.8 : STAFF_Y + 3.8;
+  const s1 = gx1 - 3.1;
+  const s2 = gx2 - 3.1;
+  const bottomY = STAFF_Y + 23;
+  return (
+    <g key={key}>
+      <circle cx={gx1} cy={gy1} r={3.0} fill={color} />
+      <circle cx={gx2} cy={gy2} r={3.0} fill={color} />
+      <line
+        x1={s1}
+        y1={gy1}
+        x2={s1}
+        y2={bottomY}
+        stroke={color}
+        strokeWidth={1.25}
+      />
+      <line
+        x1={s2}
+        y1={gy2}
+        x2={s2}
+        y2={bottomY}
+        stroke={color}
+        strokeWidth={1.25}
+      />
+      {/* Two horizontal 16th beams */}
+      <line
+        x1={s1}
+        y1={bottomY}
+        x2={s2}
+        y2={bottomY}
+        stroke={color}
+        strokeWidth={2.2}
+      />
+      <line
+        x1={s1}
+        y1={bottomY - 3.6}
+        x2={s2}
+        y2={bottomY - 3.6}
+        stroke={color}
+        strokeWidth={2.2}
+      />
+    </g>
+  );
+}
+
 function renderBindebogen(
   x1: number,
   x2: number,
@@ -924,6 +1029,20 @@ export default function ZuendstoffScoreCanvas({
                         if (brush.countedRufCount !== null) {
                           badgeParts.push(`${brush.countedRufCount}→`);
                         }
+                        if (brush.ghostBeforeKind === "vorschlag") {
+                          badgeParts.push("v");
+                        } else if (brush.ghostBeforeKind === "double-before") {
+                          badgeParts.push("2→");
+                        }
+                        if (brush.ghostAfterKind === "nachschlag") {
+                          badgeParts.push("n");
+                        } else if (brush.ghostAfterKind === "double-between") {
+                          badgeParts.push("·2·");
+                        } else if (
+                          brush.ghostAfterKind === "double-after-opposing"
+                        ) {
+                          badgeParts.push("→2");
+                        }
                       }
                       return (
                         <g className="pointer-events-none">
@@ -1112,6 +1231,83 @@ export default function ZuendstoffScoreCanvas({
                             strokeWidth={isSelected ? 1 : 0}
                           />
                         )}
+
+                        {/* Uncounted ghost note(s) BEFORE this note */}
+                        {event.ghostBefore?.kind === "vorschlag" &&
+                          renderSingleGraceNote(
+                            ex - 16,
+                            event.ghostBefore.hand,
+                            color,
+                            `ghost-before-${event.id}`,
+                          )}
+                        {event.ghostBefore?.kind === "double-before" &&
+                          (() => {
+                            const opp: Hand =
+                              hand === "right" ? "left" : "right";
+                            const gx1 = ex - 25;
+                            const gx2 = ex - 15;
+                            return (
+                              <g>
+                                {renderDouble16thGhostPack(
+                                  gx1,
+                                  gx2,
+                                  opp,
+                                  opp,
+                                  color,
+                                  `ghost-before-pack-${event.id}`,
+                                )}
+                                {renderPlainBindebogen(
+                                  gx1,
+                                  ex,
+                                  color,
+                                  `ghost-before-slur-${event.id}`,
+                                )}
+                              </g>
+                            );
+                          })()}
+
+                        {/* Uncounted ghost note(s) AFTER this note */}
+                        {event.ghostAfter?.kind === "nachschlag" &&
+                          renderSingleGraceNote(
+                            ex + 16,
+                            event.ghostAfter.hand,
+                            color,
+                            `ghost-after-${event.id}`,
+                          )}
+                        {event.ghostAfter?.kind === "double-between" &&
+                          renderDouble16thGhostPack(
+                            ex + 15,
+                            ex + 25,
+                            event.ghostAfter.hand,
+                            event.ghostAfter.hand,
+                            color,
+                            `ghost-after-between-${event.id}`,
+                          )}
+                        {event.ghostAfter?.kind === "double-after-opposing" &&
+                          (() => {
+                            const opp: Hand =
+                              hand === "right" ? "left" : "right";
+                            const gx1 = ex + 15;
+                            const gx2 = ex + 25;
+                            return (
+                              <g>
+                                {renderDouble16thGhostPack(
+                                  gx1,
+                                  gx2,
+                                  opp,
+                                  hand,
+                                  color,
+                                  `ghost-after-opposing-${event.id}`,
+                                )}
+                                {renderPlainBindebogen(
+                                  ex,
+                                  gx2,
+                                  color,
+                                  `ghost-after-slur-${event.id}`,
+                                )}
+                              </g>
+                            );
+                          })()}
 
                         {/* Uncounted-start Ruf (Auftakt-Ruf: double-hit start with Schlepp) */}
                         {event.uncountedRufBefore &&

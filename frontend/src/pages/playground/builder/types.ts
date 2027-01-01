@@ -29,6 +29,30 @@ export type Hand = "right" | "left";
 export type NoteOrnament = { kind: "schlepp" } | { kind: "double" };
 
 /**
+ * Uncounted ghost note(s) placed before a main note:
+ * - "vorschlag": single grace note (open Schlepp)
+ * - "double-before": pack of two 16th ghost notes on opposite hand + Bindebogen from 1st ghost to main note
+ */
+export type GhostBeforeKind = "vorschlag" | "double-before";
+export interface GhostBefore {
+  kind: GhostBeforeKind;
+  hand: Hand;
+}
+
+/**
+ * Uncounted ghost note(s) placed after a main note:
+ * - "double-between": pack of two 16th ghost notes between two notes (no Bindebogen)
+ * - "nachschlag": single grace note after a note (played like a double hit)
+ * - "double-after-opposing": pack of two alternating 16th ghost notes (e.g. R-L-R) + Bindebogen from main note to 2nd ghost
+ */
+export type GhostAfterKind =
+  "double-between" | "nachschlag" | "double-after-opposing";
+export interface GhostAfter {
+  kind: GhostAfterKind;
+  hand: Hand;
+}
+
+/**
  * An uncounted-start Ruf (e.g. 5er-, 7er-, 9er-Ruf) placed before a counted landing note.
  * Contributes 0 metric duration to the bar.
  */
@@ -54,6 +78,8 @@ export interface ScoreEvent {
   dotted?: boolean;
   hand?: Hand;
   ornament?: NoteOrnament;
+  ghostBefore?: GhostBefore;
+  ghostAfter?: GhostAfter;
   uncountedRufBefore?: UncountedRuf;
   countedRufToNext?: CountedRuf;
 }

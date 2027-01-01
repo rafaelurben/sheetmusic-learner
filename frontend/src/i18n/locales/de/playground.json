@@ -41,6 +41,13 @@
       "t6": "Sextole (6:4)",
       "remove": "Teilung entfernen"
     },
+    "ghosts": {
+      "vorschlag": "Vorschlag",
+      "doubleBefore": "Doppelschlag vor",
+      "nachschlag": "Nachschlag",
+      "doubleBetween": "Doppelschlag dazwischen",
+      "doubleAfterOpposing": "Doppelschlag nach (RLR)"
+    },
     "ornaments": {
       "label": "Vorschlag",
       "schlepp": "Schlepp",

@@ -219,7 +219,7 @@ export function compileDrumPlayback(
       }
     }
 
-    // 2. Single-note ornaments (Schlepp / Doublé)
+    // 2. Single-note ornaments (Schlepp / Doublé) & uncounted ghost notes before
     if (event.ornament?.kind === "schlepp") {
       const graceMs = Math.max(0, startMs - 28);
       hits.push({
@@ -245,16 +245,47 @@ export function compileDrumPlayback(
       });
     }
 
+    if (event.ghostBefore?.kind === "vorschlag") {
+      // Open Schlepp (~60ms before main note)
+      const vorschlagMs = Math.max(0, startMs - 60);
+      hits.push({
+        offsetMs: vorschlagMs,
+        hand: event.ghostBefore.hand,
+        gain: 0.38,
+        isGrace: true,
+      });
+    } else if (event.ghostBefore?.kind === "double-before") {
+      // Double hit on opposite hand before main note (~75ms & ~35ms before)
+      const opp = oppositeHand(hand);
+      if (startMs - 75 >= 0) {
+        hits.push({
+          offsetMs: startMs - 75,
+          hand: opp,
+          gain: 0.38,
+          isGrace: true,
+        });
+      }
+      if (startMs - 35 >= 0) {
+        hits.push({
+          offsetMs: startMs - 35,
+          hand: opp,
+          gain: 0.44,
+          isGrace: true,
+        });
+      }
+    }
+
     // 3. Main note (Einschlag) + optional Gebundener Ruf (spanning any intervening rests)
+    let nextNoteEntry: UnrolledEventEntry | null = null;
+    for (let j = idx + 1; j < unrolledEvents.length; j++) {
+      if (unrolledEvents[j].event.type === "note") {
+        nextNoteEntry = unrolledEvents[j];
+        break;
+      }
+    }
+
     if (event.countedRufToNext) {
       const { strokeCount } = event.countedRufToNext;
-      let nextNoteEntry: UnrolledEventEntry | null = null;
-      for (let j = idx + 1; j < unrolledEvents.length; j++) {
-        if (unrolledEvents[j].event.type === "note") {
-          nextNoteEntry = unrolledEvents[j];
-          break;
-        }
-      }
       const endHand: Hand = nextNoteEntry?.event.hand ?? hand;
       const mode = getGebundenerRufMode(strokeCount, hand, endHand);
       const tremoloStrokes = Math.max(2, strokeCount - 1);
@@ -296,6 +327,47 @@ export function compileDrumPlayback(
         offsetMs: startMs,
         hand,
         gain: 0.9,
+      });
+    }
+
+    // 4. Uncounted ghost note(s) after the main note
+    if (event.ghostAfter?.kind === "nachschlag") {
+      // Single Nachschlag (~40ms after main hit, played like a double hit)
+      hits.push({
+        offsetMs: startMs + 40,
+        hand: event.ghostAfter.hand,
+        gain: 0.48,
+        isGrace: true,
+      });
+    } else if (event.ghostAfter?.kind === "double-between") {
+      // Two 16th ghost hits in the second half of the gap to the next note (like a 3er-Ruf)
+      const landingMs = nextNoteEntry ? nextNoteEntry.startMs : endMs;
+      const gapMs = Math.max(40, landingMs - startMs);
+      hits.push({
+        offsetMs: startMs + gapMs * 0.55,
+        hand: event.ghostAfter.hand,
+        gain: 0.44,
+        isGrace: true,
+      });
+      hits.push({
+        offsetMs: startMs + gapMs * 0.78,
+        hand: event.ghostAfter.hand,
+        gain: 0.5,
+        isGrace: true,
+      });
+    } else if (event.ghostAfter?.kind === "double-after-opposing") {
+      // Opposing-hand double hit after main note (e.g. R -> L -> R at +40ms and +80ms)
+      hits.push({
+        offsetMs: startMs + 40,
+        hand: oppositeHand(hand),
+        gain: 0.48,
+        isGrace: true,
+      });
+      hits.push({
+        offsetMs: startMs + 80,
+        hand,
+        gain: 0.55,
+        isGrace: true,
       });
     }
   }

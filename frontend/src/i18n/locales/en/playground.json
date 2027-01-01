@@ -41,6 +41,13 @@
       "t6": "Sextuplet (6:4)",
       "remove": "Remove tuplet"
     },
+    "ghosts": {
+      "vorschlag": "Vorschlag",
+      "doubleBefore": "Double before",
+      "nachschlag": "Nachschlag",
+      "doubleBetween": "Double between",
+      "doubleAfterOpposing": "Double after (RLR)"
+    },
     "ornaments": {
       "label": "Ghost / Ornament",
       "schlepp": "Schlepp",

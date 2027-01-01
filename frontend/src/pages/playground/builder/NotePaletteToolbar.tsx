@@ -11,6 +11,8 @@ import {
   BASE_DURATIONS,
   TUPLET_ACTUALS,
   type BaseDuration,
+  type GhostAfterKind,
+  type GhostBeforeKind,
   type Hand,
   type NoteOrnament,
   type ScoreEvent,
@@ -29,6 +31,8 @@ export interface DrawBrush {
   dotted: boolean;
   tuplet: TupletActual | null;
   ornament: NoteOrnament | null;
+  ghostBeforeKind: GhostBeforeKind | null;
+  ghostAfterKind: GhostAfterKind | null;
   uncountedRufCount: number | null;
   countedRufCount: number | null;
 }
@@ -48,6 +52,8 @@ interface NotePaletteToolbarProps {
     dotted?: boolean;
     hand?: Hand;
     ornament?: NoteOrnament | null;
+    ghostBefore?: ScoreEvent["ghostBefore"] | null;
+    ghostAfter?: ScoreEvent["ghostAfter"] | null;
     uncountedRufBefore?: ScoreEvent["uncountedRufBefore"] | null;
     countedRufToNext?: ScoreEvent["countedRufToNext"] | null;
   }) => void;
@@ -510,6 +516,112 @@ export default function NotePaletteToolbar({
 
                 <Separator orientation="vertical" className="h-5" />
 
+                {/* Uncounted ghost notes (Before & After) */}
+                <div className="flex flex-wrap items-center gap-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={
+                      brush.ghostBeforeKind === "vorschlag"
+                        ? "default"
+                        : "outline"
+                    }
+                    className="h-7 px-2 text-xs"
+                    onClick={() => {
+                      onBrushChange({
+                        ghostBeforeKind:
+                          brush.ghostBeforeKind === "vorschlag"
+                            ? null
+                            : "vorschlag",
+                      });
+                    }}
+                  >
+                    {t("builder.ghosts.vorschlag")}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={
+                      brush.ghostBeforeKind === "double-before"
+                        ? "default"
+                        : "outline"
+                    }
+                    className="h-7 px-2 text-xs"
+                    onClick={() => {
+                      onBrushChange({
+                        ghostBeforeKind:
+                          brush.ghostBeforeKind === "double-before"
+                            ? null
+                            : "double-before",
+                      });
+                    }}
+                  >
+                    {t("builder.ghosts.doubleBefore")}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={
+                      brush.ghostAfterKind === "nachschlag"
+                        ? "default"
+                        : "outline"
+                    }
+                    className="h-7 px-2 text-xs"
+                    onClick={() => {
+                      onBrushChange({
+                        ghostAfterKind:
+                          brush.ghostAfterKind === "nachschlag"
+                            ? null
+                            : "nachschlag",
+                      });
+                    }}
+                  >
+                    {t("builder.ghosts.nachschlag")}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={
+                      brush.ghostAfterKind === "double-between"
+                        ? "default"
+                        : "outline"
+                    }
+                    className="h-7 px-2 text-xs"
+                    onClick={() => {
+                      onBrushChange({
+                        ghostAfterKind:
+                          brush.ghostAfterKind === "double-between"
+                            ? null
+                            : "double-between",
+                      });
+                    }}
+                  >
+                    {t("builder.ghosts.doubleBetween")}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={
+                      brush.ghostAfterKind === "double-after-opposing"
+                        ? "default"
+                        : "outline"
+                    }
+                    className="h-7 px-2 text-xs"
+                    onClick={() => {
+                      onBrushChange({
+                        ghostAfterKind:
+                          brush.ghostAfterKind === "double-after-opposing"
+                            ? null
+                            : "double-after-opposing",
+                      });
+                    }}
+                  >
+                    {t("builder.ghosts.doubleAfterOpposing")}
+                  </Button>
+                </div>
+
+                <Separator orientation="vertical" className="h-5" />
+
                 {/* Direct Auftakt-Ruf on brush */}
                 <div className="flex flex-wrap items-center gap-1">
                   <Button
@@ -691,6 +803,123 @@ export default function NotePaletteToolbar({
                 }}
               >
                 {t("builder.ornaments.double")}
+              </Button>
+            </div>
+
+            <Separator orientation="vertical" className="h-5" />
+
+            {/* Uncounted ghost notes (Before & After) on selected note */}
+            <div className="flex flex-wrap items-center gap-1">
+              <Button
+                type="button"
+                size="sm"
+                variant={
+                  selectedEvent.event.ghostBefore?.kind === "vorschlag"
+                    ? "default"
+                    : "outline"
+                }
+                className="h-7 px-2 text-xs"
+                onClick={() => {
+                  const mainHand: Hand = selectedEvent.event.hand ?? "right";
+                  const opp: Hand = mainHand === "right" ? "left" : "right";
+                  onUpdateSelectedEvent({
+                    ghostBefore:
+                      selectedEvent.event.ghostBefore?.kind === "vorschlag"
+                        ? null
+                        : { kind: "vorschlag", hand: opp },
+                  });
+                }}
+              >
+                {t("builder.ghosts.vorschlag")}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={
+                  selectedEvent.event.ghostBefore?.kind === "double-before"
+                    ? "default"
+                    : "outline"
+                }
+                className="h-7 px-2 text-xs"
+                onClick={() => {
+                  const mainHand: Hand = selectedEvent.event.hand ?? "right";
+                  const opp: Hand = mainHand === "right" ? "left" : "right";
+                  onUpdateSelectedEvent({
+                    ghostBefore:
+                      selectedEvent.event.ghostBefore?.kind === "double-before"
+                        ? null
+                        : { kind: "double-before", hand: opp },
+                  });
+                }}
+              >
+                {t("builder.ghosts.doubleBefore")}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={
+                  selectedEvent.event.ghostAfter?.kind === "nachschlag"
+                    ? "default"
+                    : "outline"
+                }
+                className="h-7 px-2 text-xs"
+                onClick={() => {
+                  const mainHand: Hand = selectedEvent.event.hand ?? "right";
+                  onUpdateSelectedEvent({
+                    ghostAfter:
+                      selectedEvent.event.ghostAfter?.kind === "nachschlag"
+                        ? null
+                        : { kind: "nachschlag", hand: mainHand },
+                  });
+                }}
+              >
+                {t("builder.ghosts.nachschlag")}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={
+                  selectedEvent.event.ghostAfter?.kind === "double-between"
+                    ? "default"
+                    : "outline"
+                }
+                className="h-7 px-2 text-xs"
+                onClick={() => {
+                  const mainHand: Hand = selectedEvent.event.hand ?? "right";
+                  const opp: Hand = mainHand === "right" ? "left" : "right";
+                  onUpdateSelectedEvent({
+                    ghostAfter:
+                      selectedEvent.event.ghostAfter?.kind === "double-between"
+                        ? null
+                        : { kind: "double-between", hand: opp },
+                  });
+                }}
+              >
+                {t("builder.ghosts.doubleBetween")}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={
+                  selectedEvent.event.ghostAfter?.kind ===
+                  "double-after-opposing"
+                    ? "default"
+                    : "outline"
+                }
+                className="h-7 px-2 text-xs"
+                onClick={() => {
+                  const mainHand: Hand = selectedEvent.event.hand ?? "right";
+                  const opp: Hand = mainHand === "right" ? "left" : "right";
+                  onUpdateSelectedEvent({
+                    ghostAfter:
+                      selectedEvent.event.ghostAfter?.kind ===
+                      "double-after-opposing"
+                        ? null
+                        : { kind: "double-after-opposing", hand: opp },
+                  });
+                }}
+              >
+                {t("builder.ghosts.doubleAfterOpposing")}
               </Button>
             </div>
 

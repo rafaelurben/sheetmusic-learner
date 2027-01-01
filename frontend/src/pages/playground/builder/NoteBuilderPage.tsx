@@ -72,6 +72,8 @@ export default function NoteBuilderPage() {
     dotted: false,
     tuplet: null,
     ornament: null,
+    ghostBeforeKind: null,
+    ghostAfterKind: null,
     uncountedRufCount: null,
     countedRufCount: null,
   });
@@ -177,12 +179,24 @@ export default function NoteBuilderPage() {
             : "right"
           : hand;
 
+      const oppHand: Hand = hand === "right" ? "left" : "right";
       return {
         type: brush.entryMode,
         duration: brush.duration,
         dotted: brush.dotted,
         hand: isNote ? hand : undefined,
         ornament: isNote ? (brush.ornament ?? undefined) : undefined,
+        ghostBefore:
+          isNote && brush.ghostBeforeKind !== null
+            ? { kind: brush.ghostBeforeKind, hand: oppHand }
+            : undefined,
+        ghostAfter:
+          isNote && brush.ghostAfterKind !== null
+            ? {
+                kind: brush.ghostAfterKind,
+                hand: brush.ghostAfterKind === "nachschlag" ? hand : oppHand,
+              }
+            : undefined,
         uncountedRufBefore:
           isNote && brush.uncountedRufCount !== null
             ? {
@@ -263,6 +277,8 @@ export default function NoteBuilderPage() {
             type: input.type,
             hand: input.hand,
             ornament: input.ornament,
+            ghostBefore: input.ghostBefore,
+            ghostAfter: input.ghostAfter,
             uncountedRufBefore: input.uncountedRufBefore,
             countedRufToNext: input.countedRufToNext,
           },
