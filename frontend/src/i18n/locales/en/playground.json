@@ -34,6 +34,13 @@
       "barsCount": "{{count}} bars / line",
       "continuous": "Single line"
     },
+    "tuplets": {
+      "label": "Tuplet",
+      "t3": "Triplet (3:2)",
+      "t5": "Quintuplet (5:4)",
+      "t6": "Sextuplet (6:4)",
+      "remove": "Remove tuplet"
+    },
     "ornaments": {
       "label": "Ghost / Ornament",
       "schlepp": "Schlepp",
@@ -69,6 +76,7 @@
     },
     "errors": {
       "barOverflow": "Cannot place here: note would overflow the bar.",
+      "tupletOverflow": "Cannot place here: note would overflow the tuplet.",
       "invalidGap": "Cannot place here: remaining space cannot be filled with supported rests."
     }
   }

@@ -253,4 +253,52 @@ describe("compileDrumPlayback ornaments & Rufe", () => {
       "left",
     ]);
   });
+
+  it("times triplet and quintuplet child hits accurately from exact rational offsets", () => {
+    // At 120 BPM in 2/4: beat 1 = [0..500ms], beat 2 = [500..1000ms]
+    // Beat 1: 8th-note triplet (3 hits at 0, 166.67, 333.33ms)
+    // Beat 2: 16th-note quintuplet (5 hits at 500, 600, 700, 800, 900ms)
+    const bars: ScoreBar[] = [
+      {
+        barNumber: 1,
+        events: [
+          {
+            id: "t3",
+            type: "tuplet",
+            ratio: { actual: 3, normal: 2 },
+            unitDuration: 8,
+            events: [
+              { id: "a1", type: "note", duration: 8, hand: "right" },
+              { id: "a2", type: "note", duration: 8, hand: "left" },
+              { id: "a3", type: "note", duration: 8, hand: "right" },
+            ],
+          },
+          {
+            id: "t5",
+            type: "tuplet",
+            ratio: { actual: 5, normal: 4 },
+            unitDuration: 16,
+            events: [
+              { id: "b1", type: "note", duration: 16, hand: "right" },
+              { id: "b2", type: "note", duration: 16, hand: "left" },
+              { id: "b3", type: "note", duration: 16, hand: "right" },
+              { id: "b4", type: "note", duration: 16, hand: "left" },
+              { id: "b5", type: "note", duration: 16, hand: "right" },
+            ],
+          },
+        ],
+      },
+    ];
+
+    const { drum } = compileDrumPlayback(makeStructure(120), bars);
+    expect(drum.hits).toHaveLength(8);
+    expect(drum.hits[0].offsetMs).toBeCloseTo(0, 1);
+    expect(drum.hits[1].offsetMs).toBeCloseTo(500 / 3, 1);
+    expect(drum.hits[2].offsetMs).toBeCloseTo(1000 / 3, 1);
+    expect(drum.hits[3].offsetMs).toBeCloseTo(500, 1);
+    expect(drum.hits[4].offsetMs).toBeCloseTo(600, 1);
+    expect(drum.hits[5].offsetMs).toBeCloseTo(700, 1);
+    expect(drum.hits[6].offsetMs).toBeCloseTo(800, 1);
+    expect(drum.hits[7].offsetMs).toBeCloseTo(900, 1);
+  });
 });

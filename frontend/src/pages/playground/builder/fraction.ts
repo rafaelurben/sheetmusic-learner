@@ -2,7 +2,7 @@
  * (C) 2026. - Rafael Urben
  */
 
-import type { BaseDuration } from "./types.ts";
+import type { BaseDuration, TupletActual, TupletRatio } from "./types.ts";
 
 export interface Fraction {
   readonly num: number;
@@ -94,6 +94,42 @@ export function barDurationFraction(
   denominator: number,
 ): Fraction {
   return frac(numerator, denominator);
+}
+
+export function tupletRatioFor(actual: TupletActual): TupletRatio {
+  return actual === 3 ? { actual: 3, normal: 2 } : { actual, normal: 4 };
+}
+
+/**
+ * Actual metric span occupied by a tuplet in the bar (normal / unitDuration).
+ * e.g. 8th triplet (3:2, unit 8) -> 2/8 = 1/4; 16th quintuplet (5:4, unit 16) -> 4/16 = 1/4.
+ */
+export function tupletSpanFraction(
+  ratio: TupletRatio,
+  unitDuration: BaseDuration,
+): Fraction {
+  return frac(ratio.normal, unitDuration);
+}
+
+/**
+ * Total written duration of children inside a tuplet (actual / unitDuration).
+ * e.g. 8th triplet -> 3/8; 16th quintuplet -> 5/16; 16th sextuplet -> 6/16 = 3/8.
+ */
+export function tupletWrittenTotalFraction(
+  ratio: TupletRatio,
+  unitDuration: BaseDuration,
+): Fraction {
+  return frac(ratio.actual, unitDuration);
+}
+
+/**
+ * Scales a child's written duration by the tuplet ratio (normal / actual) to get actual metric time.
+ */
+export function scaleDurationByTuplet(
+  writtenDuration: Fraction,
+  ratio: TupletRatio,
+): Fraction {
+  return mulFrac(writtenDuration, frac(ratio.normal, ratio.actual));
 }
 
 const UNDOTTED_REST_UNITS: { duration: BaseDuration; value: Fraction }[] = [

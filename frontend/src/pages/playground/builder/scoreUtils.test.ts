@@ -9,11 +9,16 @@ import {
   createEmptyBar,
   decomposeRufTremoloGlyphs,
   deleteEventInBar,
+  deleteTupletInBar,
   findNextCountedNote,
   getBarTotalDuration,
   getGebundenerRufMode,
+  getPositionedBarItems,
   getPositionedEvents,
   placeEventInBar,
+  placeEventInsideTuplet,
+  placeTupletInBar,
+  tupletNeedsBrackets,
 } from "./scoreUtils.ts";
 import { createDefaultPlaygroundState } from "./defaultScore.ts";
 import { applyLocalStructureCommand } from "./localStructureReducer.ts";
@@ -44,11 +49,13 @@ describe("scoreUtils", () => {
       expect(
         eqFrac(getBarTotalDuration(placed.bar), barDurationFraction(2, 4)),
       ).toBe(true);
-      expect(placed.bar.events.map((e) => `${e.type}:${e.duration}`)).toEqual([
-        "rest:8",
-        "note:8",
-        "rest:4",
-      ]);
+      expect(
+        placed.bar.events.map((e) =>
+          e.type === "tuplet"
+            ? `tuplet:${e.ratio.actual}`
+            : `${e.type}:${e.duration}`,
+        ),
+      ).toEqual(["rest:8", "note:8", "rest:4"]);
     }
   });
 
@@ -63,8 +70,11 @@ describe("scoreUtils", () => {
     if (placed.ok) {
       const deleted = deleteEventInBar(placed.bar, placed.insertedEventId);
       expect(deleted.events).toHaveLength(1);
-      expect(deleted.events[0].type).toBe("rest");
-      expect(deleted.events[0].duration).toBe(2);
+      const first = deleted.events[0];
+      expect(first.type).toBe("rest");
+      if (first.type === "rest") {
+        expect(first.duration).toBe(2);
+      }
     }
   });
 
@@ -206,5 +216,118 @@ describe("scoreUtils", () => {
     expect(decomposeRufTremoloGlyphs(33, "right")).toEqual([
       { strokes: 32, duration: 1, dotted: false, slashes: 3, hand: "right" },
     ]);
+  });
+
+  it("places tuplets, supports mixed durations inside them, and deletes back to rests", () => {
+    const bar = createEmptyBar(1, 2, 4);
+    // Stamp an 8th-note triplet (3:2, span 1/4) at beat 1
+    const res = placeTupletInBar(bar, 2, 4, frac(0, 1), 3, 8, {
+      type: "note",
+      hand: "right",
+    });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+
+    expect(
+      eqFrac(getBarTotalDuration(res.bar), barDurationFraction(2, 4)),
+    ).toBe(true);
+    const { positioned, tuplets } = getPositionedBarItems(res.bar);
+    expect(tuplets).toHaveLength(1);
+    expect(tuplets[0].tuplet.ratio).toEqual({ actual: 3, normal: 2 });
+    // 3 child events inside tuplet + 1 trailing quarter rest = 4 flattened events
+    expect(positioned).toHaveLength(4);
+    expect(eqFrac(positioned[0].duration, frac(1, 12))).toBe(true);
+
+    // Mixed duration inside triplet: place a quarter note (written 1/4) at written offset 0,
+    // leaving an 8th rest (written 1/8) at written offset 1/4!
+    const mixed = placeEventInsideTuplet(
+      res.bar,
+      tuplets[0].tuplet.id,
+      frac(0, 1),
+      { type: "note", duration: 4, hand: "right" },
+    );
+    expect(mixed.ok).toBe(true);
+    if (!mixed.ok) return;
+    const afterMixed = getPositionedBarItems(mixed.bar);
+    expect(afterMixed.positioned[0].event.duration).toBe(4);
+    expect(eqFrac(afterMixed.positioned[0].duration, frac(1, 6))).toBe(true);
+    expect(afterMixed.positioned[1].event.type).toBe("rest");
+    expect(afterMixed.positioned[1].event.duration).toBe(8);
+    expect(eqFrac(afterMixed.positioned[1].duration, frac(1, 12))).toBe(true);
+
+    // Overflow inside tuplet must be rejected
+    const overflow = placeEventInsideTuplet(
+      res.bar,
+      tuplets[0].tuplet.id,
+      frac(1, 4),
+      { type: "note", duration: 4, hand: "left" },
+    );
+    expect(overflow.ok).toBe(false);
+
+    // Deleting the tuplet restores a clean 2/4 bar of rests
+    const removed = deleteTupletInBar(mixed.bar, tuplets[0].tuplet.id);
+    expect(
+      eqFrac(getBarTotalDuration(removed), barDurationFraction(2, 4)),
+    ).toBe(true);
+    expect(removed.events).toHaveLength(1);
+    expect(removed.events[0].type).toBe("rest");
+  });
+
+  it("applies Klakom Anhang Abb. 3 bracket rules for tuplets", () => {
+    // 1. Self-contained 6-tuplet of 16ths filling beat 1 (all notes) -> NO brackets needed
+    const selfContainedBar = {
+      barNumber: 1,
+      events: [
+        {
+          id: "t6",
+          type: "tuplet" as const,
+          ratio: { actual: 6 as const, normal: 4 },
+          unitDuration: 16 as const,
+          events: Array.from({ length: 6 }, (_, i) => ({
+            id: `n${i}`,
+            type: "note" as const,
+            duration: 16 as const,
+            hand: i % 2 === 0 ? ("right" as const) : ("left" as const),
+          })),
+        },
+        { id: "r1", type: "rest" as const, duration: 4 as const },
+      ],
+    };
+    const sc = getPositionedBarItems(selfContainedBar);
+    const scGroups = computeBeamingGroups(sc.positioned, 2, 4);
+    expect(tupletNeedsBrackets(sc.tuplets[0], scGroups, sc.positioned)).toBe(
+      false,
+    );
+
+    // 2. 16th-triplet (span 1/8) beamed together with an 8th note in the same quarter beat -> brackets REQUIRED
+    const partialBar = {
+      barNumber: 1,
+      events: [
+        {
+          id: "t3",
+          type: "tuplet" as const,
+          ratio: { actual: 3 as const, normal: 2 },
+          unitDuration: 16 as const,
+          events: Array.from({ length: 3 }, (_, i) => ({
+            id: `p${i}`,
+            type: "note" as const,
+            duration: 16 as const,
+            hand: "right" as const,
+          })),
+        },
+        {
+          id: "after8",
+          type: "note" as const,
+          duration: 8 as const,
+          hand: "left" as const,
+        },
+        { id: "r2", type: "rest" as const, duration: 4 as const },
+      ],
+    };
+    const pb = getPositionedBarItems(partialBar);
+    const pbGroups = computeBeamingGroups(pb.positioned, 2, 4);
+    expect(tupletNeedsBrackets(pb.tuplets[0], pbGroups, pb.positioned)).toBe(
+      true,
+    );
   });
 });

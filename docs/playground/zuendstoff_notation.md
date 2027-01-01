@@ -94,10 +94,26 @@ Depending on the combination of the starting hand (*Einschlag*), the landing han
 
 ---
 
-## 5. Out-of-Scope KlaKom Conventions (For Future Iterations)
+## 5. Unusual Divisions / Tuplets (*Aussergewöhnliche Teilungen*)
+
+Supported non-nested tuplets (*KlaKom Merkblatt 2020, Anhang Abb. 3*):
+- **Triplet (`3:2`)**: 3 notes in the time of 2 (e.g., 8th-note triplet spans `1/4`; each 8th sounds as `1/12`).
+- **Quintuplet (`5:4`)**: 5 notes in the time of 4 (e.g., 16th-note quintuplet spans `1/4`; each 16th sounds as `1/20`).
+- **Sextuplet (`6:4`)**: 6 notes in the time of 4 (e.g., 16th-note sextuplet spans `1/4`; each 16th sounds as `1/24`).
+
+### Notation Rules (*Anhang Abb. 3*)
+- The tuplet number (`3`, `5`, `6`) is centered **below the beam**.
+- **Boundary ticks (*Begrenzungsstriche*, `\ 3 /`)**:
+  - **Omitted** when the tuplet forms a complete, self-contained beamed *Notenpaket* (all notes, matching the beam group's exact boundaries).
+  - **Shown** when the tuplet is only part of a larger beamed package, contains rests, or consists of unbeamed notes (e.g. quarter-note triplets).
+- Mixed durations and rests are supported inside any tuplet container, while keeping the container's outer metric span exact (`normal / unitDuration`).
+
+---
+
+## 6. Out-of-Scope KlaKom Conventions (For Future Iterations)
 
 Documented in *Merkblatt 2020* / *Anhang* but not yet implemented in the beta builder:
 
-- **Tuplets (*Anhang Abb. 3*)**: Triplets, quintuplets, sextuplets with boundary brackets (*Begrenzungsstriche*) when not forming a complete *Notenpaket*.
+- **Nested Tuplets**: Tuplets inside tuplets.
 - **Dynamics & Marcato (*Anhang Abb. 5–7*)**: `pp`–`ff`, crescendi/decrescendi, and marcato (`^`) hits where marcato strokes play *forte* (or crescendo) while unaccented strokes remain *piano*.
 - **Layout & Structure (*Section 3*)**: Forced new line per *Vers*, title/composer/year header, metric modulation markings (`♩ = ♪`), and print-ready PDF export.

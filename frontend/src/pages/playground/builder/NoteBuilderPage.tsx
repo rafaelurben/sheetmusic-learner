@@ -31,8 +31,13 @@ import {
 } from "./localStructureReducer.ts";
 import {
   deleteEventInBar,
+  deleteTupletInBar,
+  getPositionedBarItems,
   placeEventInBar,
+  placeEventInsideTuplet,
+  placeTupletInBar,
   updateEventInBar,
+  type NewEventInput,
   type UpdateEventPatch,
 } from "./scoreUtils.ts";
 import type { Fraction } from "./fraction.ts";
@@ -65,6 +70,7 @@ export default function NoteBuilderPage() {
     entryMode: "note",
     duration: 8,
     dotted: false,
+    tuplet: null,
     ornament: null,
     uncountedRufCount: null,
     countedRufCount: null,
@@ -160,6 +166,43 @@ export default function NoteBuilderPage() {
     });
   };
 
+  const buildBrushEventInput = useCallback(
+    (hand: Hand): NewEventInput => {
+      const isNote = brush.entryMode === "note";
+      const rufStartHand: Hand =
+        brush.uncountedRufCount !== null &&
+        (brush.uncountedRufCount - 1) % 4 === 2
+          ? hand === "right"
+            ? "left"
+            : "right"
+          : hand;
+
+      return {
+        type: brush.entryMode,
+        duration: brush.duration,
+        dotted: brush.dotted,
+        hand: isNote ? hand : undefined,
+        ornament: isNote ? (brush.ornament ?? undefined) : undefined,
+        uncountedRufBefore:
+          isNote && brush.uncountedRufCount !== null
+            ? {
+                startHand: rufStartHand,
+                strokeCount: brush.uncountedRufCount,
+                tremoloSlashes: brush.uncountedRufCount <= 7 ? 2 : 3,
+              }
+            : undefined,
+        countedRufToNext:
+          isNote && brush.countedRufCount !== null
+            ? {
+                strokeCount: brush.countedRufCount,
+                tremoloSlashes: brush.countedRufCount <= 7 ? 2 : 3,
+              }
+            : undefined,
+      };
+    },
+    [brush],
+  );
+
   const handlePlaceAtGrid = useCallback(
     (barNumber: number, offset: Fraction, hand: Hand) => {
       stopPlayback();
@@ -168,41 +211,60 @@ export default function NoteBuilderPage() {
         const targetBar = prev.bars.find((b) => b.barNumber === barNumber);
         if (!targetBar) return prev;
 
-        const isNote = brush.entryMode === "note";
-        const rufStartHand: Hand =
-          brush.uncountedRufCount !== null &&
-          (brush.uncountedRufCount - 1) % 4 === 2
-            ? hand === "right"
-              ? "left"
-              : "right"
-            : hand;
-
         const res = placeEventInBar(
           targetBar,
           meter.numerator,
           meter.denominator,
           offset,
+          buildBrushEventInput(hand),
+        );
+
+        if (!res.ok) {
+          toast.error(
+            res.reason === "overflow"
+              ? t("playground:builder.errors.barOverflow")
+              : t("playground:builder.errors.invalidGap"),
+          );
+          return prev;
+        }
+
+        if (brush.entryMode === "note" && enableDrums) {
+          drumSynthEngine.playPreviewHit(hand);
+        }
+
+        return {
+          ...prev,
+          bars: prev.bars.map((b) => (b.barNumber === barNumber ? res.bar : b)),
+        };
+      });
+    },
+    [brush.entryMode, buildBrushEventInput, enableDrums, stopPlayback, t],
+  );
+
+  const handlePlaceTuplet = useCallback(
+    (barNumber: number, offset: Fraction, hand: Hand) => {
+      if (brush.tuplet === null) return;
+      const actual = brush.tuplet;
+      stopPlayback();
+      setState((prev) => {
+        const meter = getMeterAtBar(barNumber, prev.structure.meterChanges);
+        const targetBar = prev.bars.find((b) => b.barNumber === barNumber);
+        if (!targetBar) return prev;
+
+        const input = buildBrushEventInput(hand);
+        const res = placeTupletInBar(
+          targetBar,
+          meter.numerator,
+          meter.denominator,
+          offset,
+          actual,
+          brush.duration,
           {
-            type: brush.entryMode,
-            duration: brush.duration,
-            dotted: brush.dotted,
-            hand: isNote ? hand : undefined,
-            ornament: isNote ? (brush.ornament ?? undefined) : undefined,
-            uncountedRufBefore:
-              isNote && brush.uncountedRufCount !== null
-                ? {
-                    startHand: rufStartHand,
-                    strokeCount: brush.uncountedRufCount,
-                    tremoloSlashes: brush.uncountedRufCount <= 7 ? 2 : 3,
-                  }
-                : undefined,
-            countedRufToNext:
-              isNote && brush.countedRufCount !== null
-                ? {
-                    strokeCount: brush.countedRufCount,
-                    tremoloSlashes: brush.countedRufCount <= 7 ? 2 : 3,
-                  }
-                : undefined,
+            type: input.type,
+            hand: input.hand,
+            ornament: input.ornament,
+            uncountedRufBefore: input.uncountedRufBefore,
+            countedRufToNext: input.countedRufToNext,
           },
         );
 
@@ -215,7 +277,7 @@ export default function NoteBuilderPage() {
           return prev;
         }
 
-        if (isNote && enableDrums) {
+        if (brush.entryMode === "note" && enableDrums) {
           drumSynthEngine.playPreviewHit(hand);
         }
 
@@ -225,7 +287,56 @@ export default function NoteBuilderPage() {
         };
       });
     },
-    [brush, enableDrums, stopPlayback, t],
+    [
+      brush.duration,
+      brush.entryMode,
+      brush.tuplet,
+      buildBrushEventInput,
+      enableDrums,
+      stopPlayback,
+      t,
+    ],
+  );
+
+  const handlePlaceInsideTuplet = useCallback(
+    (
+      barNumber: number,
+      tupletId: string,
+      writtenOffset: Fraction,
+      hand: Hand,
+    ) => {
+      stopPlayback();
+      setState((prev) => {
+        const targetBar = prev.bars.find((b) => b.barNumber === barNumber);
+        if (!targetBar) return prev;
+
+        const res = placeEventInsideTuplet(
+          targetBar,
+          tupletId,
+          writtenOffset,
+          buildBrushEventInput(hand),
+        );
+
+        if (!res.ok) {
+          toast.error(
+            res.reason === "overflow"
+              ? t("playground:builder.errors.tupletOverflow")
+              : t("playground:builder.errors.invalidGap"),
+          );
+          return prev;
+        }
+
+        if (brush.entryMode === "note" && enableDrums) {
+          drumSynthEngine.playPreviewHit(hand);
+        }
+
+        return {
+          ...prev,
+          bars: prev.bars.map((b) => (b.barNumber === barNumber ? res.bar : b)),
+        };
+      });
+    },
+    [brush.entryMode, buildBrushEventInput, enableDrums, stopPlayback, t],
   );
 
   const selectedEventInfo = useMemo(() => {
@@ -234,11 +345,18 @@ export default function NoteBuilderPage() {
       (b) => b.barNumber === selectedEventRef.barNumber,
     );
     if (!bar) return null;
-    const event = bar.events.find((e) => e.id === selectedEventRef.eventId);
-    if (!event) return null;
+    const { positioned } = getPositionedBarItems(bar);
+    const found = positioned.find(
+      (p) => p.event.id === selectedEventRef.eventId,
+    );
+    if (!found) return null;
     return {
       barNumber: bar.barNumber,
-      event,
+      event: found.event,
+      tuplet:
+        found.tupletId && found.tupletRatio
+          ? { id: found.tupletId, ratio: found.tupletRatio }
+          : undefined,
     };
   }, [selectedEventRef, state.bars, toolMode]);
 
@@ -297,6 +415,19 @@ export default function NoteBuilderPage() {
     }));
     setSelectedEventRef(null);
   }, [selectedEventRef, stopPlayback]);
+
+  const handleDeleteSelectedTuplet = useCallback(() => {
+    if (!selectedEventInfo?.tuplet) return;
+    const { barNumber, tuplet } = selectedEventInfo;
+    stopPlayback();
+    setState((prev) => ({
+      ...prev,
+      bars: prev.bars.map((b) =>
+        b.barNumber === barNumber ? deleteTupletInBar(b, tuplet.id) : b,
+      ),
+    }));
+    setSelectedEventRef(null);
+  }, [selectedEventInfo, stopPlayback]);
 
   // Lightweight keyboard shortcuts
   useKeyboardShortcuts(
@@ -466,6 +597,7 @@ export default function NoteBuilderPage() {
               selectedEvent={selectedEventInfo}
               onUpdateSelectedEvent={handleUpdateSelectedEvent}
               onDeleteSelectedEvent={handleDeleteSelectedEvent}
+              onDeleteSelectedTuplet={handleDeleteSelectedTuplet}
               onClearSelectedEvent={() => {
                 setSelectedEventRef(null);
               }}
@@ -490,6 +622,8 @@ export default function NoteBuilderPage() {
                 setSelectedEventRef(eventId ? { barNumber, eventId } : null);
               }}
               onPlaceAtGrid={handlePlaceAtGrid}
+              onPlaceTuplet={handlePlaceTuplet}
+              onPlaceInsideTuplet={handlePlaceInsideTuplet}
             />
           </div>
 

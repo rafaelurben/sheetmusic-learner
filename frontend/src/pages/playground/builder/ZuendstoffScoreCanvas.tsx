@@ -12,6 +12,10 @@ import {
   durationToFraction,
   fracToNumber,
   gtFrac,
+  scaleDurationByTuplet,
+  tupletRatioFor,
+  tupletSpanFraction,
+  tupletWrittenTotalFraction,
   type Fraction,
 } from "./fraction.ts";
 import {
@@ -21,13 +25,17 @@ import {
   getBarGridOffsets,
   getGebundenerRufMode,
   getMeterChangeAtBarStart,
+  getPositionedBarItems,
   getPositionedEvents,
+  getTupletWrittenGridOffsets,
+  tupletNeedsBrackets,
   type RufTremoloGlyph,
 } from "./scoreUtils.ts";
 import type {
   BaseDuration,
   Hand,
   PositionedEvent,
+  PositionedTuplet,
   ScoreBar,
   ScoreEvent,
 } from "./types.ts";
@@ -50,9 +58,16 @@ interface ZuendstoffScoreCanvasProps {
   activeEventId: string | null;
   onSelectEvent: (barNumber: number, eventId: string | null) => void;
   onPlaceAtGrid: (barNumber: number, offset: Fraction, hand: Hand) => void;
+  onPlaceTuplet: (barNumber: number, offset: Fraction, hand: Hand) => void;
+  onPlaceInsideTuplet: (
+    barNumber: number,
+    tupletId: string,
+    writtenOffset: Fraction,
+    hand: Hand,
+  ) => void;
 }
 
-const ROW_HEIGHT = 138;
+const ROW_HEIGHT = 148;
 const STAFF_Y = 66;
 const NOTE_RX = 5.4;
 const NOTE_RY = 4.6;
@@ -75,6 +90,7 @@ interface BarLayout {
   contentX: number;
   contentWidth: number;
   positioned: PositionedEvent[];
+  tuplets: PositionedTuplet[];
 }
 
 interface RowLayout {
@@ -85,9 +101,11 @@ interface RowLayout {
 
 interface HoverPreview {
   barNumber: number;
-  offset: Fraction;
+  offset: Fraction; // actual bar-relative start offset
+  span: Fraction; // actual bar-relative width
   hand: Hand;
   fits: boolean;
+  insideTupletId?: string;
 }
 
 function renderRestGlyph(event: ScoreEvent, x: number, color: string) {
@@ -361,6 +379,8 @@ export default function ZuendstoffScoreCanvas({
   activeEventId,
   onSelectEvent,
   onPlaceAtGrid,
+  onPlaceTuplet,
+  onPlaceInsideTuplet,
 }: Readonly<ZuendstoffScoreCanvasProps>) {
   const [hoverPreview, setHoverPreview] = useState<HoverPreview | null>(null);
   const isDrawMode = toolMode === "draw";
@@ -399,7 +419,7 @@ export default function ZuendstoffScoreCanvas({
         );
         const width = leftPad + contentWidth + BAR_RIGHT_PAD;
         const contentX = cursorX + leftPad;
-        const positioned = getPositionedEvents(bar);
+        const { positioned, tuplets } = getPositionedBarItems(bar);
 
         for (const item of positioned) {
           const offsetRatio = fracToNumber(item.offset) / barDurNum;
@@ -421,6 +441,7 @@ export default function ZuendstoffScoreCanvas({
           contentX,
           contentWidth,
           positioned,
+          tuplets,
         });
         cursorX += width;
       }
@@ -448,16 +469,87 @@ export default function ZuendstoffScoreCanvas({
     const hand: Hand =
       relY <= (STAFF_Y / ROW_HEIGHT) * rect.height ? "right" : "left";
 
-    const offsets = getBarGridOffsets(
-      barLayout.numerator,
-      barLayout.denominator,
-      gridSubdivision,
-    );
     const barDur = barDurationFraction(
       barLayout.numerator,
       barLayout.denominator,
     );
     const barDurNum = fracToNumber(barDur);
+
+    // If Draw mode with no tuplet brush and pointer is inside an existing tuplet,
+    // snap to the tuplet's inner proportional sub-grid (supports mixed durations).
+    const hoveredTuplet =
+      isDrawMode && brush.tuplet === null
+        ? barLayout.tuplets.find((t) => {
+            const tStart = fracToNumber(t.offset) / barDurNum;
+            const tEnd = fracToNumber(t.endOffset) / barDurNum;
+            return relX >= tStart && relX < tEnd;
+          })
+        : undefined;
+
+    if (hoveredTuplet) {
+      const tStart = fracToNumber(hoveredTuplet.offset) / barDurNum;
+      const tWidth = fracToNumber(hoveredTuplet.duration) / barDurNum;
+      const relInTuplet = Math.max(
+        0,
+        Math.min(1, (relX - tStart) / Math.max(0.0001, tWidth)),
+      );
+      const writtenOffsets = getTupletWrittenGridOffsets(
+        hoveredTuplet.tuplet,
+        gridSubdivision,
+      );
+      const totalWritten = tupletWrittenTotalFraction(
+        hoveredTuplet.tuplet.ratio,
+        hoveredTuplet.tuplet.unitDuration,
+      );
+      const totalWrittenNum = fracToNumber(totalWritten);
+
+      let chosenWritten = writtenOffsets[0];
+      for (let i = writtenOffsets.length - 1; i >= 0; i--) {
+        if (
+          fracToNumber(writtenOffsets[i]) / totalWrittenNum <=
+          relInTuplet + 0.0001
+        ) {
+          chosenWritten = writtenOffsets[i];
+          break;
+        }
+      }
+
+      const writtenDur = durationToFraction(brush.duration, brush.dotted);
+      const fits = !gtFrac(addFrac(chosenWritten, writtenDur), totalWritten);
+      const scaledOffset = addFrac(
+        hoveredTuplet.offset,
+        scaleDurationByTuplet(chosenWritten, hoveredTuplet.tuplet.ratio),
+      );
+      const scaledSpan = scaleDurationByTuplet(
+        writtenDur,
+        hoveredTuplet.tuplet.ratio,
+      );
+
+      if (isClick) {
+        onPlaceInsideTuplet(
+          barLayout.bar.barNumber,
+          hoveredTuplet.tuplet.id,
+          chosenWritten,
+          hand,
+        );
+      } else {
+        setHoverPreview({
+          barNumber: barLayout.bar.barNumber,
+          offset: scaledOffset,
+          span: scaledSpan,
+          hand,
+          fits,
+          insideTupletId: hoveredTuplet.tuplet.id,
+        });
+      }
+      return;
+    }
+
+    const offsets = getBarGridOffsets(
+      barLayout.numerator,
+      barLayout.denominator,
+      gridSubdivision,
+    );
 
     let chosenOffset = offsets[0];
     for (let i = offsets.length - 1; i >= 0; i--) {
@@ -467,12 +559,19 @@ export default function ZuendstoffScoreCanvas({
       }
     }
 
-    const newDur = durationToFraction(brush.duration, brush.dotted);
+    const newDur =
+      brush.tuplet !== null
+        ? tupletSpanFraction(tupletRatioFor(brush.tuplet), brush.duration)
+        : durationToFraction(brush.duration, brush.dotted);
     const fits = !gtFrac(addFrac(chosenOffset, newDur), barDur);
 
     if (isClick) {
       if (isDrawMode) {
-        onPlaceAtGrid(barLayout.bar.barNumber, chosenOffset, hand);
+        if (brush.tuplet !== null) {
+          onPlaceTuplet(barLayout.bar.barNumber, chosenOffset, hand);
+        } else {
+          onPlaceAtGrid(barLayout.bar.barNumber, chosenOffset, hand);
+        }
       } else {
         onSelectEvent(barLayout.bar.barNumber, null);
       }
@@ -480,6 +579,7 @@ export default function ZuendstoffScoreCanvas({
       setHoverPreview({
         barNumber: barLayout.bar.barNumber,
         offset: chosenOffset,
+        span: newDur,
         hand,
         fits,
       });
@@ -534,6 +634,7 @@ export default function ZuendstoffScoreCanvas({
                 contentX,
                 contentWidth,
                 positioned,
+                tuplets,
               } = barLayout;
               const barDur = barDurationFraction(numerator, denominator);
               const barDurNum = fracToNumber(barDur);
@@ -721,7 +822,7 @@ export default function ZuendstoffScoreCanvas({
                           x1={gx}
                           y1={28}
                           x2={gx}
-                          y2={ROW_HEIGHT - 16}
+                          y2={ROW_HEIGHT - 22}
                           stroke="currentColor"
                           strokeWidth={isBeatBoundary ? 1 : 0.75}
                           strokeDasharray={isBeatBoundary ? "3 3" : "1 3"}
@@ -731,6 +832,42 @@ export default function ZuendstoffScoreCanvas({
                               : "text-muted-foreground/20"
                           }
                         />
+                      );
+                    })}
+
+                  {/* Inner proportional sub-gridlines for existing tuplets */}
+                  {showGridlines &&
+                    tuplets.map((pt) => {
+                      const writtenOffsets = getTupletWrittenGridOffsets(
+                        pt.tuplet,
+                        gridSubdivision,
+                      );
+                      return (
+                        <g key={`tuplet-grid-${pt.tuplet.id}`}>
+                          {writtenOffsets.map((wOff) => {
+                            const actualOff = addFrac(
+                              pt.offset,
+                              scaleDurationByTuplet(wOff, pt.tuplet.ratio),
+                            );
+                            const gx =
+                              contentX +
+                              (fracToNumber(actualOff) / barDurNum) *
+                                contentWidth;
+                            return (
+                              <line
+                                key={`${wOff.num}/${wOff.den}`}
+                                x1={gx}
+                                y1={32}
+                                x2={gx}
+                                y2={ROW_HEIGHT - 24}
+                                stroke="currentColor"
+                                strokeWidth={0.85}
+                                strokeDasharray="2 2"
+                                className="text-primary/35"
+                              />
+                            );
+                          })}
+                        </g>
                       );
                     })}
 
@@ -762,10 +899,7 @@ export default function ZuendstoffScoreCanvas({
                           contentWidth;
                       const pw = Math.min(
                         contentX + contentWidth - px,
-                        (fracToNumber(
-                          durationToFraction(brush.duration, brush.dotted),
-                        ) /
-                          barDurNum) *
+                        (fracToNumber(previewInBar.span) / barDurNum) *
                           contentWidth,
                       );
                       const py =
@@ -775,6 +909,9 @@ export default function ZuendstoffScoreCanvas({
                             ? STAFF_Y - NOTE_OFFSET_Y
                             : STAFF_Y + NOTE_OFFSET_Y;
                       const badgeParts: string[] = [];
+                      if (brush.tuplet !== null) {
+                        badgeParts.push(`[${brush.tuplet}]`);
+                      }
                       if (brush.entryMode === "note") {
                         if (brush.ornament?.kind === "schlepp") {
                           badgeParts.push("|");
@@ -1193,6 +1330,77 @@ export default function ZuendstoffScoreCanvas({
                     );
                   })}
 
+                  {/* Tuplet numbers & KlaKom Anhang Abb. 3 angled Begrenzungsstriche */}
+                  {tuplets.map((pt) => {
+                    const firstEv = positioned.at(pt.startFlatIndex)?.event;
+                    const lastEv = positioned.at(pt.endFlatIndex)?.event;
+                    const firstCoord = firstEv
+                      ? eventCoords.get(firstEv.id)
+                      : undefined;
+                    const lastCoord = lastEv
+                      ? eventCoords.get(lastEv.id)
+                      : undefined;
+                    const leftX = firstCoord
+                      ? firstCoord.x - NOTE_RX + 0.8
+                      : contentX +
+                        (fracToNumber(pt.offset) / barDurNum) * contentWidth;
+                    const rightX = lastCoord
+                      ? lastCoord.x - NOTE_RX + 0.8
+                      : contentX +
+                        (fracToNumber(pt.endOffset) / barDurNum) * contentWidth;
+                    const midX = (leftX + rightX) / 2;
+                    const numY = BEAM_BASE_Y + 14;
+                    const showBrackets = tupletNeedsBrackets(
+                      pt,
+                      beamingGroups,
+                      positioned,
+                    );
+                    return (
+                      <g
+                        key={`tuplet-label-${pt.tuplet.id}`}
+                        className="pointer-events-none text-foreground"
+                      >
+                        <text
+                          x={midX}
+                          y={numY}
+                          textAnchor="middle"
+                          fontSize={11}
+                          fontWeight={700}
+                          fill="currentColor"
+                        >
+                          {pt.tuplet.ratio.actual}
+                        </text>
+                        {showBrackets && (
+                          <>
+                            {/* Left angled Begrenzungsstrich (\) */}
+                            <line
+                              x1={Math.max(leftX, midX - 16)}
+                              y1={numY - 7}
+                              x2={midX - 7}
+                              y2={numY - 1}
+                              stroke="currentColor"
+                              strokeWidth={1.3}
+                              strokeLinecap="round"
+                            />
+                            {/* Right angled Begrenzungsstrich (/) */}
+                            <line
+                              x1={midX + 7}
+                              y1={numY - 1}
+                              x2={Math.min(
+                                Math.max(rightX, midX + 16),
+                                midX + 16,
+                              )}
+                              y2={numY - 7}
+                              stroke="currentColor"
+                              strokeWidth={1.3}
+                              strokeLinecap="round"
+                            />
+                          </>
+                        )}
+                      </g>
+                    );
+                  })}
+
                   {/* Incoming cross-row Ruf slur if previous bar ended with a counted Ruf */}
                   {idxInRow === 0 &&
                     bar.barNumber > 1 &&
@@ -1200,8 +1408,10 @@ export default function ZuendstoffScoreCanvas({
                       const prevBar = bars.find(
                         (b) => b.barNumber === bar.barNumber - 1,
                       );
-                      const lastPrevEvent = prevBar?.events.at(-1);
-                      const firstEvent = bar.events.at(0);
+                      const lastPrevEvent = prevBar
+                        ? getPositionedEvents(prevBar).at(-1)?.event
+                        : undefined;
+                      const firstEvent = positioned.at(0)?.event;
                       if (
                         lastPrevEvent?.type === "note" &&
                         lastPrevEvent.countedRufToNext &&

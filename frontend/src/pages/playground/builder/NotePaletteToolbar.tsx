@@ -9,10 +9,13 @@ import { Separator } from "@/shadcn/components/ui/separator.tsx";
 import { Badge } from "@/shadcn/components/ui/badge.tsx";
 import {
   BASE_DURATIONS,
+  TUPLET_ACTUALS,
   type BaseDuration,
   type Hand,
   type NoteOrnament,
   type ScoreEvent,
+  type TupletActual,
+  type TupletRatio,
 } from "./types.ts";
 import { MousePointer2Icon, PencilIcon, Trash2Icon, XIcon } from "lucide-react";
 
@@ -24,6 +27,7 @@ export interface DrawBrush {
   entryMode: EntryMode;
   duration: BaseDuration;
   dotted: boolean;
+  tuplet: TupletActual | null;
   ornament: NoteOrnament | null;
   uncountedRufCount: number | null;
   countedRufCount: number | null;
@@ -37,6 +41,7 @@ interface NotePaletteToolbarProps {
   selectedEvent: {
     barNumber: number;
     event: ScoreEvent;
+    tuplet?: { id: string; ratio: TupletRatio };
   } | null;
   onUpdateSelectedEvent: (patch: {
     duration?: BaseDuration;
@@ -47,6 +52,7 @@ interface NotePaletteToolbarProps {
     countedRufToNext?: ScoreEvent["countedRufToNext"] | null;
   }) => void;
   onDeleteSelectedEvent: () => void;
+  onDeleteSelectedTuplet: () => void;
   onClearSelectedEvent: () => void;
 }
 
@@ -165,6 +171,7 @@ export default function NotePaletteToolbar({
   selectedEvent,
   onUpdateSelectedEvent,
   onDeleteSelectedEvent,
+  onDeleteSelectedTuplet,
   onClearSelectedEvent,
 }: Readonly<NotePaletteToolbarProps>) {
   const { t } = useTranslation("playground");
@@ -302,6 +309,12 @@ export default function NotePaletteToolbar({
             <Badge variant="secondary" className="font-mono text-[11px]">
               {t("builder.selection.barNote", { bar: selectedEvent.barNumber })}
             </Badge>
+            {selectedEvent.tuplet && (
+              <Badge variant="outline" className="font-mono text-[11px]">
+                {selectedEvent.tuplet.ratio.actual}:
+                {selectedEvent.tuplet.ratio.normal}
+              </Badge>
+            )}
 
             {/* Selected Event: Durations + Dot */}
             <div className="flex flex-wrap items-center gap-1">
@@ -376,6 +389,18 @@ export default function NotePaletteToolbar({
             )}
 
             <div className="ml-auto flex items-center gap-1">
+              {selectedEvent.tuplet && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 gap-1 px-2 text-xs"
+                  onClick={onDeleteSelectedTuplet}
+                >
+                  <Trash2Icon className="size-3.5" />
+                  {t("builder.tuplets.remove")}
+                </Button>
+              )}
               {selectedEvent.event.type === "note" && (
                 <Button
                   type="button"
@@ -407,175 +432,212 @@ export default function NotePaletteToolbar({
         )}
       </div>
 
-      {/* Row 2A: Draw Brush Ornaments & Rufe (when in Draw mode + Note entry) */}
-      {isDrawMode && brush.entryMode === "note" && (
+      {/* Row 2A: Draw Brush Tuplets, Ornaments & Rufe */}
+      {isDrawMode && (
         <>
           <Separator />
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            {/* Schlepp / Doublé */}
+            {/* Tuplet selector (3, 5, 6) */}
             <div className="flex items-center gap-1">
               <span className="text-muted-foreground">
-                {t("builder.ornaments.label")}:
+                {t("builder.tuplets.label")}:
               </span>
-              <Button
-                type="button"
-                size="sm"
-                variant={
-                  brush.ornament?.kind === "schlepp" ? "default" : "outline"
-                }
-                className="h-7 px-2 text-xs"
-                onClick={() => {
-                  onBrushChange({
-                    ornament:
-                      brush.ornament?.kind === "schlepp"
-                        ? null
-                        : { kind: "schlepp" },
-                  });
-                }}
-              >
-                {t("builder.ornaments.schlepp")}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={
-                  brush.ornament?.kind === "double" ? "default" : "outline"
-                }
-                className="h-7 px-2 text-xs"
-                onClick={() => {
-                  onBrushChange({
-                    ornament:
-                      brush.ornament?.kind === "double"
-                        ? null
-                        : { kind: "double" },
-                  });
-                }}
-              >
-                {t("builder.ornaments.double")}
-              </Button>
+              {TUPLET_ACTUALS.map((actual) => (
+                <Button
+                  key={actual}
+                  type="button"
+                  size="sm"
+                  variant={brush.tuplet === actual ? "default" : "outline"}
+                  className="h-7 px-2 font-mono text-xs"
+                  title={t(`builder.tuplets.t${actual}`)}
+                  onClick={() => {
+                    onBrushChange({
+                      tuplet: brush.tuplet === actual ? null : actual,
+                    });
+                  }}
+                >
+                  {actual}
+                </Button>
+              ))}
             </div>
 
-            <Separator orientation="vertical" className="h-5" />
+            {brush.entryMode === "note" && (
+              <>
+                <Separator orientation="vertical" className="h-5" />
 
-            {/* Direct Auftakt-Ruf on brush */}
-            <div className="flex flex-wrap items-center gap-1">
-              <Button
-                type="button"
-                size="sm"
-                variant={
-                  brush.uncountedRufCount !== null ? "default" : "outline"
-                }
-                className="h-7 px-2 text-xs"
-                onClick={() => {
-                  onBrushChange({
-                    uncountedRufCount:
-                      brush.uncountedRufCount !== null ? null : 5,
-                  });
-                }}
-              >
-                {t("builder.ornaments.uncountedRuf")}
-              </Button>
-
-              {brush.uncountedRufCount !== null && (
-                <>
-                  <div className="flex items-center gap-0.5">
-                    {AUFTAKT_RUF_PRESETS.map((n) => (
-                      <Button
-                        key={n}
-                        type="button"
-                        size="sm"
-                        variant={
-                          brush.uncountedRufCount === n ? "secondary" : "ghost"
-                        }
-                        className="h-6 px-1.5 text-[11px]"
-                        onClick={() => {
-                          onBrushChange({ uncountedRufCount: n });
-                        }}
-                      >
-                        {n}
-                      </Button>
-                    ))}
-                  </div>
-                  <Input
-                    type="number"
-                    min={3}
-                    max={33}
-                    step={2}
-                    aria-label={t("builder.ornaments.rufCountAria")}
-                    className="h-7 w-14 px-1.5 text-xs"
-                    value={brush.uncountedRufCount}
-                    onChange={(e) => {
-                      const val = Number(e.target.value);
-                      if (!Number.isNaN(val)) {
-                        onBrushChange({
-                          uncountedRufCount: normalizeOddRufCount(val),
-                        });
-                      }
+                {/* Schlepp / Doublé */}
+                <div className="flex items-center gap-1">
+                  <span className="text-muted-foreground">
+                    {t("builder.ornaments.label")}:
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={
+                      brush.ornament?.kind === "schlepp" ? "default" : "outline"
+                    }
+                    className="h-7 px-2 text-xs"
+                    onClick={() => {
+                      onBrushChange({
+                        ornament:
+                          brush.ornament?.kind === "schlepp"
+                            ? null
+                            : { kind: "schlepp" },
+                      });
                     }}
-                  />
-                </>
-              )}
-            </div>
-
-            <Separator orientation="vertical" className="h-5" />
-
-            {/* Direct Gebundener Ruf on brush */}
-            <div className="flex flex-wrap items-center gap-1">
-              <Button
-                type="button"
-                size="sm"
-                variant={brush.countedRufCount !== null ? "default" : "outline"}
-                title={t("builder.ornaments.countedRufHint")}
-                className="h-7 px-2 text-xs"
-                onClick={() => {
-                  onBrushChange({
-                    countedRufCount: brush.countedRufCount !== null ? null : 7,
-                  });
-                }}
-              >
-                {t("builder.ornaments.countedRuf")}
-              </Button>
-
-              {brush.countedRufCount !== null && (
-                <>
-                  <div className="flex items-center gap-0.5">
-                    {RUF_PRESETS.map((n) => (
-                      <Button
-                        key={n}
-                        type="button"
-                        size="sm"
-                        variant={
-                          brush.countedRufCount === n ? "secondary" : "ghost"
-                        }
-                        className="h-6 px-1.5 text-[11px]"
-                        onClick={() => {
-                          onBrushChange({ countedRufCount: n });
-                        }}
-                      >
-                        {n}
-                      </Button>
-                    ))}
-                  </div>
-                  <Input
-                    type="number"
-                    min={3}
-                    max={33}
-                    step={2}
-                    aria-label={t("builder.ornaments.rufCountAria")}
-                    className="h-7 w-14 px-1.5 text-xs"
-                    value={brush.countedRufCount}
-                    onChange={(e) => {
-                      const val = Number(e.target.value);
-                      if (!Number.isNaN(val)) {
-                        onBrushChange({
-                          countedRufCount: normalizeOddRufCount(val),
-                        });
-                      }
+                  >
+                    {t("builder.ornaments.schlepp")}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={
+                      brush.ornament?.kind === "double" ? "default" : "outline"
+                    }
+                    className="h-7 px-2 text-xs"
+                    onClick={() => {
+                      onBrushChange({
+                        ornament:
+                          brush.ornament?.kind === "double"
+                            ? null
+                            : { kind: "double" },
+                      });
                     }}
-                  />
-                </>
-              )}
-            </div>
+                  >
+                    {t("builder.ornaments.double")}
+                  </Button>
+                </div>
+
+                <Separator orientation="vertical" className="h-5" />
+
+                {/* Direct Auftakt-Ruf on brush */}
+                <div className="flex flex-wrap items-center gap-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={
+                      brush.uncountedRufCount !== null ? "default" : "outline"
+                    }
+                    className="h-7 px-2 text-xs"
+                    onClick={() => {
+                      onBrushChange({
+                        uncountedRufCount:
+                          brush.uncountedRufCount !== null ? null : 5,
+                      });
+                    }}
+                  >
+                    {t("builder.ornaments.uncountedRuf")}
+                  </Button>
+
+                  {brush.uncountedRufCount !== null && (
+                    <>
+                      <div className="flex items-center gap-0.5">
+                        {AUFTAKT_RUF_PRESETS.map((n) => (
+                          <Button
+                            key={n}
+                            type="button"
+                            size="sm"
+                            variant={
+                              brush.uncountedRufCount === n
+                                ? "secondary"
+                                : "ghost"
+                            }
+                            className="h-6 px-1.5 text-[11px]"
+                            onClick={() => {
+                              onBrushChange({ uncountedRufCount: n });
+                            }}
+                          >
+                            {n}
+                          </Button>
+                        ))}
+                      </div>
+                      <Input
+                        type="number"
+                        min={3}
+                        max={33}
+                        step={2}
+                        aria-label={t("builder.ornaments.rufCountAria")}
+                        className="h-7 w-14 px-1.5 text-xs"
+                        value={brush.uncountedRufCount}
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
+                          if (!Number.isNaN(val)) {
+                            onBrushChange({
+                              uncountedRufCount: normalizeOddRufCount(val),
+                            });
+                          }
+                        }}
+                      />
+                    </>
+                  )}
+                </div>
+
+                <Separator orientation="vertical" className="h-5" />
+
+                {/* Direct Gebundener Ruf on brush */}
+                <div className="flex flex-wrap items-center gap-1">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={
+                      brush.countedRufCount !== null ? "default" : "outline"
+                    }
+                    title={t("builder.ornaments.countedRufHint")}
+                    className="h-7 px-2 text-xs"
+                    onClick={() => {
+                      onBrushChange({
+                        countedRufCount:
+                          brush.countedRufCount !== null ? null : 7,
+                      });
+                    }}
+                  >
+                    {t("builder.ornaments.countedRuf")}
+                  </Button>
+
+                  {brush.countedRufCount !== null && (
+                    <>
+                      <div className="flex items-center gap-0.5">
+                        {RUF_PRESETS.map((n) => (
+                          <Button
+                            key={n}
+                            type="button"
+                            size="sm"
+                            variant={
+                              brush.countedRufCount === n
+                                ? "secondary"
+                                : "ghost"
+                            }
+                            className="h-6 px-1.5 text-[11px]"
+                            onClick={() => {
+                              onBrushChange({ countedRufCount: n });
+                            }}
+                          >
+                            {n}
+                          </Button>
+                        ))}
+                      </div>
+                      <Input
+                        type="number"
+                        min={3}
+                        max={33}
+                        step={2}
+                        aria-label={t("builder.ornaments.rufCountAria")}
+                        className="h-7 w-14 px-1.5 text-xs"
+                        value={brush.countedRufCount}
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
+                          if (!Number.isNaN(val)) {
+                            onBrushChange({
+                              countedRufCount: normalizeOddRufCount(val),
+                            });
+                          }
+                        }}
+                      />
+                    </>
+                  )}
+                </div>
+              </>
+            )}
           </div>
         </>
       )}

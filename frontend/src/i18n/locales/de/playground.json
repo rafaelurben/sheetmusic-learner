@@ -34,6 +34,13 @@
       "barsCount": "{{count}} Takte / Zeile",
       "continuous": "Einzelzeile"
     },
+    "tuplets": {
+      "label": "Teilung",
+      "t3": "Triole (3:2)",
+      "t5": "Quintole (5:4)",
+      "t6": "Sextole (6:4)",
+      "remove": "Teilung entfernen"
+    },
     "ornaments": {
       "label": "Vorschlag",
       "schlepp": "Schlepp",
@@ -69,6 +76,7 @@
     },
     "errors": {
       "barOverflow": "Hier nicht möglich: Note würde den Takt überschreiten.",
+      "tupletOverflow": "Hier nicht möglich: Note würde die Teilung überschreiten.",
       "invalidGap": "Hier nicht möglich: Restlänge kann nicht mit gültigen Pausen gefüllt werden."
     }
   }

@@ -19,7 +19,11 @@ import {
   gteFrac,
   ltFrac,
   lteFrac,
+  scaleDurationByTuplet,
   subFrac,
+  tupletRatioFor,
+  tupletSpanFraction,
+  tupletWrittenTotalFraction,
   ZERO_FRAC,
   type Fraction,
 } from "./fraction.ts";
@@ -32,13 +36,24 @@ import type {
   Hand,
   NoteOrnament,
   PositionedEvent,
+  PositionedTuplet,
   ScoreBar,
+  ScoreBarItem,
   ScoreEvent,
+  ScoreTuplet,
+  TupletActual,
   UncountedRuf,
 } from "./types.ts";
 
 export function createEventId(): string {
   return crypto.randomUUID();
+}
+
+export function getBarItemDuration(item: ScoreBarItem): Fraction {
+  if (item.type === "tuplet") {
+    return tupletSpanFraction(item.ratio, item.unitDuration);
+  }
+  return durationToFraction(item.duration, item.dotted);
 }
 
 export function createRestEventsForFraction(
@@ -65,7 +80,6 @@ export function createEmptyBar(
   const beatDur = frac(1, denominator);
   const events: ScoreEvent[] = [];
 
-  // Fill beat-by-beat when denominator is a standard duration for clean readability
   const isStandardDen =
     denominator === 1 ||
     denominator === 2 ||
@@ -97,27 +111,121 @@ export function createEmptyBar(
   return { barNumber, events: fallback };
 }
 
-export function getPositionedEvents(bar: ScoreBar): PositionedEvent[] {
+/**
+ * Returns flattened positioned events (walking into any ScoreTuplet children with
+ * exact rational scaled offsets/durations) alongside positioned tuplet spans.
+ */
+export function getPositionedBarItems(bar: ScoreBar): {
+  positioned: PositionedEvent[];
+  tuplets: PositionedTuplet[];
+} {
+  const positioned: PositionedEvent[] = [];
+  const tuplets: PositionedTuplet[] = [];
   let cursor = ZERO_FRAC;
-  return bar.events.map((event, index) => {
-    const duration = durationToFraction(event.duration, event.dotted);
-    const offset = cursor;
-    const endOffset = addFrac(cursor, duration);
-    cursor = endOffset;
-    return { event, index, offset, duration, endOffset };
-  });
+
+  for (let itemIndex = 0; itemIndex < bar.events.length; itemIndex++) {
+    const item = bar.events[itemIndex];
+    if (item.type === "tuplet") {
+      const tupletStart = cursor;
+      const tupletDur = tupletSpanFraction(item.ratio, item.unitDuration);
+      const tupletEnd = addFrac(tupletStart, tupletDur);
+      const startFlatIndex = positioned.length;
+
+      let innerCursor = tupletStart;
+      for (const child of item.events) {
+        const writtenDur = durationToFraction(child.duration, child.dotted);
+        const scaledDur = scaleDurationByTuplet(writtenDur, item.ratio);
+        const childEnd = addFrac(innerCursor, scaledDur);
+        positioned.push({
+          event: child,
+          index: positioned.length,
+          offset: innerCursor,
+          duration: scaledDur,
+          writtenDuration: writtenDur,
+          endOffset: childEnd,
+          tupletId: item.id,
+          tupletRatio: item.ratio,
+          tupletUnitDuration: item.unitDuration,
+        });
+        innerCursor = childEnd;
+      }
+
+      const endFlatIndex = Math.max(startFlatIndex, positioned.length - 1);
+      tuplets.push({
+        tuplet: item,
+        itemIndex,
+        offset: tupletStart,
+        duration: tupletDur,
+        endOffset: tupletEnd,
+        startFlatIndex,
+        endFlatIndex,
+      });
+      cursor = tupletEnd;
+    } else {
+      const dur = durationToFraction(item.duration, item.dotted);
+      const endOffset = addFrac(cursor, dur);
+      positioned.push({
+        event: item,
+        index: positioned.length,
+        offset: cursor,
+        duration: dur,
+        writtenDuration: dur,
+        endOffset,
+      });
+      cursor = endOffset;
+    }
+  }
+
+  return { positioned, tuplets };
+}
+
+export function getPositionedEvents(bar: ScoreBar): PositionedEvent[] {
+  return getPositionedBarItems(bar).positioned;
 }
 
 export function getBarTotalDuration(bar: ScoreBar): Fraction {
   return bar.events.reduce(
-    (sum, ev) => addFrac(sum, durationToFraction(ev.duration, ev.dotted)),
+    (sum, item) => addFrac(sum, getBarItemDuration(item)),
     ZERO_FRAC,
   );
 }
 
 /**
- * Normalizes consecutive rests within a bar into clean rest values without changing
- * any note positions.
+ * Normalizes consecutive top-level rests in a ScoreBarItem list without touching notes or tuplets.
+ */
+export function normalizeAdjacentBarRests(
+  items: ScoreBarItem[],
+): ScoreBarItem[] {
+  const out: ScoreBarItem[] = [];
+  let pendingRest = ZERO_FRAC;
+
+  const flushRests = () => {
+    if (gtFrac(pendingRest, ZERO_FRAC)) {
+      const decomposed = createRestEventsForFraction(pendingRest);
+      if (decomposed) {
+        out.push(...decomposed);
+      }
+      pendingRest = ZERO_FRAC;
+    }
+  };
+
+  for (const item of items) {
+    if (item.type === "rest") {
+      pendingRest = addFrac(
+        pendingRest,
+        durationToFraction(item.duration, item.dotted),
+      );
+    } else {
+      flushRests();
+      out.push(item);
+    }
+  }
+  flushRests();
+  return out;
+}
+
+/**
+ * Normalizes consecutive rests inside a flat ScoreEvent list (e.g. inside a tuplet).
  */
 export function normalizeAdjacentRests(events: ScoreEvent[]): ScoreEvent[] {
   const out: ScoreEvent[] = [];
@@ -163,40 +271,64 @@ export interface NewEventInput {
   countedRufToNext?: CountedRuf;
 }
 
+function buildScoreEvent(input: NewEventInput): ScoreEvent {
+  return input.type === "note"
+    ? {
+        id: input.id ?? createEventId(),
+        type: "note",
+        duration: input.duration,
+        dotted: input.dotted ? true : undefined,
+        hand: input.hand ?? "right",
+        ornament: input.ornament,
+        uncountedRufBefore: input.uncountedRufBefore,
+        countedRufToNext: input.countedRufToNext,
+      }
+    : {
+        id: input.id ?? createEventId(),
+        type: "rest",
+        duration: input.duration,
+        dotted: input.dotted ? true : undefined,
+      };
+}
+
 /**
- * Inserts or replaces an event at `offset` in `bar`.
+ * Splices a top-level item (ScoreEvent or ScoreTuplet) into a bar at `offset`.
  * Overflowing the bar's time signature is strictly rejected.
  */
-export function placeEventInBar(
+function spliceTopLevelItemInBar(
   bar: ScoreBar,
   numerator: number,
   denominator: number,
   offset: Fraction,
-  input: NewEventInput,
-): PlaceEventResult {
+  newItem: ScoreBarItem,
+):
+  | { ok: true; bar: ScoreBar }
+  | { ok: false; reason: "overflow" | "invalid_gap" } {
   const barDur = barDurationFraction(numerator, denominator);
-  const newDur = durationToFraction(input.duration, input.dotted);
+  const newDur = getBarItemDuration(newItem);
   const newEnd = addFrac(offset, newDur);
 
   if (ltFrac(offset, ZERO_FRAC) || gtFrac(newEnd, barDur)) {
     return { ok: false, reason: "overflow" };
   }
 
-  const positioned = getPositionedEvents(bar);
-  const beforeEvents: ScoreEvent[] = [];
-  const afterEvents: ScoreEvent[] = [];
-
+  const beforeItems: ScoreBarItem[] = [];
+  const afterItems: ScoreBarItem[] = [];
+  let cursor = ZERO_FRAC;
   let beforeEnd = ZERO_FRAC;
   let afterStart: Fraction | null = null;
 
-  for (const item of positioned) {
-    if (lteFrac(item.endOffset, offset)) {
-      beforeEvents.push(item.event);
-      beforeEnd = item.endOffset;
-    } else if (gteFrac(item.offset, newEnd)) {
-      afterStart ??= item.offset;
-      afterEvents.push(item.event);
+  for (const item of bar.events) {
+    const itemDur = getBarItemDuration(item);
+    const itemEnd = addFrac(cursor, itemDur);
+    if (lteFrac(itemEnd, offset)) {
+      beforeItems.push(item);
+      beforeEnd = itemEnd;
+    } else if (gteFrac(cursor, newEnd)) {
+      afterStart ??= cursor;
+      afterItems.push(item);
     }
+    cursor = itemEnd;
   }
 
   const leadingGap = subFrac(offset, beforeEnd);
@@ -212,26 +344,166 @@ export function placeEventInBar(
     return { ok: false, reason: "invalid_gap" };
   }
 
-  const insertedEvent: ScoreEvent =
-    input.type === "note"
-      ? {
-          id: input.id ?? createEventId(),
-          type: "note",
-          duration: input.duration,
-          dotted: input.dotted ? true : undefined,
-          hand: input.hand ?? "right",
-          ornament: input.ornament,
-          uncountedRufBefore: input.uncountedRufBefore,
-          countedRufToNext: input.countedRufToNext,
-        }
-      : {
-          id: input.id ?? createEventId(),
-          type: "rest",
-          duration: input.duration,
-          dotted: input.dotted ? true : undefined,
-        };
+  const merged = normalizeAdjacentBarRests([
+    ...beforeItems,
+    ...leadingRests,
+    newItem,
+    ...trailingRests,
+    ...afterItems,
+  ]);
 
-  const merged = normalizeAdjacentRests([
+  return {
+    ok: true,
+    bar: { ...bar, events: merged },
+  };
+}
+
+/**
+ * Inserts or replaces a top-level event at `offset` in `bar`.
+ */
+export function placeEventInBar(
+  bar: ScoreBar,
+  numerator: number,
+  denominator: number,
+  offset: Fraction,
+  input: NewEventInput,
+): PlaceEventResult {
+  const insertedEvent = buildScoreEvent(input);
+  const res = spliceTopLevelItemInBar(
+    bar,
+    numerator,
+    denominator,
+    offset,
+    insertedEvent,
+  );
+  if (!res.ok) {
+    return res;
+  }
+  return {
+    ok: true,
+    bar: res.bar,
+    insertedEventId: insertedEvent.id,
+  };
+}
+
+/**
+ * Inserts a ScoreTuplet (3:2, 5:4, or 6:4) at `offset` in `bar`.
+ * Slot 0 is filled with `firstSlotInput` (e.g. the clicked note/rest with active brush),
+ * and remaining slots are filled with rests of `unitDuration`.
+ */
+export function placeTupletInBar(
+  bar: ScoreBar,
+  numerator: number,
+  denominator: number,
+  offset: Fraction,
+  actual: TupletActual,
+  unitDuration: BaseDuration,
+  firstSlotInput: Omit<NewEventInput, "duration" | "dotted">,
+): PlaceEventResult {
+  const ratio = tupletRatioFor(actual);
+  const firstEvent = buildScoreEvent({
+    ...firstSlotInput,
+    duration: unitDuration,
+    dotted: false,
+  });
+
+  const childEvents: ScoreEvent[] = [firstEvent];
+  for (let i = 1; i < actual; i++) {
+    childEvents.push({
+      id: createEventId(),
+      type: "rest",
+      duration: unitDuration,
+    });
+  }
+
+  const tuplet: ScoreTuplet = {
+    id: createEventId(),
+    type: "tuplet",
+    ratio,
+    unitDuration,
+    events: childEvents,
+  };
+
+  const res = spliceTopLevelItemInBar(
+    bar,
+    numerator,
+    denominator,
+    offset,
+    tuplet,
+  );
+  if (!res.ok) {
+    return res;
+  }
+  return {
+    ok: true,
+    bar: res.bar,
+    insertedEventId: firstEvent.id,
+  };
+}
+
+/**
+ * Inserts or replaces a child event (supporting mixed durations & rests) at `writtenOffset`
+ * inside an existing ScoreTuplet. Overflowing the tuplet's written capacity is rejected.
+ */
+export function placeEventInsideTuplet(
+  bar: ScoreBar,
+  tupletId: string,
+  writtenOffset: Fraction,
+  input: NewEventInput,
+): PlaceEventResult {
+  const targetItem = bar.events.find(
+    (item): item is ScoreTuplet =>
+      item.type === "tuplet" && item.id === tupletId,
+  );
+  if (!targetItem) {
+    return { ok: false, reason: "invalid_gap" };
+  }
+
+  const totalWritten = tupletWrittenTotalFraction(
+    targetItem.ratio,
+    targetItem.unitDuration,
+  );
+  const newDur = durationToFraction(input.duration, input.dotted);
+  const newEnd = addFrac(writtenOffset, newDur);
+
+  if (ltFrac(writtenOffset, ZERO_FRAC) || gtFrac(newEnd, totalWritten)) {
+    return { ok: false, reason: "overflow" };
+  }
+
+  const beforeEvents: ScoreEvent[] = [];
+  const afterEvents: ScoreEvent[] = [];
+  let cursor = ZERO_FRAC;
+  let beforeEnd = ZERO_FRAC;
+  let afterStart: Fraction | null = null;
+
+  for (const ev of targetItem.events) {
+    const evDur = durationToFraction(ev.duration, ev.dotted);
+    const evEnd = addFrac(cursor, evDur);
+    if (lteFrac(evEnd, writtenOffset)) {
+      beforeEvents.push(ev);
+      beforeEnd = evEnd;
+    } else if (gteFrac(cursor, newEnd)) {
+      afterStart ??= cursor;
+      afterEvents.push(ev);
+    }
+    cursor = evEnd;
+  }
+
+  const leadingGap = subFrac(writtenOffset, beforeEnd);
+  const leadingRests = createRestEventsForFraction(leadingGap);
+  if (!leadingRests) {
+    return { ok: false, reason: "invalid_gap" };
+  }
+
+  const trailingTarget = afterStart ?? totalWritten;
+  const trailingGap = subFrac(trailingTarget, newEnd);
+  const trailingRests = createRestEventsForFraction(trailingGap);
+  if (!trailingRests) {
+    return { ok: false, reason: "invalid_gap" };
+  }
+
+  const insertedEvent = buildScoreEvent(input);
+  const nextChildren = normalizeAdjacentRests([
     ...beforeEvents,
     ...leadingRests,
     insertedEvent,
@@ -239,28 +511,76 @@ export function placeEventInBar(
     ...afterEvents,
   ]);
 
+  const updatedBar: ScoreBar = {
+    ...bar,
+    events: bar.events.map((item) =>
+      item.type === "tuplet" && item.id === tupletId
+        ? { ...item, events: nextChildren }
+        : item,
+    ),
+  };
+
   return {
     ok: true,
-    bar: { ...bar, events: merged },
+    bar: updatedBar,
     insertedEventId: insertedEvent.id,
   };
 }
 
 export function deleteEventInBar(bar: ScoreBar, eventId: string): ScoreBar {
-  const events = bar.events.map((ev): ScoreEvent => {
-    if (ev.id !== eventId) {
-      return ev;
+  const nextItems = bar.events.map((item): ScoreBarItem => {
+    if (item.type === "tuplet") {
+      const hasChild = item.events.some((ev) => ev.id === eventId);
+      if (!hasChild) return item;
+      const nextChildren = item.events.map((ev): ScoreEvent =>
+        ev.id === eventId
+          ? {
+              id: createEventId(),
+              type: "rest",
+              duration: ev.duration,
+              dotted: ev.dotted,
+            }
+          : ev,
+      );
+      return {
+        ...item,
+        events: normalizeAdjacentRests(nextChildren),
+      };
+    }
+    if (item.id !== eventId) {
+      return item;
     }
     return {
       id: createEventId(),
       type: "rest",
-      duration: ev.duration,
-      dotted: ev.dotted,
+      duration: item.duration,
+      dotted: item.dotted,
     };
   });
+
   return {
     ...bar,
-    events: normalizeAdjacentRests(events),
+    events: normalizeAdjacentBarRests(nextItems),
+  };
+}
+
+/**
+ * Removes a ScoreTuplet container and replaces its metric span with standard rests.
+ */
+export function deleteTupletInBar(bar: ScoreBar, tupletId: string): ScoreBar {
+  const nextItems: ScoreBarItem[] = [];
+  for (const item of bar.events) {
+    if (item.type === "tuplet" && item.id === tupletId) {
+      const span = tupletSpanFraction(item.ratio, item.unitDuration);
+      const rests = createRestEventsForFraction(span) ?? [];
+      nextItems.push(...rests);
+    } else {
+      nextItems.push(item);
+    }
+  }
+  return {
+    ...bar,
+    events: normalizeAdjacentBarRests(nextItems),
   };
 }
 
@@ -280,7 +600,7 @@ export function updateEventInBar(
   eventId: string,
   patch: UpdateEventPatch,
 ): PlaceEventResult {
-  const positioned = getPositionedEvents(bar);
+  const { positioned } = getPositionedBarItems(bar);
   const found = positioned.find((p) => p.event.id === eventId);
   if (!found) {
     return { ok: true, bar, insertedEventId: eventId };
@@ -312,6 +632,58 @@ export function updateEventInBar(
         : (patch.countedRufToNext ?? found.event.countedRufToNext),
   };
 
+  if (found.tupletId) {
+    if (durationChanged) {
+      // Find written offset within the tuplet
+      const tuplet = bar.events.find(
+        (item): item is ScoreTuplet =>
+          item.type === "tuplet" && item.id === found.tupletId,
+      );
+      if (!tuplet) {
+        return { ok: true, bar, insertedEventId: eventId };
+      }
+      let writtenOffset = ZERO_FRAC;
+      for (const child of tuplet.events) {
+        if (child.id === eventId) break;
+        writtenOffset = addFrac(
+          writtenOffset,
+          durationToFraction(child.duration, child.dotted),
+        );
+      }
+      return placeEventInsideTuplet(
+        bar,
+        found.tupletId,
+        writtenOffset,
+        nextEvent,
+      );
+    }
+
+    const updatedItems = bar.events.map((item): ScoreBarItem => {
+      if (item.type !== "tuplet" || item.id !== found.tupletId) return item;
+      return {
+        ...item,
+        events: item.events.map((ev) =>
+          ev.id === eventId
+            ? {
+                ...ev,
+                hand: ev.type === "note" ? nextEvent.hand : undefined,
+                ornament: ev.type === "note" ? nextEvent.ornament : undefined,
+                uncountedRufBefore:
+                  ev.type === "note" ? nextEvent.uncountedRufBefore : undefined,
+                countedRufToNext:
+                  ev.type === "note" ? nextEvent.countedRufToNext : undefined,
+              }
+            : ev,
+        ),
+      };
+    });
+    return {
+      ok: true,
+      bar: { ...bar, events: updatedItems },
+      insertedEventId: eventId,
+    };
+  }
+
   if (durationChanged) {
     return placeEventInBar(
       bar,
@@ -322,18 +694,18 @@ export function updateEventInBar(
     );
   }
 
-  const updatedEvents = bar.events.map((ev) =>
-    ev.id === eventId
+  const updatedEvents = bar.events.map((item): ScoreBarItem =>
+    item.type !== "tuplet" && item.id === eventId
       ? {
-          ...ev,
-          hand: ev.type === "note" ? nextEvent.hand : undefined,
-          ornament: ev.type === "note" ? nextEvent.ornament : undefined,
+          ...item,
+          hand: item.type === "note" ? nextEvent.hand : undefined,
+          ornament: item.type === "note" ? nextEvent.ornament : undefined,
           uncountedRufBefore:
-            ev.type === "note" ? nextEvent.uncountedRufBefore : undefined,
+            item.type === "note" ? nextEvent.uncountedRufBefore : undefined,
           countedRufToNext:
-            ev.type === "note" ? nextEvent.countedRufToNext : undefined,
+            item.type === "note" ? nextEvent.countedRufToNext : undefined,
         }
-      : ev,
+      : item,
   );
 
   return {
@@ -372,19 +744,19 @@ export function reconcileBarsWithStructure(
       const padding = createRestEventsForFraction(diff) ?? [];
       result.push({
         barNumber: barNum,
-        events: normalizeAdjacentRests([...existing.events, ...padding]),
+        events: normalizeAdjacentBarRests([...existing.events, ...padding]),
       });
       continue;
     }
 
-    // Meter shrank: keep events that fit within barDur, fill any remainder with rests
-    const kept: ScoreEvent[] = [];
+    // Meter shrank: keep top-level items that fit within barDur, fill any remainder with rests
+    const kept: ScoreBarItem[] = [];
     let cursor = ZERO_FRAC;
-    for (const ev of existing.events) {
-      const dur = durationToFraction(ev.duration, ev.dotted);
+    for (const item of existing.events) {
+      const dur = getBarItemDuration(item);
       const nextCursor = addFrac(cursor, dur);
       if (lteFrac(nextCursor, barDur)) {
-        kept.push(ev);
+        kept.push(item);
         cursor = nextCursor;
       } else {
         break;
@@ -394,7 +766,7 @@ export function reconcileBarsWithStructure(
     const padding = createRestEventsForFraction(remainder) ?? [];
     result.push({
       barNumber: barNum,
-      events: normalizeAdjacentRests([...kept, ...padding]),
+      events: normalizeAdjacentBarRests([...kept, ...padding]),
     });
   }
   return result;
@@ -407,30 +779,31 @@ export interface NextCountedNoteRef {
 }
 
 /**
- * Finds the immediately following counted note for a counted-start Ruf.
- * Supports crossing barlines (e.g. last note of bar k -> first note of bar k+1).
- * A Ruf cannot jump across rests; it must land on the immediately following counted note.
+ * Finds the immediately following counted note for a gebundener Ruf.
+ * Operates on flattened events so Rufe can enter, stay inside, or exit tuplets
+ * and cross barlines seamlessly.
  */
 export function findNextCountedNote(
   bars: ScoreBar[],
   barNumber: number,
-  eventIndex: number,
+  flatEventIndex: number,
 ): NextCountedNoteRef | null {
   const currentBarIdx = bars.findIndex((b) => b.barNumber === barNumber);
   if (currentBarIdx < 0) return null;
 
-  const currentBar = bars[currentBarIdx];
-  if (eventIndex + 1 < currentBar.events.length) {
-    const nextEv = currentBar.events[eventIndex + 1];
+  const currentPositioned = getPositionedEvents(bars[currentBarIdx]);
+  if (flatEventIndex + 1 < currentPositioned.length) {
+    const nextEv = currentPositioned[flatEventIndex + 1].event;
     return nextEv.type === "note"
-      ? { barNumber, eventIndex: eventIndex + 1, event: nextEv }
+      ? { barNumber, eventIndex: flatEventIndex + 1, event: nextEv }
       : null;
   }
 
-  // Cross-bar check: first event of the next bar
+  // Cross-bar check: first flattened event of the next bar
   if (currentBarIdx + 1 < bars.length) {
     const nextBar = bars[currentBarIdx + 1];
-    const firstEv = nextBar.events.at(0);
+    const nextPositioned = getPositionedEvents(nextBar);
+    const firstEv = nextPositioned.at(0)?.event;
     if (firstEv?.type === "note") {
       return {
         barNumber: nextBar.barNumber,
@@ -458,11 +831,6 @@ function getBeamCount(duration: BaseDuration): 0 | 1 | 2 | 3 | 4 {
   }
 }
 
-/**
- * Beat package size according to Klakom Merkblatt 2020 Anhang Abb. 2:
- * - Compound meters (6/8, 9/8, 12/8): dotted-quarter packages (3/8)
- * - Simple meters (2/4, 3/4, 4/4, etc.): quarter-note packages (1/4) or beat unit
- */
 export function getBeamPackageFraction(
   numerator: number,
   denominator: number,
@@ -487,7 +855,7 @@ function getPackageIndex(offset: Fraction, packageSize: Fraction): number {
 
 /**
  * Computes automatic Zündstoff beaming groups (Notenpakete) for a bar,
- * including Klakom Anhang Abb. 4 (separating 32nd-note subdivisions with a single 8th beam).
+ * including Klakom Anhang Abb. 4 (separating 32nd/64th subdivisions with a single 8th beam).
  */
 export function computeBeamingGroups(
   positioned: PositionedEvent[],
@@ -532,21 +900,50 @@ export function computeBeamingGroups(
   return groups;
 }
 
+/**
+ * Klakom Merkblatt 2020 Anhang Abb. 3:
+ * Tuplets require boundary ticks (Begrenzungsstriche, `\ 3 /`) when they do NOT form
+ * a self-contained beamed Notenpaket (e.g. part of a larger beam group, contains rests,
+ * or consists of unbeamed notes like quarter-note triplets).
+ */
+export function tupletNeedsBrackets(
+  tuplet: PositionedTuplet,
+  beamingGroups: BeamingGroup[],
+  positioned: PositionedEvent[],
+): boolean {
+  const expectedCount = tuplet.endFlatIndex - tuplet.startFlatIndex + 1;
+  if (expectedCount < 2) {
+    return true;
+  }
+
+  for (let i = tuplet.startFlatIndex; i <= tuplet.endFlatIndex; i++) {
+    if (positioned[i]?.event.type !== "note") {
+      return true;
+    }
+  }
+
+  const matchingGroup = beamingGroups.find(
+    (g) =>
+      g.eventIndices.length === expectedCount &&
+      g.eventIndices[0] === tuplet.startFlatIndex &&
+      g.eventIndices[g.eventIndices.length - 1] === tuplet.endFlatIndex,
+  );
+
+  return !matchingGroup;
+}
+
 function buildBeamingGroup(items: PositionedEvent[]): BeamingGroup {
   const eventIndices = items.map((it) => it.index);
   const beamCounts = items.map((it) => getBeamCount(it.event.duration));
   const segments: BeamSegment[] = [];
   const stubs: BeamStub[] = [];
 
-  // Level 1 (8th beam) spans the entire package
   segments.push({
     fromIndex: eventIndices[0],
     toIndex: eventIndices[eventIndices.length - 1],
     beamLevel: 1,
   });
 
-  // Klakom Anhang Abb. 4: if a group mixes 32nds/64ths with 16ths/8ths, break secondary beams
-  // at 8th-subdivision boundaries so fast subdivisions are visually separated by a single 8th beam.
   const has32ndOrFaster = beamCounts.some((c) => c >= 3);
   const eighthSubdivision = frac(1, 8);
 
@@ -604,7 +1001,6 @@ function finalizeLevelRun(
       beamLevel: level,
     });
   } else {
-    // Single isolated note needing a partial beam stub
     const direction: "left" | "right" =
       startIdx === 0
         ? "right"
@@ -624,9 +1020,6 @@ function finalizeLevelRun(
   }
 }
 
-/**
- * Returns grid snap offsets within a bar for the given grid subdivision denominator (e.g. 4, 8, 16, 32).
- */
 export function getBarGridOffsets(
   numerator: number,
   denominator: number,
@@ -643,6 +1036,28 @@ export function getBarGridOffsets(
   return offsets;
 }
 
+/**
+ * Returns written grid snap offsets inside a tuplet (stepped by the finer of unitDuration or gridSubdivision).
+ */
+export function getTupletWrittenGridOffsets(
+  tuplet: ScoreTuplet,
+  gridSubdivision: BaseDuration,
+): Fraction[] {
+  const totalWritten = tupletWrittenTotalFraction(
+    tuplet.ratio,
+    tuplet.unitDuration,
+  );
+  const effectiveStepDen = Math.max(tuplet.unitDuration, gridSubdivision);
+  const step = frac(1, effectiveStepDen);
+  const offsets: Fraction[] = [];
+  let cursor = ZERO_FRAC;
+  while (ltFrac(cursor, totalWritten)) {
+    offsets.push(cursor);
+    cursor = addFrac(cursor, step);
+  }
+  return offsets;
+}
+
 export function getMeterChangeAtBarStart(
   barNumber: number,
   meterChanges: MeterChangeDto[],
@@ -652,12 +1067,6 @@ export function getMeterChangeAtBarStart(
 
 export type GebundenerRufMode = "single-einschlag" | "double-einschlag";
 
-/**
- * Determines whether a gebundener Ruf starts with a single Einschlag (not part of the tremolo)
- * or a double Einschlag (already part of the tremolo) based on sticking physics:
- * - (N - 1) % 4 === 0 (5er, 9er, ...): opposite hands -> single Einschlag; same hand -> double Einschlag
- * - (N - 1) % 4 === 2 (7er, 11er, ...): same hand -> single Einschlag; opposite hands -> double Einschlag
- */
 export function getGebundenerRufMode(
   strokeCount: number,
   startHand: Hand,
@@ -695,15 +1104,6 @@ const TREMOLO_GLYPH_UNITS: readonly {
   { strokes: 2, duration: 16, dotted: false, slashes: 1 },
 ];
 
-/**
- * Decomposes the (N - 1) 32nd-note tremolo strokes of an odd N-er Ruf (3 <= N <= 33)
- * into 1 or 2 standard tremolo ghost note glyphs, ordered smallest-first with alternating
- * hands whenever a glyph contains an odd number of double-stroke pairs (strokes % 4 === 2).
- *
- * Examples:
- * - 11er-Ruf (10 strokes): 16th with 1 slash (2) + quarter with 3 slashes on opposite hand (8)
- * - 23er-Ruf (22 strokes): dotted 8th with 2 slashes (6) + half with 3 slashes on opposite hand (16)
- */
 export function decomposeRufTremoloGlyphs(
   strokeCount: number,
   startHand: Hand,
@@ -721,7 +1121,6 @@ export function decomposeRufTremoloGlyphs(
     }
   }
 
-  // Order smallest pickup glyph first (e.g. 2 + 8 for 11er, 6 + 16 for 23er)
   picked.reverse();
 
   let currentHand: Hand = startHand;
