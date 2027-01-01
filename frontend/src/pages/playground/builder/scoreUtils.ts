@@ -72,7 +72,8 @@ export function createEmptyBar(
     denominator === 4 ||
     denominator === 8 ||
     denominator === 16 ||
-    denominator === 32;
+    denominator === 32 ||
+    denominator === 64;
 
   if (isStandardDen) {
     const restDur = denominator;
@@ -442,7 +443,7 @@ export function findNextCountedNote(
   return null;
 }
 
-function getBeamCount(duration: BaseDuration): 0 | 1 | 2 | 3 {
+function getBeamCount(duration: BaseDuration): 0 | 1 | 2 | 3 | 4 {
   switch (duration) {
     case 8:
       return 1;
@@ -450,6 +451,8 @@ function getBeamCount(duration: BaseDuration): 0 | 1 | 2 | 3 {
       return 2;
     case 32:
       return 3;
+    case 64:
+      return 4;
     default:
       return 0;
   }
@@ -542,16 +545,16 @@ function buildBeamingGroup(items: PositionedEvent[]): BeamingGroup {
     beamLevel: 1,
   });
 
-  // Klakom Anhang Abb. 4: if a group mixes 32nds with 16ths/8ths, break secondary beams
-  // at 8th-subdivision boundaries so 32nd groups are visually separated by a single 8th beam.
-  const has32nd = beamCounts.includes(3);
+  // Klakom Anhang Abb. 4: if a group mixes 32nds/64ths with 16ths/8ths, break secondary beams
+  // at 8th-subdivision boundaries so fast subdivisions are visually separated by a single 8th beam.
+  const has32ndOrFaster = beamCounts.some((c) => c >= 3);
   const eighthSubdivision = frac(1, 8);
 
-  const canConnectAtLevel = (posIdx: number, level: 2 | 3): boolean => {
+  const canConnectAtLevel = (posIdx: number, level: 2 | 3 | 4): boolean => {
     if (beamCounts[posIdx] < level || beamCounts[posIdx + 1] < level) {
       return false;
     }
-    if (has32nd && level === 2) {
+    if (has32ndOrFaster && level === 2) {
       const subA = getPackageIndex(items[posIdx].offset, eighthSubdivision);
       const subB = getPackageIndex(items[posIdx + 1].offset, eighthSubdivision);
       if (subA !== subB) {
@@ -561,7 +564,7 @@ function buildBeamingGroup(items: PositionedEvent[]): BeamingGroup {
     return true;
   };
 
-  for (const level of [2, 3] as const) {
+  for (const level of [2, 3, 4] as const) {
     let runStart: number | null = null;
     for (let i = 0; i < items.length; i++) {
       const hasLevel = beamCounts[i] >= level;
@@ -590,7 +593,7 @@ function finalizeLevelRun(
   items: PositionedEvent[],
   startIdx: number,
   endIdx: number,
-  level: 2 | 3,
+  level: 2 | 3 | 4,
   segments: BeamSegment[],
   stubs: BeamStub[],
 ): void {

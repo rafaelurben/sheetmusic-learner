@@ -157,6 +157,7 @@ export default function BuilderSettingsDialog({
                   <SelectItem value="8">1/8</SelectItem>
                   <SelectItem value="16">1/16</SelectItem>
                   <SelectItem value="32">1/32</SelectItem>
+                  <SelectItem value="64">1/64</SelectItem>
                 </SelectContent>
               </Select>
             </div>

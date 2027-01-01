@@ -11,7 +11,7 @@ Zündstoff uses a **single horizontal staff line** to encode sticking visually:
 - **Right hand (`R`)**: Notehead sits directly **above** the staff line (bottom edge touching the line).
 - **Left hand (`L`)**: Notehead hangs directly **below** the staff line (top edge touching the line).
 
-Whole notes (`1`) and half notes (`1/2`) use hollow noteheads positioned the same way above/below the line; quarter (`1/4`), eighth (`1/8`), sixteenth (`1/16`), and thirty-second (`1/32`) notes use solid noteheads.
+Whole notes (`1`) and half notes (`1/2`) use hollow noteheads positioned the same way above/below the line; quarter (`1/4`), eighth (`1/8`), sixteenth (`1/16`), thirty-second (`1/32`), and sixty-fourth (`1/64`) notes use solid noteheads.
 
 ---
 
@@ -25,8 +25,8 @@ Whole notes (`1`) and half notes (`1/2`) use hollow noteheads positioned the sam
   - Avoid beaming across beat boundaries (such as combining two quarter beats into one package).
 - **32nd-note separation (*KlaKom Anhang Abb. 4*)**:
   - When 32nd notes appear alongside 16ths or 8ths inside the same *Notenpaket*, secondary beams (16th/32nd) are broken at 8th-note boundaries so the 32nd subdivision is connected to the rest of the package by a single 8th beam for readability.
-- **Rests**: Standard rest glyphs centered on the single line (whole rest hanging below the line, half rest sitting above the line, quarter, 8th, 16th, 32nd), all supporting augmentation dots.
-- **Exact duration math**: All note and rest durations (`1`, `1/2`, `1/4`, `1/8`, `1/16`, `1/32` and dotted variants) are represented as exact rational fractions (`Fraction`), and bars cannot overflow their active time signature.
+- **Rests**: Standard rest glyphs centered on the single line (whole rest hanging below the line, half rest sitting above the line, quarter, 8th, 16th, 32nd, 64th), all supporting augmentation dots.
+- **Exact duration math**: All note and rest durations (`1`, `1/2`, `1/4`, `1/8`, `1/16`, `1/32`, `1/64` and dotted variants) are represented as exact rational fractions (`Fraction`), and bars cannot overflow their active time signature.
 
 ---
 

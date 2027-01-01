@@ -103,6 +103,7 @@ const UNDOTTED_REST_UNITS: { duration: BaseDuration; value: Fraction }[] = [
   { duration: 8, value: frac(1, 8) },
   { duration: 16, value: frac(1, 16) },
   { duration: 32, value: frac(1, 32) },
+  { duration: 64, value: frac(1, 64) },
 ];
 
 const ALL_REST_UNITS: {
@@ -122,6 +123,8 @@ const ALL_REST_UNITS: {
   { duration: 16, dotted: false, value: frac(1, 16) },
   { duration: 32, dotted: true, value: frac(3, 64) },
   { duration: 32, dotted: false, value: frac(1, 32) },
+  { duration: 64, dotted: true, value: frac(3, 128) },
+  { duration: 64, dotted: false, value: frac(1, 64) },
 ];
 
 export interface DecomposedRest {
@@ -130,8 +133,8 @@ export interface DecomposedRest {
 }
 
 /**
- * Decomposes an exact rational duration into valid rest values (1..32, optionally dotted).
- * Returns null if the duration cannot be represented cleanly (e.g. negative or 1/64).
+ * Decomposes an exact rational duration into valid rest values (1..64, optionally dotted).
+ * Returns null if the duration cannot be represented cleanly (e.g. negative or 1/128).
  */
 export function decomposeFractionToRests(
   target: Fraction,
@@ -150,24 +153,24 @@ export function decomposeFractionToRests(
     }
   }
 
-  // Check if target is a multiple of 1/64
-  if (64 % target.den !== 0) {
+  // Check if target is a multiple of 1/128
+  if (128 % target.den !== 0) {
     return null;
   }
-  const sixtyFourths = target.num * (64 / target.den);
-  if (sixtyFourths === 1) {
-    // 1/64 cannot be represented with 32nd / dotted-32nd rests
+  const oneTwentyEighths = target.num * (128 / target.den);
+  if (oneTwentyEighths === 1) {
+    // 1/128 cannot be represented with 64th / dotted-64th rests
     return null;
   }
 
   let rem = target;
   const trailing: DecomposedRest[] = [];
 
-  // If odd number of 1/64ths (>= 3), reserve one dotted 32nd (3/64) so remainder is even
-  if (sixtyFourths % 2 === 1) {
-    const dotted32 = frac(3, 64);
-    rem = subFrac(rem, dotted32);
-    trailing.push({ duration: 32, dotted: true });
+  // If odd number of 1/128ths (>= 3), reserve one dotted 64th (3/128) so remainder is even
+  if (oneTwentyEighths % 2 === 1) {
+    const dotted64 = frac(3, 128);
+    rem = subFrac(rem, dotted64);
+    trailing.push({ duration: 64, dotted: true });
   }
 
   const result: DecomposedRest[] = [];

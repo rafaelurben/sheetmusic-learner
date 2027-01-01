@@ -52,6 +52,7 @@ const DURATION_LABELS: Record<BaseDuration, string> = {
   8: "1/8",
   16: "1/16",
   32: "1/32",
+  64: "1/64",
 };
 
 const AUFTAKT_RUF_PRESETS = [5, 9, 13] as const;
@@ -73,7 +74,15 @@ function DurationGlyph({
   const isHollow = duration === 1 || duration === 2;
   const hasStem = duration !== 1;
   const flags =
-    duration === 8 ? 1 : duration === 16 ? 2 : duration === 32 ? 3 : 0;
+    duration === 8
+      ? 1
+      : duration === 16
+        ? 2
+        : duration === 32
+          ? 3
+          : duration === 64
+            ? 4
+            : 0;
 
   return (
     <svg
@@ -120,6 +129,14 @@ function DurationGlyph({
       {flags >= 3 && (
         <path
           d="M5.6 15 C10 13.5, 13 10.5, 12 7"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+        />
+      )}
+      {flags >= 4 && (
+        <path
+          d="M5.6 11.5 C10 10, 13 7, 12 3.5"
           stroke="currentColor"
           strokeWidth="1.6"
           strokeLinecap="round"

@@ -17,7 +17,8 @@
       "4": "Viertel",
       "8": "Achtel",
       "16": "Sechzehntel",
-      "32": "Zweiunddreissigstel"
+      "32": "Zweiunddreissigstel",
+      "64": "Vierundsechzigstel"
     },
     "view": {
       "grid": "Raster",

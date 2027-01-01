@@ -4,7 +4,7 @@
 
 import type { Fraction } from "./fraction.ts";
 
-export const BASE_DURATIONS = [1, 2, 4, 8, 16, 32] as const;
+export const BASE_DURATIONS = [1, 2, 4, 8, 16, 32, 64] as const;
 export type BaseDuration = (typeof BASE_DURATIONS)[number];
 
 /**
@@ -71,13 +71,13 @@ export interface PositionedEvent {
 export interface BeamSegment {
   fromIndex: number; // index within PositionedEvent[]
   toIndex: number;
-  beamLevel: 1 | 2 | 3;
+  beamLevel: 1 | 2 | 3 | 4;
 }
 
 export interface BeamStub {
   eventIndex: number;
   direction: "left" | "right";
-  beamLevel: 2 | 3;
+  beamLevel: 2 | 3 | 4;
 }
 
 export interface BeamingGroup {

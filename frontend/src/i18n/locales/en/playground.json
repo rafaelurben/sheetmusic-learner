@@ -17,7 +17,8 @@
       "4": "Quarter",
       "8": "Eighth",
       "16": "Sixteenth",
-      "32": "32nd"
+      "32": "32nd",
+      "64": "64th"
     },
     "view": {
       "grid": "Snap",

@@ -54,9 +54,9 @@ const STAFF_Y = 66;
 const NOTE_RX = 5.4;
 const NOTE_RY = 4.6;
 const NOTE_OFFSET_Y = 5.2;
-const BEAM_BASE_Y = STAFF_Y + 38;
-const BEAM_GAP = 5.4;
-const BEAM_THICKNESS = 3.2;
+const BEAM_BASE_Y = STAFF_Y + 40;
+const BEAM_GAP = 4.8;
+const BEAM_THICKNESS = 2.8;
 const WHOLE_NOTE_PX = 420;
 const BAR_LEFT_PAD_DEFAULT = 18;
 const BAR_LEFT_PAD_METER = 44;
@@ -127,26 +127,35 @@ function renderRestGlyph(event: ScoreEvent, x: number, color: string) {
       );
     case 8:
     case 16:
-    case 32: {
+    case 32:
+    case 64: {
       const flagCount =
-        event.duration === 8 ? 1 : event.duration === 16 ? 2 : 3;
+        event.duration === 8
+          ? 1
+          : event.duration === 16
+            ? 2
+            : event.duration === 32
+              ? 3
+              : 4;
+      const flagStepY = flagCount === 4 ? 4.4 : 5.2;
+      const startY = flagCount === 4 ? STAFF_Y - 8 : STAFF_Y - 6;
       return (
         <g>
           <line
             x1={x + 3}
-            y1={STAFF_Y - 8}
-            x2={x - 3}
-            y2={STAFF_Y + 13}
+            y1={STAFF_Y - 10}
+            x2={x - 3.5}
+            y2={STAFF_Y + 14}
             stroke={color}
             strokeWidth={1.6}
             strokeLinecap="round"
           />
           {Array.from({ length: flagCount }, (_, idx) => {
-            const fy = STAFF_Y - 6 + idx * 5.2;
-            const fx = x + 2 - idx * 1.4;
+            const fy = startY + idx * flagStepY;
+            const fx = x + 2 - idx * 1.3;
             return (
               <g key={idx}>
-                <circle cx={fx - 4.5} cy={fy} r={2.2} fill={color} />
+                <circle cx={fx - 4.5} cy={fy} r={2} fill={color} />
                 <path
                   d={`M ${fx - 3.5} ${fy + 0.5} Q ${fx} ${fy + 2}, ${fx + 1} ${fy - 1}`}
                   stroke={color}
@@ -170,13 +179,22 @@ function renderUnbeamedFlags(
   color: string,
 ) {
   const count =
-    duration === 8 ? 1 : duration === 16 ? 2 : duration === 32 ? 3 : 0;
+    duration === 8
+      ? 1
+      : duration === 16
+        ? 2
+        : duration === 32
+          ? 3
+          : duration === 64
+            ? 4
+            : 0;
   if (count === 0) return null;
+  const stepY = count === 4 ? 5.2 : 6.5;
 
   return (
     <g>
       {Array.from({ length: count }, (_, idx) => {
-        const y = stemBottomY - idx * 6.5;
+        const y = stemBottomY - idx * stepY;
         return (
           <path
             key={idx}
