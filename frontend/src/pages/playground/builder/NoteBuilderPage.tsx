@@ -31,20 +31,21 @@ import {
 } from "./localStructureReducer.ts";
 import {
   deleteEventInBar,
-  findNextCountedNote,
   placeEventInBar,
   updateEventInBar,
   type UpdateEventPatch,
 } from "./scoreUtils.ts";
 import type { Fraction } from "./fraction.ts";
-import type { BaseDuration, Hand } from "./types.ts";
+import { BASE_DURATIONS, type BaseDuration, type Hand } from "./types.ts";
 import NotePaletteToolbar, {
   type BarsPerLineOption,
-  type EntryMode,
+  type DrawBrush,
+  type ToolMode,
 } from "./NotePaletteToolbar.tsx";
 import ZuendstoffScoreCanvas from "./ZuendstoffScoreCanvas.tsx";
 import BuilderSettingsDialog from "./BuilderSettingsDialog.tsx";
 import { drumSynthEngine } from "./drumSynthService.ts";
+import { useKeyboardShortcuts } from "@/service/shortcuts/useKeyboardShortcuts.ts";
 
 const PLAYGROUND_PIECE_ID = "playground-builder";
 
@@ -58,11 +59,16 @@ export default function NoteBuilderPage() {
   const [timelineSelection, setTimelineSelection] =
     useState<TimelineSelection | null>(null);
 
-  // Entry palette state
-  const [entryMode, setEntryMode] = useState<EntryMode>("note");
-  const [selectedDuration, setSelectedDuration] = useState<BaseDuration>(8);
-  const [dotted, setDotted] = useState(false);
-  const [defaultHand, setDefaultHand] = useState<Hand>("right");
+  // Tool mode & Draw brush state (strictly separated from selection)
+  const [toolMode, setToolMode] = useState<ToolMode>("draw");
+  const [brush, setBrush] = useState<DrawBrush>({
+    entryMode: "note",
+    duration: 8,
+    dotted: false,
+    ornament: null,
+    uncountedRufCount: null,
+    countedRufCount: null,
+  });
   const [gridSubdivision, setGridSubdivision] = useState<BaseDuration>(16);
   const [showGridlines, setShowGridlines] = useState(true);
   const [barsPerLine, setBarsPerLine] = useState<BarsPerLineOption>("4");
@@ -72,6 +78,17 @@ export default function NoteBuilderPage() {
     barNumber: number;
     eventId: string;
   } | null>(null);
+
+  const handleBrushChange = useCallback((patch: Partial<DrawBrush>) => {
+    setBrush((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const handleToolModeChange = useCallback((nextMode: ToolMode) => {
+    setToolMode(nextMode);
+    if (nextMode === "draw") {
+      setSelectedEventRef(null);
+    }
+  }, []);
 
   // Playback & settings state
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
@@ -151,16 +168,41 @@ export default function NoteBuilderPage() {
         const targetBar = prev.bars.find((b) => b.barNumber === barNumber);
         if (!targetBar) return prev;
 
+        const isNote = brush.entryMode === "note";
+        const rufStartHand: Hand =
+          brush.uncountedRufCount !== null &&
+          (brush.uncountedRufCount - 1) % 4 === 2
+            ? hand === "right"
+              ? "left"
+              : "right"
+            : hand;
+
         const res = placeEventInBar(
           targetBar,
           meter.numerator,
           meter.denominator,
           offset,
           {
-            type: entryMode,
-            duration: selectedDuration,
-            dotted,
-            hand: entryMode === "note" ? hand : undefined,
+            type: brush.entryMode,
+            duration: brush.duration,
+            dotted: brush.dotted,
+            hand: isNote ? hand : undefined,
+            ornament: isNote ? (brush.ornament ?? undefined) : undefined,
+            uncountedRufBefore:
+              isNote && brush.uncountedRufCount !== null
+                ? {
+                    startHand: rufStartHand,
+                    strokeCount: brush.uncountedRufCount,
+                    tremoloSlashes: brush.uncountedRufCount <= 7 ? 2 : 3,
+                  }
+                : undefined,
+            countedRufToNext:
+              isNote && brush.countedRufCount !== null
+                ? {
+                    strokeCount: brush.countedRufCount,
+                    tremoloSlashes: brush.countedRufCount <= 7 ? 2 : 3,
+                  }
+                : undefined,
           },
         );
 
@@ -173,11 +215,9 @@ export default function NoteBuilderPage() {
           return prev;
         }
 
-        if (entryMode === "note" && enableDrums) {
+        if (isNote && enableDrums) {
           drumSynthEngine.playPreviewHit(hand);
         }
-
-        setSelectedEventRef({ barNumber, eventId: res.insertedEventId });
 
         return {
           ...prev,
@@ -185,27 +225,22 @@ export default function NoteBuilderPage() {
         };
       });
     },
-    [dotted, enableDrums, entryMode, selectedDuration, stopPlayback, t],
+    [brush, enableDrums, stopPlayback, t],
   );
 
   const selectedEventInfo = useMemo(() => {
-    if (!selectedEventRef) return null;
+    if (toolMode !== "select" || !selectedEventRef) return null;
     const bar = state.bars.find(
       (b) => b.barNumber === selectedEventRef.barNumber,
     );
     if (!bar) return null;
-    const idx = bar.events.findIndex((e) => e.id === selectedEventRef.eventId);
-    if (idx < 0) return null;
-    const event = bar.events[idx];
-    const canHaveCountedRuf =
-      event.type === "note" &&
-      findNextCountedNote(state.bars, bar.barNumber, idx) !== null;
+    const event = bar.events.find((e) => e.id === selectedEventRef.eventId);
+    if (!event) return null;
     return {
       barNumber: bar.barNumber,
       event,
-      canHaveCountedRuf,
     };
-  }, [selectedEventRef, state.bars]);
+  }, [selectedEventRef, state.bars, toolMode]);
 
   const handleUpdateSelectedEvent = useCallback(
     (patch: UpdateEventPatch) => {
@@ -262,6 +297,68 @@ export default function NoteBuilderPage() {
     }));
     setSelectedEventRef(null);
   }, [selectedEventRef, stopPlayback]);
+
+  // Lightweight keyboard shortcuts
+  useKeyboardShortcuts(
+    [
+      {
+        keys: ["d"],
+        onTrigger: () => {
+          handleToolModeChange("draw");
+        },
+      },
+      {
+        keys: ["v"],
+        onTrigger: () => {
+          handleToolModeChange("select");
+        },
+      },
+      ...BASE_DURATIONS.map((dur, idx) => ({
+        keys: [String(idx + 1)],
+        onTrigger: () => {
+          if (toolMode === "draw") {
+            handleBrushChange({ duration: dur });
+          } else if (selectedEventInfo) {
+            handleUpdateSelectedEvent({ duration: dur });
+          }
+        },
+      })),
+      {
+        keys: ["."],
+        onTrigger: () => {
+          if (toolMode === "draw") {
+            handleBrushChange({ dotted: !brush.dotted });
+          } else if (selectedEventInfo) {
+            handleUpdateSelectedEvent({
+              dotted: !selectedEventInfo.event.dotted,
+            });
+          }
+        },
+      },
+      {
+        keys: ["Delete", "Backspace"],
+        enabled:
+          toolMode === "select" && selectedEventInfo?.event.type === "note",
+        onTrigger: () => {
+          handleDeleteSelectedEvent();
+        },
+      },
+      {
+        keys: ["Escape"],
+        onTrigger: () => {
+          if (toolMode === "select") {
+            setSelectedEventRef(null);
+          } else {
+            handleToolModeChange("select");
+          }
+        },
+      },
+    ],
+    {
+      enabled: !isSettingsOpen,
+      ignoreWhenDialogOpen: true,
+    },
+  );
 
   const handleResetExample = () => {
     stopPlayback();
@@ -362,14 +459,10 @@ export default function NoteBuilderPage() {
         <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 lg:flex-row">
           <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
             <NotePaletteToolbar
-              entryMode={entryMode}
-              onEntryModeChange={setEntryMode}
-              selectedDuration={selectedDuration}
-              onDurationChange={setSelectedDuration}
-              dotted={dotted}
-              onDottedChange={setDotted}
-              defaultHand={defaultHand}
-              onDefaultHandChange={setDefaultHand}
+              toolMode={toolMode}
+              onToolModeChange={handleToolModeChange}
+              brush={brush}
+              onBrushChange={handleBrushChange}
               selectedEvent={selectedEventInfo}
               onUpdateSelectedEvent={handleUpdateSelectedEvent}
               onDeleteSelectedEvent={handleDeleteSelectedEvent}
@@ -381,13 +474,16 @@ export default function NoteBuilderPage() {
             <ZuendstoffScoreCanvas
               structure={state.structure}
               bars={state.bars}
-              entryMode={entryMode}
-              selectedDuration={selectedDuration}
-              dotted={dotted}
+              toolMode={toolMode}
+              brush={brush}
               gridSubdivision={gridSubdivision}
               showGridlines={showGridlines}
               barsPerLine={barsPerLine}
-              selectedEventId={selectedEventRef?.eventId ?? null}
+              selectedEventId={
+                toolMode === "select"
+                  ? (selectedEventRef?.eventId ?? null)
+                  : null
+              }
               activeBar={activeBar}
               activeEventId={activeEventId}
               onSelectEvent={(barNumber, eventId) => {

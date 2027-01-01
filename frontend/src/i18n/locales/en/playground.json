@@ -2,6 +2,13 @@
   "beta": "Beta",
   "builder": {
     "title": "Note Builder",
+    "modes": {
+      "draw": "Draw",
+      "drawHint": "Draw / replace notes on the grid (D)",
+      "select": "Select",
+      "selectHint": "Select existing notes to inspect or edit (V)",
+      "selectEmptyHint": "Click a note or rest to inspect and edit it"
+    },
     "tools": {
       "note": "Note",
       "rest": "Rest",

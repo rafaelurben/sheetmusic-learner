@@ -31,14 +31,17 @@ import type {
   ScoreBar,
   ScoreEvent,
 } from "./types.ts";
-import type { BarsPerLineOption, EntryMode } from "./NotePaletteToolbar.tsx";
+import type {
+  BarsPerLineOption,
+  DrawBrush,
+  ToolMode,
+} from "./NotePaletteToolbar.tsx";
 
 interface ZuendstoffScoreCanvasProps {
   structure: PieceStructureDto;
   bars: ScoreBar[];
-  entryMode: EntryMode;
-  selectedDuration: BaseDuration;
-  dotted: boolean;
+  toolMode: ToolMode;
+  brush: DrawBrush;
   gridSubdivision: BaseDuration;
   showGridlines: boolean;
   barsPerLine: BarsPerLineOption;
@@ -348,9 +351,8 @@ function renderBindebogen(
 export default function ZuendstoffScoreCanvas({
   structure,
   bars,
-  entryMode,
-  selectedDuration,
-  dotted,
+  toolMode,
+  brush,
   gridSubdivision,
   showGridlines,
   barsPerLine,
@@ -361,6 +363,7 @@ export default function ZuendstoffScoreCanvas({
   onPlaceAtGrid,
 }: Readonly<ZuendstoffScoreCanvasProps>) {
   const [hoverPreview, setHoverPreview] = useState<HoverPreview | null>(null);
+  const isDrawMode = toolMode === "draw";
 
   // Build rows based on configurable wrap setting
   const { rows, eventCoords } = useMemo(() => {
@@ -464,18 +467,24 @@ export default function ZuendstoffScoreCanvas({
       }
     }
 
-    const newDur = durationToFraction(selectedDuration, dotted);
+    const newDur = durationToFraction(brush.duration, brush.dotted);
     const fits = !gtFrac(addFrac(chosenOffset, newDur), barDur);
 
     if (isClick) {
-      onPlaceAtGrid(barLayout.bar.barNumber, chosenOffset, hand);
-    } else {
+      if (isDrawMode) {
+        onPlaceAtGrid(barLayout.bar.barNumber, chosenOffset, hand);
+      } else {
+        onSelectEvent(barLayout.bar.barNumber, null);
+      }
+    } else if (isDrawMode) {
       setHoverPreview({
         barNumber: barLayout.bar.barNumber,
         offset: chosenOffset,
         hand,
         fits,
       });
+    } else if (hoverPreview !== null) {
+      setHoverPreview(null);
     }
   };
 
@@ -732,7 +741,9 @@ export default function ZuendstoffScoreCanvas({
                     width={contentWidth}
                     height={ROW_HEIGHT - 28}
                     fill="transparent"
-                    className="cursor-crosshair"
+                    className={
+                      isDrawMode ? "cursor-crosshair" : "cursor-default"
+                    }
                     onMouseMove={(e) => {
                       handleBarPointer(e, barLayout, false);
                     }}
@@ -741,8 +752,9 @@ export default function ZuendstoffScoreCanvas({
                     }}
                   />
 
-                  {/* Hover placement ghost preview */}
-                  {previewInBar &&
+                  {/* Hover placement ghost preview (Draw mode only) */}
+                  {isDrawMode &&
+                    previewInBar &&
                     (() => {
                       const px =
                         contentX +
@@ -751,17 +763,31 @@ export default function ZuendstoffScoreCanvas({
                       const pw = Math.min(
                         contentX + contentWidth - px,
                         (fracToNumber(
-                          durationToFraction(selectedDuration, dotted),
+                          durationToFraction(brush.duration, brush.dotted),
                         ) /
                           barDurNum) *
                           contentWidth,
                       );
                       const py =
-                        entryMode === "rest"
+                        brush.entryMode === "rest"
                           ? STAFF_Y
                           : previewInBar.hand === "right"
                             ? STAFF_Y - NOTE_OFFSET_Y
                             : STAFF_Y + NOTE_OFFSET_Y;
+                      const badgeParts: string[] = [];
+                      if (brush.entryMode === "note") {
+                        if (brush.ornament?.kind === "schlepp") {
+                          badgeParts.push("|");
+                        } else if (brush.ornament?.kind === "double") {
+                          badgeParts.push("♪");
+                        }
+                        if (brush.uncountedRufCount !== null) {
+                          badgeParts.push(`(${brush.uncountedRufCount})`);
+                        }
+                        if (brush.countedRufCount !== null) {
+                          badgeParts.push(`${brush.countedRufCount}→`);
+                        }
+                      }
                       return (
                         <g className="pointer-events-none">
                           <rect
@@ -777,13 +803,25 @@ export default function ZuendstoffScoreCanvas({
                             }
                             strokeWidth={1}
                           />
-                          {previewInBar.fits && entryMode === "note" && (
+                          {previewInBar.fits && brush.entryMode === "note" && (
                             <circle
                               cx={px + 8}
                               cy={py}
                               r={NOTE_RY}
                               className="fill-primary/45"
                             />
+                          )}
+                          {previewInBar.fits && badgeParts.length > 0 && (
+                            <text
+                              x={px + 8}
+                              y={38}
+                              textAnchor="middle"
+                              fontSize={9.5}
+                              fontWeight={600}
+                              className="fill-primary"
+                            >
+                              {badgeParts.join(" ")}
+                            </text>
                           )}
                         </g>
                       );
@@ -858,8 +896,13 @@ export default function ZuendstoffScoreCanvas({
                         <g
                           key={event.id}
                           data-event-id={event.id}
-                          className="cursor-pointer text-foreground"
+                          className={
+                            isDrawMode
+                              ? "pointer-events-none text-foreground"
+                              : "cursor-pointer text-foreground"
+                          }
                           onClick={(e) => {
+                            if (isDrawMode) return;
                             e.stopPropagation();
                             onSelectEvent(bar.barNumber, event.id);
                           }}
@@ -905,8 +948,13 @@ export default function ZuendstoffScoreCanvas({
                       <g
                         key={event.id}
                         data-event-id={event.id}
-                        className="cursor-pointer text-foreground"
+                        className={
+                          isDrawMode
+                            ? "pointer-events-none text-foreground"
+                            : "cursor-pointer text-foreground"
+                        }
                         onClick={(e) => {
+                          if (isDrawMode) return;
                           e.stopPropagation();
                           onSelectEvent(bar.barNumber, event.id);
                         }}

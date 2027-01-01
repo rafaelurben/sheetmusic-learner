@@ -2,6 +2,13 @@
   "beta": "Beta",
   "builder": {
     "title": "Noten-Builder",
+    "modes": {
+      "draw": "Zeichnen",
+      "drawHint": "Noten im Raster setzen / ersetzen (D)",
+      "select": "Auswählen",
+      "selectHint": "Bestehende Noten zum Bearbeiten auswählen (V)",
+      "selectEmptyHint": "Note oder Pause anklicken, um sie zu bearbeiten"
+    },
     "tools": {
       "note": "Note",
       "rest": "Pause",

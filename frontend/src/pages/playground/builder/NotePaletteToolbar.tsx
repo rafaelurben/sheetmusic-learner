@@ -14,24 +14,29 @@ import {
   type NoteOrnament,
   type ScoreEvent,
 } from "./types.ts";
-import { Trash2Icon, XIcon } from "lucide-react";
+import { MousePointer2Icon, PencilIcon, Trash2Icon, XIcon } from "lucide-react";
 
+export type ToolMode = "draw" | "select";
 export type EntryMode = "note" | "rest";
 export type BarsPerLineOption = "2" | "4" | "6" | "8" | "scroll";
 
-interface NotePaletteToolbarProps {
+export interface DrawBrush {
   entryMode: EntryMode;
-  onEntryModeChange: (mode: EntryMode) => void;
-  selectedDuration: BaseDuration;
-  onDurationChange: (duration: BaseDuration) => void;
+  duration: BaseDuration;
   dotted: boolean;
-  onDottedChange: (dotted: boolean) => void;
-  defaultHand: Hand;
-  onDefaultHandChange: (hand: Hand) => void;
+  ornament: NoteOrnament | null;
+  uncountedRufCount: number | null;
+  countedRufCount: number | null;
+}
+
+interface NotePaletteToolbarProps {
+  toolMode: ToolMode;
+  onToolModeChange: (mode: ToolMode) => void;
+  brush: DrawBrush;
+  onBrushChange: (patch: Partial<DrawBrush>) => void;
   selectedEvent: {
     barNumber: number;
     event: ScoreEvent;
-    canHaveCountedRuf: boolean;
   } | null;
   onUpdateSelectedEvent: (patch: {
     duration?: BaseDuration;
@@ -153,14 +158,10 @@ function normalizeOddRufCount(raw: number): number {
 }
 
 export default function NotePaletteToolbar({
-  entryMode,
-  onEntryModeChange,
-  selectedDuration,
-  onDurationChange,
-  dotted,
-  onDottedChange,
-  defaultHand,
-  onDefaultHandChange,
+  toolMode,
+  onToolModeChange,
+  brush,
+  onBrushChange,
   selectedEvent,
   onUpdateSelectedEvent,
   onDeleteSelectedEvent,
@@ -168,148 +169,422 @@ export default function NotePaletteToolbar({
 }: Readonly<NotePaletteToolbarProps>) {
   const { t } = useTranslation("playground");
 
-  const activeDuration = selectedEvent
+  const isDrawMode = toolMode === "draw";
+  const isEditingSelected = !isDrawMode && selectedEvent !== null;
+
+  const activeDuration = isEditingSelected
     ? selectedEvent.event.duration
-    : selectedDuration;
-  const activeDotted = selectedEvent
+    : brush.duration;
+  const activeDotted = isEditingSelected
     ? Boolean(selectedEvent.event.dotted)
-    : dotted;
+    : brush.dotted;
 
   const handleDurationClick = (dur: BaseDuration) => {
-    onDurationChange(dur);
-    if (selectedEvent) {
+    if (isDrawMode) {
+      onBrushChange({ duration: dur });
+    } else if (selectedEvent) {
       onUpdateSelectedEvent({ duration: dur });
     }
   };
 
   const handleDotToggle = () => {
-    const next = !activeDotted;
-    onDottedChange(next);
-    if (selectedEvent) {
-      onUpdateSelectedEvent({ dotted: next });
+    if (isDrawMode) {
+      onBrushChange({ dotted: !brush.dotted });
+    } else if (selectedEvent) {
+      onUpdateSelectedEvent({ dotted: !activeDotted });
     }
   };
 
   return (
     <div className="space-y-2 rounded-lg border border-border bg-card p-2.5">
-      {/* Row 1: Entry tools + display options */}
+      {/* Row 1: Tool Mode (Draw vs Select) + Duration/Mode controls */}
       <div className="flex flex-wrap items-center gap-2">
-        {/* Note vs Rest */}
+        {/* Draw vs Select mode toggle */}
         <div className="flex items-center rounded-md bg-muted p-0.5">
           <Button
             type="button"
             size="sm"
-            variant={entryMode === "note" ? "default" : "ghost"}
-            className="h-7 px-2.5 text-xs"
+            variant={isDrawMode ? "default" : "ghost"}
+            className="h-7 gap-1.5 px-2.5 text-xs"
+            title={t("builder.modes.drawHint")}
             onClick={() => {
-              onEntryModeChange("note");
+              onToolModeChange("draw");
             }}
           >
-            {t("builder.tools.note")}
+            <PencilIcon className="size-3.5" />
+            {t("builder.modes.draw")}
           </Button>
           <Button
             type="button"
             size="sm"
-            variant={entryMode === "rest" ? "default" : "ghost"}
-            className="h-7 px-2.5 text-xs"
+            variant={!isDrawMode ? "default" : "ghost"}
+            className="h-7 gap-1.5 px-2.5 text-xs"
+            title={t("builder.modes.selectHint")}
             onClick={() => {
-              onEntryModeChange("rest");
+              onToolModeChange("select");
             }}
           >
-            {t("builder.tools.rest")}
+            <MousePointer2Icon className="size-3.5" />
+            {t("builder.modes.select")}
           </Button>
         </div>
 
         <Separator orientation="vertical" className="h-6" />
 
-        {/* Duration selector */}
-        <div className="flex flex-wrap items-center gap-1">
-          {BASE_DURATIONS.map((dur) => (
-            <Button
-              key={dur}
-              type="button"
-              size="sm"
-              variant={activeDuration === dur ? "default" : "outline"}
-              className="h-8 gap-1 px-2 text-xs"
-              title={t(`builder.durations.${dur}`)}
-              onClick={() => {
-                handleDurationClick(dur);
-              }}
-            >
-              <DurationGlyph
-                duration={dur}
-                isRest={entryMode === "rest" && !selectedEvent}
-                dotted={false}
-              />
-              <span className="hidden sm:inline">{DURATION_LABELS[dur]}</span>
-            </Button>
-          ))}
-          <Button
-            type="button"
-            size="sm"
-            variant={activeDotted ? "default" : "outline"}
-            className="h-8 px-2.5 text-xs font-semibold"
-            title={t("builder.tools.dotted")}
-            onClick={handleDotToggle}
-          >
-            • {t("builder.tools.dotted")}
-          </Button>
-        </div>
+        {isDrawMode ? (
+          <>
+            {/* Draw Brush: Note vs Rest */}
+            <div className="flex items-center rounded-md bg-muted p-0.5">
+              <Button
+                type="button"
+                size="sm"
+                variant={brush.entryMode === "note" ? "default" : "ghost"}
+                className="h-7 px-2.5 text-xs"
+                onClick={() => {
+                  onBrushChange({ entryMode: "note" });
+                }}
+              >
+                {t("builder.tools.note")}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={brush.entryMode === "rest" ? "default" : "ghost"}
+                className="h-7 px-2.5 text-xs"
+                onClick={() => {
+                  onBrushChange({ entryMode: "rest" });
+                }}
+              >
+                {t("builder.tools.rest")}
+              </Button>
+            </div>
 
-        <Separator orientation="vertical" className="h-6" />
+            <Separator orientation="vertical" className="h-6" />
 
-        {/* Hand selector */}
-        <div className="flex items-center rounded-md bg-muted p-0.5">
-          <Button
-            type="button"
-            size="sm"
-            variant={
-              (selectedEvent?.event.hand ?? defaultHand) === "right"
-                ? "default"
-                : "ghost"
-            }
-            className="h-7 px-2 text-xs"
-            title={t("builder.tools.rightHandHint")}
-            onClick={() => {
-              onDefaultHandChange("right");
-              if (selectedEvent?.event.type === "note") {
-                onUpdateSelectedEvent({ hand: "right" });
-              }
-            }}
-          >
-            {t("builder.tools.rightHandShort")}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={
-              (selectedEvent?.event.hand ?? defaultHand) === "left"
-                ? "default"
-                : "ghost"
-            }
-            className="h-7 px-2 text-xs"
-            title={t("builder.tools.leftHandHint")}
-            onClick={() => {
-              onDefaultHandChange("left");
-              if (selectedEvent?.event.type === "note") {
-                onUpdateSelectedEvent({ hand: "left" });
-              }
-            }}
-          >
-            {t("builder.tools.leftHandShort")}
-          </Button>
-        </div>
-      </div>
-
-      {/* Row 2: Selected Note Ornaments & Rufe Inspector */}
-      {selectedEvent?.event.type === "note" && (
-        <>
-          <Separator />
-          <div className="flex flex-wrap items-center gap-2 text-xs">
+            {/* Draw Brush: Durations + Dot */}
+            <div className="flex flex-wrap items-center gap-1">
+              {BASE_DURATIONS.map((dur) => (
+                <Button
+                  key={dur}
+                  type="button"
+                  size="sm"
+                  variant={activeDuration === dur ? "default" : "outline"}
+                  className="h-8 gap-1 px-2 text-xs"
+                  title={t(`builder.durations.${dur}`)}
+                  onClick={() => {
+                    handleDurationClick(dur);
+                  }}
+                >
+                  <DurationGlyph
+                    duration={dur}
+                    isRest={brush.entryMode === "rest"}
+                    dotted={false}
+                  />
+                  <span className="hidden sm:inline">
+                    {DURATION_LABELS[dur]}
+                  </span>
+                </Button>
+              ))}
+              <Button
+                type="button"
+                size="sm"
+                variant={activeDotted ? "default" : "outline"}
+                className="h-8 px-2.5 text-xs font-semibold"
+                title={t("builder.tools.dotted")}
+                onClick={handleDotToggle}
+              >
+                • {t("builder.tools.dotted")}
+              </Button>
+            </div>
+          </>
+        ) : isEditingSelected ? (
+          <>
             <Badge variant="secondary" className="font-mono text-[11px]">
               {t("builder.selection.barNote", { bar: selectedEvent.barNumber })}
             </Badge>
 
+            {/* Selected Event: Durations + Dot */}
+            <div className="flex flex-wrap items-center gap-1">
+              {BASE_DURATIONS.map((dur) => (
+                <Button
+                  key={dur}
+                  type="button"
+                  size="sm"
+                  variant={activeDuration === dur ? "default" : "outline"}
+                  className="h-8 gap-1 px-2 text-xs"
+                  title={t(`builder.durations.${dur}`)}
+                  onClick={() => {
+                    handleDurationClick(dur);
+                  }}
+                >
+                  <DurationGlyph
+                    duration={dur}
+                    isRest={selectedEvent.event.type === "rest"}
+                    dotted={false}
+                  />
+                  <span className="hidden sm:inline">
+                    {DURATION_LABELS[dur]}
+                  </span>
+                </Button>
+              ))}
+              <Button
+                type="button"
+                size="sm"
+                variant={activeDotted ? "default" : "outline"}
+                className="h-8 px-2.5 text-xs font-semibold"
+                title={t("builder.tools.dotted")}
+                onClick={handleDotToggle}
+              >
+                • {t("builder.tools.dotted")}
+              </Button>
+            </div>
+
+            {selectedEvent.event.type === "note" && (
+              <>
+                <Separator orientation="vertical" className="h-6" />
+                <div className="flex items-center rounded-md bg-muted p-0.5">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={
+                      selectedEvent.event.hand === "right" ? "default" : "ghost"
+                    }
+                    className="h-7 px-2 text-xs"
+                    title={t("builder.tools.rightHandHint")}
+                    onClick={() => {
+                      onUpdateSelectedEvent({ hand: "right" });
+                    }}
+                  >
+                    {t("builder.tools.rightHandShort")}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={
+                      selectedEvent.event.hand === "left" ? "default" : "ghost"
+                    }
+                    className="h-7 px-2 text-xs"
+                    title={t("builder.tools.leftHandHint")}
+                    onClick={() => {
+                      onUpdateSelectedEvent({ hand: "left" });
+                    }}
+                  >
+                    {t("builder.tools.leftHandShort")}
+                  </Button>
+                </div>
+              </>
+            )}
+
+            <div className="ml-auto flex items-center gap-1">
+              {selectedEvent.event.type === "note" && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="destructive"
+                  className="h-7 gap-1 px-2 text-xs"
+                  onClick={onDeleteSelectedEvent}
+                >
+                  <Trash2Icon className="size-3.5" />
+                  {t("builder.selection.deleteToRest")}
+                </Button>
+              )}
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                className="h-7 w-7"
+                aria-label={t("builder.selection.clear")}
+                onClick={onClearSelectedEvent}
+              >
+                <XIcon className="size-3.5" />
+              </Button>
+            </div>
+          </>
+        ) : (
+          <span className="text-xs text-muted-foreground">
+            {t("builder.modes.selectEmptyHint")}
+          </span>
+        )}
+      </div>
+
+      {/* Row 2A: Draw Brush Ornaments & Rufe (when in Draw mode + Note entry) */}
+      {isDrawMode && brush.entryMode === "note" && (
+        <>
+          <Separator />
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            {/* Schlepp / Doublé */}
+            <div className="flex items-center gap-1">
+              <span className="text-muted-foreground">
+                {t("builder.ornaments.label")}:
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant={
+                  brush.ornament?.kind === "schlepp" ? "default" : "outline"
+                }
+                className="h-7 px-2 text-xs"
+                onClick={() => {
+                  onBrushChange({
+                    ornament:
+                      brush.ornament?.kind === "schlepp"
+                        ? null
+                        : { kind: "schlepp" },
+                  });
+                }}
+              >
+                {t("builder.ornaments.schlepp")}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={
+                  brush.ornament?.kind === "double" ? "default" : "outline"
+                }
+                className="h-7 px-2 text-xs"
+                onClick={() => {
+                  onBrushChange({
+                    ornament:
+                      brush.ornament?.kind === "double"
+                        ? null
+                        : { kind: "double" },
+                  });
+                }}
+              >
+                {t("builder.ornaments.double")}
+              </Button>
+            </div>
+
+            <Separator orientation="vertical" className="h-5" />
+
+            {/* Direct Auftakt-Ruf on brush */}
+            <div className="flex flex-wrap items-center gap-1">
+              <Button
+                type="button"
+                size="sm"
+                variant={
+                  brush.uncountedRufCount !== null ? "default" : "outline"
+                }
+                className="h-7 px-2 text-xs"
+                onClick={() => {
+                  onBrushChange({
+                    uncountedRufCount:
+                      brush.uncountedRufCount !== null ? null : 5,
+                  });
+                }}
+              >
+                {t("builder.ornaments.uncountedRuf")}
+              </Button>
+
+              {brush.uncountedRufCount !== null && (
+                <>
+                  <div className="flex items-center gap-0.5">
+                    {AUFTAKT_RUF_PRESETS.map((n) => (
+                      <Button
+                        key={n}
+                        type="button"
+                        size="sm"
+                        variant={
+                          brush.uncountedRufCount === n ? "secondary" : "ghost"
+                        }
+                        className="h-6 px-1.5 text-[11px]"
+                        onClick={() => {
+                          onBrushChange({ uncountedRufCount: n });
+                        }}
+                      >
+                        {n}
+                      </Button>
+                    ))}
+                  </div>
+                  <Input
+                    type="number"
+                    min={3}
+                    max={33}
+                    step={2}
+                    aria-label={t("builder.ornaments.rufCountAria")}
+                    className="h-7 w-14 px-1.5 text-xs"
+                    value={brush.uncountedRufCount}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      if (!Number.isNaN(val)) {
+                        onBrushChange({
+                          uncountedRufCount: normalizeOddRufCount(val),
+                        });
+                      }
+                    }}
+                  />
+                </>
+              )}
+            </div>
+
+            <Separator orientation="vertical" className="h-5" />
+
+            {/* Direct Gebundener Ruf on brush */}
+            <div className="flex flex-wrap items-center gap-1">
+              <Button
+                type="button"
+                size="sm"
+                variant={brush.countedRufCount !== null ? "default" : "outline"}
+                title={t("builder.ornaments.countedRufHint")}
+                className="h-7 px-2 text-xs"
+                onClick={() => {
+                  onBrushChange({
+                    countedRufCount: brush.countedRufCount !== null ? null : 7,
+                  });
+                }}
+              >
+                {t("builder.ornaments.countedRuf")}
+              </Button>
+
+              {brush.countedRufCount !== null && (
+                <>
+                  <div className="flex items-center gap-0.5">
+                    {RUF_PRESETS.map((n) => (
+                      <Button
+                        key={n}
+                        type="button"
+                        size="sm"
+                        variant={
+                          brush.countedRufCount === n ? "secondary" : "ghost"
+                        }
+                        className="h-6 px-1.5 text-[11px]"
+                        onClick={() => {
+                          onBrushChange({ countedRufCount: n });
+                        }}
+                      >
+                        {n}
+                      </Button>
+                    ))}
+                  </div>
+                  <Input
+                    type="number"
+                    min={3}
+                    max={33}
+                    step={2}
+                    aria-label={t("builder.ornaments.rufCountAria")}
+                    className="h-7 w-14 px-1.5 text-xs"
+                    value={brush.countedRufCount}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      if (!Number.isNaN(val)) {
+                        onBrushChange({
+                          countedRufCount: normalizeOddRufCount(val),
+                        });
+                      }
+                    }}
+                  />
+                </>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Row 2B: Selected Note Ornaments & Rufe Inspector (when in Select mode + Note selected) */}
+      {isEditingSelected && selectedEvent.event.type === "note" && (
+        <>
+          <Separator />
+          <div className="flex flex-wrap items-center gap-2 text-xs">
             {/* Schlepp / Doublé */}
             <div className="flex items-center gap-1">
               <span className="text-muted-foreground">
@@ -374,7 +649,6 @@ export default function NotePaletteToolbar({
                   } else {
                     const landingHand: Hand =
                       selectedEvent.event.hand ?? "right";
-                    // For 5er-Auftakt-Ruf ((5-1) % 4 === 0), tremolo starts on the same hand as Abschlag
                     onUpdateSelectedEvent({
                       uncountedRufBefore: {
                         startHand: landingHand,
@@ -471,7 +745,7 @@ export default function NotePaletteToolbar({
 
             <Separator orientation="vertical" className="h-5" />
 
-            {/* Counted-start Ruf to next counted note */}
+            {/* Gebundener Ruf to next counted note */}
             <div className="flex flex-wrap items-center gap-1">
               <Button
                 type="button"
@@ -479,15 +753,7 @@ export default function NotePaletteToolbar({
                 variant={
                   selectedEvent.event.countedRufToNext ? "default" : "outline"
                 }
-                disabled={
-                  !selectedEvent.canHaveCountedRuf &&
-                  !selectedEvent.event.countedRufToNext
-                }
-                title={
-                  selectedEvent.canHaveCountedRuf
-                    ? t("builder.ornaments.countedRufHint")
-                    : t("builder.ornaments.countedRufNeedsNextNote")
-                }
+                title={t("builder.ornaments.countedRufHint")}
                 className="h-7 px-2 text-xs"
                 onClick={() => {
                   if (selectedEvent.event.countedRufToNext) {
@@ -559,29 +825,6 @@ export default function NotePaletteToolbar({
                   />
                 </>
               )}
-            </div>
-
-            <div className="ml-auto flex items-center gap-1">
-              <Button
-                type="button"
-                size="sm"
-                variant="destructive"
-                className="h-7 gap-1 px-2 text-xs"
-                onClick={onDeleteSelectedEvent}
-              >
-                <Trash2Icon className="size-3.5" />
-                {t("builder.selection.deleteToRest")}
-              </Button>
-              <Button
-                type="button"
-                size="icon-sm"
-                variant="ghost"
-                className="h-7 w-7"
-                aria-label={t("builder.selection.clear")}
-                onClick={onClearSelectedEvent}
-              >
-                <XIcon className="size-3.5" />
-              </Button>
             </div>
           </div>
         </>
