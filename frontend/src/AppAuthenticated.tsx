@@ -48,6 +48,9 @@ const PiecePageContainer = lazy(
   () => import("@/pages/piece/PiecePageContainer.tsx"),
 );
 const DebugStompPage = lazy(() => import("@/pages/debug/DebugStompPage.tsx"));
+const NoteBuilderPage = lazy(
+  () => import("@/pages/playground/builder/NoteBuilderPage.tsx"),
+);
 const AdminRoutes = lazy(() => import("@/pages/admin/AdminRoutes.tsx"));
 const NotFoundPage = lazy(() => import("@/pages/error/NotFoundPage.tsx"));
 const ForbiddenPage = lazy(() => import("@/pages/error/ForbiddenPage.tsx"));
@@ -343,6 +346,10 @@ export default function AppAuthenticated() {
                 <Route path="/rooms/:id" element={<RoomPageContainer />} />
                 <Route path="/pieces" element={<PiecesOverviewPage />} />
                 <Route path="/pieces/:id" element={<PiecePageContainer />} />
+                <Route
+                  path="/playground/builder"
+                  element={<NoteBuilderPage />}
+                />
                 <Route path="/debug/stomp" element={<DebugStompPage />} />
                 <Route
                   path="/admin/*"

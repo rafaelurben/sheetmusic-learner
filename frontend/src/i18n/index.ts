@@ -12,6 +12,7 @@ import enErrors from "./locales/en/errors.json";
 import enHome from "./locales/en/home.json";
 import enPiece from "./locales/en/piece.json";
 import enPlayer from "./locales/en/player.json";
+import enPlayground from "./locales/en/playground.json";
 import enRoom from "./locales/en/room.json";
 import enShortcuts from "./locales/en/shortcuts.json";
 
@@ -22,6 +23,7 @@ import deErrors from "./locales/de/errors.json";
 import deHome from "./locales/de/home.json";
 import dePiece from "./locales/de/piece.json";
 import dePlayer from "./locales/de/player.json";
+import dePlayground from "./locales/de/playground.json";
 import deRoom from "./locales/de/room.json";
 import deShortcuts from "./locales/de/shortcuts.json";
 
@@ -41,6 +43,7 @@ export const resources = {
     piece: enPiece,
     room: enRoom,
     player: enPlayer,
+    playground: enPlayground,
     admin: enAdmin,
     errors: enErrors,
     shortcuts: enShortcuts,
@@ -52,6 +55,7 @@ export const resources = {
     piece: dePiece,
     room: deRoom,
     player: dePlayer,
+    playground: dePlayground,
     admin: deAdmin,
     errors: deErrors,
     shortcuts: deShortcuts,
@@ -148,6 +152,7 @@ void i18n
       "piece",
       "room",
       "player",
+      "playground",
       "admin",
       "errors",
       "shortcuts",

@@ -27,28 +27,37 @@ import {
   type InspectorTab,
   type TimelineSelection,
 } from "@/pages/piece/structure/timelineSelection.ts";
+import type { PieceStructureCommandRequestDto } from "@/interfaces/async/request/piece/PieceStructureCommandRequestDto.ts";
 import { ArrowLeftRightIcon } from "lucide-react";
 
 interface PieceStructureInspectorProps {
   pieceId: string;
   structure: PieceStructureDto;
   canEdit: boolean;
+  showSectionsTab?: boolean;
+  defaultEditMode?: boolean;
   selectedElement?: TimelineSelection | null;
   onSelectElement?: (selection: TimelineSelection) => void;
   onClearSelection?: () => void;
+  onCommand?: (command: PieceStructureCommandRequestDto) => void;
 }
 
 export default function PieceStructureInspector({
   pieceId,
   structure,
   canEdit,
+  showSectionsTab = true,
+  defaultEditMode = false,
   selectedElement = null,
   onSelectElement,
   onClearSelection,
+  onCommand,
 }: Readonly<PieceStructureInspectorProps>) {
   const { t } = useTranslation(["piece", "common"]);
-  const [manualTab, setManualTab] = useState<InspectorTab>("sections");
-  const [isEditMode, setIsEditMode] = useState(false);
+  const [manualTab, setManualTab] = useState<InspectorTab>(
+    showSectionsTab ? "sections" : "meter",
+  );
+  const [isEditMode, setIsEditMode] = useState(defaultEditMode);
   const [isBarShiftOpen, setIsBarShiftOpen] = useState(false);
   const contentRef = useRef<HTMLDivElement | null>(null);
   const setEditingSectionId = usePieceStore(
@@ -56,9 +65,16 @@ export default function PieceStructureInspector({
   );
   const setSectionForm = usePieceStore((state) => state.setSectionForm);
 
-  const activeTab: InspectorTab = selectedElement
+  const resolvedSelectedTab = selectedElement
     ? getInspectorTabForSelection(selectedElement)
-    : manualTab;
+    : null;
+  const activeTab: InspectorTab =
+    resolvedSelectedTab &&
+    (showSectionsTab || resolvedSelectedTab !== "sections")
+      ? resolvedSelectedTab
+      : !showSectionsTab && manualTab === "sections"
+        ? "meter"
+        : manualTab;
 
   useEffect(() => {
     if (!selectedElement) return;
@@ -73,11 +89,15 @@ export default function PieceStructureInspector({
   const effectiveCanEdit = canEdit && isEditMode;
 
   const tabs: { id: InspectorTab; label: string; count?: number }[] = [
-    {
-      id: "sections",
-      label: t("structure.tabs.sections"),
-      count: structure.sections.length,
-    },
+    ...(showSectionsTab
+      ? [
+          {
+            id: "sections" as const,
+            label: t("structure.tabs.sections"),
+            count: structure.sections.length,
+          },
+        ]
+      : []),
     {
       id: "tempo",
       label: t("structure.tabs.tempo"),
@@ -145,7 +165,9 @@ export default function PieceStructureInspector({
         )}
 
         <div
-          className="col-span-full mt-2 grid grid-cols-4 gap-1 rounded-md bg-muted p-1"
+          className={`col-span-full mt-2 grid gap-1 rounded-md bg-muted p-1 ${
+            showSectionsTab ? "grid-cols-4" : "grid-cols-3"
+          }`}
           role="tablist"
         >
           {tabs.map((tab) => (
@@ -204,6 +226,7 @@ export default function PieceStructureInspector({
                 onSelectMeter={(id) => {
                   onSelectElement?.({ type: "meter", id });
                 }}
+                onCommand={onCommand}
               />
             )}
             {activeTab === "tempo" && (
@@ -217,6 +240,7 @@ export default function PieceStructureInspector({
                 onSelectTempo={(id) => {
                   onSelectElement?.({ type: "tempo", id });
                 }}
+                onCommand={onCommand}
               />
             )}
             {activeTab === "repeats" && (
@@ -240,6 +264,7 @@ export default function PieceStructureInspector({
                 onSelectRepeat={(id) => {
                   onSelectElement?.({ type: "repeat", id });
                 }}
+                onCommand={onCommand}
               />
             )}
           </ScrollArea>
@@ -252,6 +277,7 @@ export default function PieceStructureInspector({
         pieceId={pieceId}
         structureVersion={structure.version}
         totalBars={structure.totalBars}
+        onCommand={onCommand}
       />
     </Card>
   );

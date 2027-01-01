@@ -1,4 +1,11 @@
-import { MoreHorizontal, Music2Icon, PlusIcon, ShieldIcon } from "lucide-react";
+import {
+  FlaskConicalIcon,
+  MoreHorizontal,
+  Music2Icon,
+  PlusIcon,
+  ShieldIcon,
+} from "lucide-react";
+import { Badge } from "@/shadcn/components/ui/badge.tsx";
 
 import {
   Sidebar,
@@ -176,6 +183,28 @@ export function AppSidebar({ ...props }: ComponentProps<typeof Sidebar>) {
                 </SidebarMenuButton>
               </SidebarMenuItem>
             ) : null}
+          </SidebarMenu>
+        </SidebarGroup>
+        <SidebarGroup>
+          <SidebarGroupLabel>{t("navigation.playground")}</SidebarGroupLabel>
+          <SidebarMenu className="gap-2">
+            <SidebarMenuItem>
+              <SidebarMenuButton asChild>
+                <NavLink
+                  to="/playground/builder"
+                  className="flex items-center gap-2 font-medium"
+                >
+                  <FlaskConicalIcon className="size-4" />
+                  <span>{t("navigation.noteBuilder")}</span>
+                  <Badge
+                    variant="secondary"
+                    className="ml-auto px-1.5 py-0 text-[10px]"
+                  >
+                    {t("navigation.beta")}
+                  </Badge>
+                </NavLink>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
           </SidebarMenu>
         </SidebarGroup>
         {isAdmin ? (

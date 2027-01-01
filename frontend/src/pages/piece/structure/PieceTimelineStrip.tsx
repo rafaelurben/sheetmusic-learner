@@ -32,6 +32,7 @@ import {
 } from "@/service/meterUtils.ts";
 import { parseNullableNumberFromInput } from "@/service/utils.ts";
 import { stompPublishingService } from "@/service/stompPublishingService.ts";
+import type { PieceStructureCommandRequestDto } from "@/interfaces/async/request/piece/PieceStructureCommandRequestDto.ts";
 import {
   GaugeIcon,
   MusicIcon,
@@ -53,6 +54,7 @@ interface PieceTimelineStripProps {
   onBarClick?: (bar: number) => void;
   onSectionClick?: (sectionPosition: number) => void;
   onSelectElement?: (selection: TimelineSelection) => void;
+  onCommand?: (command: PieceStructureCommandRequestDto) => void;
 }
 
 const BAR_WIDTH_PX = 28;
@@ -79,8 +81,16 @@ export default function PieceTimelineStrip({
   onBarClick,
   onSectionClick,
   onSelectElement,
+  onCommand,
 }: Readonly<PieceTimelineStripProps>) {
   const { t } = useTranslation("piece");
+  const dispatchCommand = (command: PieceStructureCommandRequestDto) => {
+    if (onCommand) {
+      onCommand(command);
+    } else {
+      stompPublishingService.pieceStructureCommand(pieceId, command);
+    }
+  };
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [dragStartBar, setDragStartBar] = useState<number | null>(null);
   const [dragEndBar, setDragEndBar] = useState<number | null>(null);
@@ -329,7 +339,7 @@ export default function PieceTimelineStrip({
 
   const handleQuickRepeat = () => {
     if (!selectionRange) return;
-    stompPublishingService.pieceStructureCommand(pieceId, {
+    dispatchCommand({
       expectedVersion: structure.version,
       commandType: "UPSERT_REPEAT_RULE",
       startBar: selectionRange.start,
@@ -348,7 +358,7 @@ export default function PieceTimelineStrip({
       structure.meterChanges,
       structure.tempoEvents,
     );
-    stompPublishingService.pieceStructureCommand(pieceId, {
+    dispatchCommand({
       expectedVersion: structure.version,
       commandType: "UPSERT_TEMPO_EVENT",
       type: "RAMP",
@@ -400,7 +410,7 @@ export default function PieceTimelineStrip({
       selectionRange.start,
       structure.meterChanges,
     );
-    stompPublishingService.pieceStructureCommand(pieceId, {
+    dispatchCommand({
       expectedVersion: structure.version,
       commandType: "UPSERT_TEMPO_EVENT",
       type: "SET",
@@ -439,7 +449,7 @@ export default function PieceTimelineStrip({
       toast.error(t("timeline.invalidMeter"));
       return;
     }
-    stompPublishingService.pieceStructureCommand(pieceId, {
+    dispatchCommand({
       expectedVersion: structure.version,
       commandType: "UPSERT_METER_CHANGE",
       startBar: selectionRange.start,

@@ -19,6 +19,7 @@ import BpmDisplay from "@/components/BpmDisplay.tsx";
 import NoteValueIcon from "@/components/NoteValueIcon.tsx";
 import { parseNullableNumberFromInput } from "@/service/utils.ts";
 import { stompPublishingService } from "@/service/stompPublishingService.ts";
+import type { PieceStructureCommandRequestDto } from "@/interfaces/async/request/piece/PieceStructureCommandRequestDto.ts";
 import {
   createRampPreviewPlaylist,
   getMeterAtBar,
@@ -47,6 +48,7 @@ interface PieceTempoTabProps {
   canEdit: boolean;
   selectedTempoId?: string | null;
   onSelectTempo?: (id: string) => void;
+  onCommand?: (command: PieceStructureCommandRequestDto) => void;
 }
 
 export default function PieceTempoTab({
@@ -55,8 +57,16 @@ export default function PieceTempoTab({
   canEdit,
   selectedTempoId = null,
   onSelectTempo,
+  onCommand,
 }: Readonly<PieceTempoTabProps>) {
   const { t } = useTranslation("piece");
+  const dispatchCommand = (command: PieceStructureCommandRequestDto) => {
+    if (onCommand) {
+      onCommand(command);
+    } else {
+      stompPublishingService.pieceStructureCommand(pieceId, command);
+    }
+  };
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const [eventType, setEventType] = useState<TempoEventType>("SET");
@@ -192,7 +202,7 @@ export default function PieceTempoTab({
         meter.denominator,
         meter.bpmDisplayUnit,
       );
-      stompPublishingService.pieceStructureCommand(pieceId, {
+      dispatchCommand({
         expectedVersion: structure.version,
         commandType: "UPSERT_TEMPO_EVENT",
         ...(editingId ? { id: editingId } : {}),
@@ -222,7 +232,7 @@ export default function PieceTempoTab({
         endMeter.denominator,
         endMeter.bpmDisplayUnit,
       );
-      stompPublishingService.pieceStructureCommand(pieceId, {
+      dispatchCommand({
         expectedVersion: structure.version,
         commandType: "UPSERT_TEMPO_EVENT",
         ...(editingId ? { id: editingId } : {}),
@@ -572,14 +582,11 @@ export default function PieceTempoTab({
                           bar: event.startBar,
                         })}
                         onClick={() => {
-                          stompPublishingService.pieceStructureCommand(
-                            pieceId,
-                            {
-                              expectedVersion: structure.version,
-                              commandType: "REMOVE_TEMPO_EVENT",
-                              id: event.id,
-                            },
-                          );
+                          dispatchCommand({
+                            expectedVersion: structure.version,
+                            commandType: "REMOVE_TEMPO_EVENT",
+                            id: event.id,
+                          });
                         }}
                       >
                         <Trash2Icon className="size-3.5" />
