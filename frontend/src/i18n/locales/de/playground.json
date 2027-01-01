@@ -31,9 +31,9 @@
       "schlepp": "Schlepp",
       "double": "Doublé",
       "uncountedRuf": "Auftakt-Ruf",
-      "countedRuf": "Gezählter Ruf",
-      "countedRufHint": "Verbindet diese Note mit Tremolo und Bindebogen zur nächsten gezählten Note",
-      "countedRufNeedsNextNote": "Benötigt direkt danach (oder am Anfang des nächsten Taktes) eine gezählte Note",
+      "countedRuf": "Gebundener Ruf",
+      "countedRufHint": "Fügt nach diesem Einschlag eine Tremolo-Vorschlagsnote mit Bindebogen zum nächsten Abschlag ein",
+      "countedRufNeedsNextNote": "Benötigt direkt danach (oder am Anfang des nächsten Taktes) eine gezählte Note als Abschlag",
       "rufCountAria": "Anzahl Streiche im Ruf (ungerade Zahl)",
       "rufStartHandHint": "Start-Hand des Auftakt-Rufs wechseln"
     },

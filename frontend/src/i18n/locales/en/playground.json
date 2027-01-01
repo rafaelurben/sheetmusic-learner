@@ -31,8 +31,8 @@
       "schlepp": "Schlepp",
       "double": "Doublé",
       "uncountedRuf": "Upbeat Ruf",
-      "countedRuf": "Counted Ruf",
-      "countedRufHint": "Connects this note with a tremolo and Bindebogen to the next counted note",
+      "countedRuf": "Tied Ruf",
+      "countedRufHint": "Adds a tremolo ghost note after this Einschlag with a Bindebogen to the next counted note",
       "countedRufNeedsNextNote": "Place a counted note immediately after this note (or at the start of the next bar)",
       "rufCountAria": "Ruf stroke count (odd number)",
       "rufStartHandHint": "Toggle starting hand of the upbeat Ruf"

@@ -69,6 +69,7 @@ const DURATION_LABELS: Record<BaseDuration, string> = {
   32: "1/32",
 };
 
+const AUFTAKT_RUF_PRESETS = [5, 9, 13] as const;
 const RUF_PRESETS = [5, 7, 9, 11, 15] as const;
 
 function DurationGlyph({
@@ -459,11 +460,12 @@ export default function NotePaletteToolbar({
                   if (selectedEvent.event.uncountedRufBefore) {
                     onUpdateSelectedEvent({ uncountedRufBefore: null });
                   } else {
-                    const startHand: Hand =
-                      selectedEvent.event.hand === "right" ? "left" : "right";
+                    const landingHand: Hand =
+                      selectedEvent.event.hand ?? "right";
+                    // For 5er-Auftakt-Ruf ((5-1) % 4 === 0), tremolo starts on the same hand as Abschlag
                     onUpdateSelectedEvent({
                       uncountedRufBefore: {
-                        startHand,
+                        startHand: landingHand,
                         strokeCount: 5,
                         tremoloSlashes: 2,
                       },
@@ -477,7 +479,7 @@ export default function NotePaletteToolbar({
               {selectedEvent.event.uncountedRufBefore && (
                 <>
                   <div className="flex items-center gap-0.5">
-                    {RUF_PRESETS.map((n) => (
+                    {AUFTAKT_RUF_PRESETS.map((n) => (
                       <Button
                         key={n}
                         type="button"

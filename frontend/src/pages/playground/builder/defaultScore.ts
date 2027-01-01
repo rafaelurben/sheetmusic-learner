@@ -107,13 +107,13 @@ export function createDefaultPlaygroundState(): PlaygroundScoreState {
             id: "ex-2-3",
             type: "note",
             duration: 8,
-            hand: "right",
+            hand: "left",
           },
           {
             id: "ex-2-4",
             type: "note",
             duration: 8,
-            hand: "left",
+            hand: "right",
             countedRufToNext: {
               strokeCount: 7,
               tremoloSlashes: 2,
@@ -136,7 +136,7 @@ export function createDefaultPlaygroundState(): PlaygroundScoreState {
             duration: 8,
             hand: "left",
             uncountedRufBefore: {
-              startHand: "right",
+              startHand: "left",
               strokeCount: 5,
               tremoloSlashes: 2,
             },

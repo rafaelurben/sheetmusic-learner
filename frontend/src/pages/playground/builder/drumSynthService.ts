@@ -164,21 +164,33 @@ export function compileDrumPlayback(
       const sixteenthMs = wholeNoteMs / 16;
       const thirtySecondMs = wholeNoteMs / 32;
 
-      // 1. Uncounted-start Ruf (N - 1 strokes spaced as 32nd notes before the landing note:
-      // e.g. 5er-Ruf = 4 x 32nd = 1/8 before hit; 9er-Ruf = 8 x 32nd = 1/4 before hit)
+      // 1. Auftakt-Ruf (double-hit start: Schlepp + N - 1 strokes spaced as 32nds before Abschlag)
+      // e.g. right-handed 5er-Auftakt-Ruf = Schlepp(L) + RR + LL + R(Abschlag) = 6 physical hits
       if (item.event.uncountedRufBefore) {
         const { strokeCount, startHand } = item.event.uncountedRufBefore;
         const preStrokes = Math.max(2, strokeCount - 1);
         const totalPreMs = preStrokes * thirtySecondMs;
+        const firstTremoloMs = startMs - totalPreMs;
+
+        // Schlepp before the first double-hit of the Auftakt-Ruf
+        const schleppMs = firstTremoloMs - 28;
+        if (schleppMs >= 0) {
+          hits.push({
+            offsetMs: schleppMs,
+            hand: oppositeHand(startHand),
+            gain: 0.34,
+            isGrace: true,
+          });
+        }
 
         for (let i = 0; i < preStrokes; i++) {
-          const t = startMs - totalPreMs + i * thirtySecondMs;
+          const t = firstTremoloMs + i * thirtySecondMs;
           if (t >= 0) {
             hits.push({
               offsetMs: t,
               hand: diddleHandAt(startHand, i),
-              gain: 0.42 + (0.2 * i) / Math.max(1, preStrokes - 1),
-              isGrace: true,
+              gain: 0.48 + (0.2 * i) / Math.max(1, preStrokes - 1),
+              isGrace: i > 0,
             });
           }
         }
@@ -211,26 +223,29 @@ export function compileDrumPlayback(
         });
       }
 
-      // 3. Main note or Counted-start Ruf
+      // 3. Main note (Einschlag) + optional Gebundener Ruf (ghost tremolo after Einschlag)
+      // e.g. right-handed gebundener 5er-Ruf: Einschlag(L) + RR + LL + Abschlag(R) = 6 hits
+      // e.g. right-handed gebundener 7er-Ruf: Einschlag(R) + LL + RR + LL + Abschlag(R) = 8 hits
+      hits.push({
+        offsetMs: startMs,
+        hand,
+        gain: 0.9,
+      });
+
       if (item.event.countedRufToNext) {
         const { strokeCount } = item.event.countedRufToNext;
-        const rollStrokes = Math.max(2, strokeCount - 1);
+        const tremoloStrokes = Math.max(2, strokeCount - 1);
+        const tremoloStartHand = oppositeHand(hand);
         const spanMs = Math.max(20, endMs - startMs);
-        const stepMs = spanMs / rollStrokes;
-        for (let i = 0; i < rollStrokes; i++) {
+        const stepMs = spanMs / (tremoloStrokes + 1);
+        for (let i = 0; i < tremoloStrokes; i++) {
           hits.push({
-            offsetMs: startMs + i * stepMs,
-            hand: diddleHandAt(hand, i),
-            gain: i === 0 ? 0.65 : 0.46 + (0.18 * i) / rollStrokes,
-            isGrace: i > 0,
+            offsetMs: startMs + (i + 1) * stepMs,
+            hand: diddleHandAt(tremoloStartHand, i),
+            gain: 0.46 + (0.2 * i) / Math.max(1, tremoloStrokes - 1),
+            isGrace: true,
           });
         }
-      } else {
-        hits.push({
-          offsetMs: startMs,
-          hand,
-          gain: 0.9,
-        });
       }
     }
   }

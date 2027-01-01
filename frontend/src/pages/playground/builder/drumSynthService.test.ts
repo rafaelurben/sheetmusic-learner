@@ -50,7 +50,7 @@ function makeStructure(bpm = 120): PieceStructureDto {
   };
 }
 
-describe("compileDrumPlayback ornaments & Auftakt-Rufe", () => {
+describe("compileDrumPlayback ornaments & Rufe", () => {
   it("plays a right Doublé as a right hit ~1/16 before + left Schlepp + right main hit", () => {
     // At 120 BPM in 2/4: quarter = 500ms, whole = 2000ms, 16th = 125ms
     const bars: ScoreBar[] = [
@@ -71,18 +71,15 @@ describe("compileDrumPlayback ornaments & Auftakt-Rufe", () => {
 
     const { drum } = compileDrumPlayback(makeStructure(120), bars);
     expect(drum.hits).toHaveLength(3);
-    // 1. Early same-hand (right) hit at 500 - 125 = 375ms
     expect(drum.hits[0].hand).toBe("right");
     expect(drum.hits[0].offsetMs).toBeCloseTo(375, 1);
-    // 2. Schlepp (left) hit at 500 - 28 = 472ms
     expect(drum.hits[1].hand).toBe("left");
     expect(drum.hits[1].offsetMs).toBeCloseTo(472, 1);
-    // 3. Main (right) hit at 500ms
     expect(drum.hits[2].hand).toBe("right");
     expect(drum.hits[2].offsetMs).toBeCloseTo(500, 1);
   });
 
-  it("spaces a 5er-Auftakt-Ruf as 4 x 32nd notes starting an 8th before the landing note", () => {
+  it("plays a right-handed Auftakt 5er-Ruf as 6 hits: Schlepp(L) + RR + LL + Abschlag(R)", () => {
     // At 120 BPM in 2/4: quarter = 500ms, 8th = 250ms, 32nd = 62.5ms
     const bars: ScoreBar[] = [
       {
@@ -93,7 +90,7 @@ describe("compileDrumPlayback ornaments & Auftakt-Rufe", () => {
             id: "n1",
             type: "note",
             duration: 4,
-            hand: "left",
+            hand: "right",
             uncountedRufBefore: {
               startHand: "right",
               strokeCount: 5,
@@ -105,38 +102,97 @@ describe("compileDrumPlayback ornaments & Auftakt-Rufe", () => {
     ];
 
     const { drum } = compileDrumPlayback(makeStructure(120), bars);
-    // 4 upbeat strokes + 1 landing stroke = 5
-    expect(drum.hits).toHaveLength(5);
+    expect(drum.hits).toHaveLength(6);
+    expect(drum.hits.map((h) => h.hand)).toEqual([
+      "left", // Schlepp
+      "right",
+      "right",
+      "left",
+      "left",
+      "right", // Abschlag
+    ]);
     expect(drum.hits.map((h) => h.offsetMs)).toEqual([
-      250, 312.5, 375, 437.5, 500,
+      222, 250, 312.5, 375, 437.5, 500,
     ]);
   });
 
-  it("spaces a 9er-Auftakt-Ruf as 8 x 32nd notes starting a quarter before the landing note", () => {
-    // At 120 BPM in 2/4: quarter = 500ms, 32nd = 62.5ms
+  it("plays a right-handed gebundener 5er-Ruf as 6 hits: Einschlag(L) + RR + LL + Abschlag(R)", () => {
     const bars: ScoreBar[] = [
       {
         barNumber: 1,
         events: [
-          { id: "r1", type: "rest", duration: 4 },
           {
             id: "n1",
             type: "note",
             duration: 4,
             hand: "left",
-            uncountedRufBefore: {
-              startHand: "right",
-              strokeCount: 9,
-              tremoloSlashes: 3,
+            countedRufToNext: {
+              strokeCount: 5,
+              tremoloSlashes: 2,
             },
+          },
+          {
+            id: "n2",
+            type: "note",
+            duration: 4,
+            hand: "right",
           },
         ],
       },
     ];
 
     const { drum } = compileDrumPlayback(makeStructure(120), bars);
-    expect(drum.hits).toHaveLength(9);
-    expect(drum.hits[0].offsetMs).toBeCloseTo(0, 1); // 500 - 500 (quarter note before)
-    expect(drum.hits[8].offsetMs).toBeCloseTo(500, 1);
+    expect(drum.hits).toHaveLength(6);
+    expect(drum.hits.map((h) => h.hand)).toEqual([
+      "left", // Einschlag
+      "right",
+      "right",
+      "left",
+      "left",
+      "right", // Abschlag
+    ]);
+    expect(drum.hits[0].offsetMs).toBeCloseTo(0, 1);
+    expect(drum.hits[5].offsetMs).toBeCloseTo(500, 1);
+  });
+
+  it("plays a right-handed gebundener 7er-Ruf as 8 hits: Einschlag(R) + LL + RR + LL + Abschlag(R)", () => {
+    const bars: ScoreBar[] = [
+      {
+        barNumber: 1,
+        events: [
+          {
+            id: "n1",
+            type: "note",
+            duration: 4,
+            hand: "right",
+            countedRufToNext: {
+              strokeCount: 7,
+              tremoloSlashes: 2,
+            },
+          },
+          {
+            id: "n2",
+            type: "note",
+            duration: 4,
+            hand: "right",
+          },
+        ],
+      },
+    ];
+
+    const { drum } = compileDrumPlayback(makeStructure(120), bars);
+    expect(drum.hits).toHaveLength(8);
+    expect(drum.hits.map((h) => h.hand)).toEqual([
+      "right", // Einschlag
+      "left",
+      "left",
+      "right",
+      "right",
+      "left",
+      "left",
+      "right", // Abschlag
+    ]);
+    expect(drum.hits[0].offsetMs).toBeCloseTo(0, 1);
+    expect(drum.hits[7].offsetMs).toBeCloseTo(500, 1);
   });
 });

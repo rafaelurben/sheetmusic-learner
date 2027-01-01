@@ -220,6 +220,72 @@ function renderTremoloSlashes(
   );
 }
 
+function renderRufGhostNote(
+  gx: number,
+  startHand: Hand,
+  strokeCount: number,
+  color: string,
+  withSchlepp: boolean,
+) {
+  const gy = startHand === "right" ? STAFF_Y - 3.8 : STAFF_Y + 3.8;
+  const gStemX = gx - 3.1;
+  const gStemBottom = STAFF_Y + 23;
+  const isEighthLike = strokeCount <= 7;
+  const isHalfLike = strokeCount >= 15;
+  const isGraceDotted = strokeCount === 7 || strokeCount === 13;
+  const slashes: 2 | 3 = isEighthLike ? 2 : 3;
+  const schleppY1 = gy - 2.6;
+  const schleppY2 = schleppY1 - 9;
+
+  return (
+    <g>
+      <circle
+        cx={gx}
+        cy={gy}
+        r={3.2}
+        fill={isHalfLike ? "var(--color-card)" : color}
+        stroke={color}
+        strokeWidth={isHalfLike ? 1.5 : 0.4}
+      />
+      {withSchlepp && (
+        <line
+          x1={gx}
+          y1={schleppY1}
+          x2={gx}
+          y2={schleppY2}
+          stroke={color}
+          strokeWidth={1.3}
+          strokeLinecap="round"
+        />
+      )}
+      {isGraceDotted && <circle cx={gx + 5.6} cy={gy} r={1.4} fill={color} />}
+      <line
+        x1={gStemX}
+        y1={gy}
+        x2={gStemX}
+        y2={gStemBottom}
+        stroke={color}
+        strokeWidth={1.3}
+      />
+      {isEighthLike && (
+        <path
+          d={`M ${gStemX} ${gStemBottom} C ${gStemX + 4} ${gStemBottom - 1.5}, ${gStemX + 6.5} ${gStemBottom - 5}, ${gStemX + 5} ${gStemBottom - 8}`}
+          stroke={color}
+          strokeWidth={1.4}
+          fill="none"
+        />
+      )}
+      {renderTremoloSlashes(
+        gStemX,
+        gy + (gStemBottom - gy) * 0.52,
+        slashes,
+        color,
+        true,
+      )}
+    </g>
+  );
+}
+
 function renderBindebogen(
   x1: number,
   x2: number,
@@ -835,63 +901,17 @@ export default function ZuendstoffScoreCanvas({
                           />
                         )}
 
-                        {/* Uncounted-start Ruf before this note */}
+                        {/* Uncounted-start Ruf (Auftakt-Ruf: double-hit start with Schlepp) */}
                         {event.uncountedRufBefore &&
                           (() => {
                             const ruf = event.uncountedRufBefore;
                             const gx = ex - 22;
-                            const gy =
-                              ruf.startHand === "right"
-                                ? STAFF_Y - 3.8
-                                : STAFF_Y + 3.8;
-                            const gStemX = gx - 3.1;
-                            const gStemBottom = STAFF_Y + 23;
-                            const isEighthLike = ruf.strokeCount <= 7;
-                            const isHalfLike = ruf.strokeCount >= 15;
-                            const isGraceDotted =
-                              ruf.strokeCount === 7 || ruf.strokeCount === 13;
-                            const slashes: 2 | 3 = isEighthLike ? 2 : 3;
                             return (
                               <g>
-                                <circle
-                                  cx={gx}
-                                  cy={gy}
-                                  r={3.2}
-                                  fill={
-                                    isHalfLike ? "var(--color-card)" : color
-                                  }
-                                  stroke={color}
-                                  strokeWidth={isHalfLike ? 1.5 : 0.4}
-                                />
-                                {isGraceDotted && (
-                                  <circle
-                                    cx={gx + 5.6}
-                                    cy={gy}
-                                    r={1.4}
-                                    fill={color}
-                                  />
-                                )}
-                                <line
-                                  x1={gStemX}
-                                  y1={gy}
-                                  x2={gStemX}
-                                  y2={gStemBottom}
-                                  stroke={color}
-                                  strokeWidth={1.3}
-                                />
-                                {/* Grace note flag (only for 8th / dotted 8th Rufe like 5er, 7er) */}
-                                {isEighthLike && (
-                                  <path
-                                    d={`M ${gStemX} ${gStemBottom} C ${gStemX + 4} ${gStemBottom - 1.5}, ${gStemX + 6.5} ${gStemBottom - 5}, ${gStemX + 5} ${gStemBottom - 8}`}
-                                    stroke={color}
-                                    strokeWidth={1.4}
-                                    fill="none"
-                                  />
-                                )}
-                                {renderTremoloSlashes(
-                                  gStemX,
-                                  gy + (gStemBottom - gy) * 0.52,
-                                  slashes,
+                                {renderRufGhostNote(
+                                  gx,
+                                  ruf.startHand,
+                                  ruf.strokeCount,
                                   color,
                                   true,
                                 )}
@@ -929,57 +949,63 @@ export default function ZuendstoffScoreCanvas({
                             color,
                           )}
 
-                        {/* Tremolo slashes for counted-start Ruf */}
+                        {/* Gebundener Ruf (single-hit Einschlag + ghost note with tremolo + Bindebogen from ghost note to Abschlag) */}
                         {countedRuf &&
-                          renderTremoloSlashes(
-                            stemX,
-                            hasStem ? STAFF_Y + 20 : STAFF_Y + 18,
-                            countedRuf.tremoloSlashes,
-                            color,
-                          )}
-
-                        {/* Counted-start Ruf Bindebogen (same-row or line-wrap split) */}
-                        {countedRuf &&
-                          nextCoord?.rowIndex === row.rowIndex &&
-                          renderBindebogen(
-                            ex,
-                            nextCoord.x,
-                            countedRuf.strokeCount,
-                            color,
-                            `counted-ruf-${event.id}`,
-                          )}
-                        {countedRuf &&
-                          nextCoord &&
-                          nextCoord.rowIndex !== row.rowIndex && (
-                            <g className="pointer-events-none">
-                              <path
-                                d={`M ${ex} ${STAFF_Y - 22} Q ${(ex + x + width) / 2} ${STAFF_Y - 38}, ${x + width} ${STAFF_Y - 28}`}
-                                stroke={color}
-                                strokeWidth={1.5}
-                                fill="none"
-                              />
-                              <text
-                                x={(ex + x + width) / 2}
-                                y={STAFF_Y - 23}
-                                textAnchor="middle"
-                                fontSize={10.5}
-                                fontWeight={600}
-                                fill={color}
-                              >
-                                {countedRuf.strokeCount}
-                              </text>
-                            </g>
-                          )}
-                        {countedRuf && !nextCoord && (
-                          <text
-                            x={ex + 10}
-                            y={STAFF_Y - 24}
-                            fontSize={10}
-                            className="fill-destructive font-semibold"
-                          >
-                            {countedRuf.strokeCount}?
-                          </text>
-                        )}
+                          (() => {
+                            const ghostX = ex + 18;
+                            const ghostHand: Hand =
+                              hand === "right" ? "left" : "right";
+                            return (
+                              <g>
+                                {renderRufGhostNote(
+                                  ghostX,
+                                  ghostHand,
+                                  countedRuf.strokeCount,
+                                  color,
+                                  false,
+                                )}
+                                {nextCoord?.rowIndex === row.rowIndex &&
+                                  renderBindebogen(
+                                    ghostX,
+                                    nextCoord.x,
+                                    countedRuf.strokeCount,
+                                    color,
+                                    `counted-ruf-${event.id}`,
+                                  )}
+                                {nextCoord &&
+                                  nextCoord.rowIndex !== row.rowIndex && (
+                                    <g className="pointer-events-none">
+                                      <path
+                                        d={`M ${ghostX} ${STAFF_Y - 22} Q ${(ghostX + x + width) / 2} ${STAFF_Y - 38}, ${x + width} ${STAFF_Y - 28}`}
+                                        stroke={color}
+                                        strokeWidth={1.5}
+                                        fill="none"
+                                      />
+                                      <text
+                                        x={(ghostX + x + width) / 2}
+                                        y={STAFF_Y - 23}
+                                        textAnchor="middle"
+                                        fontSize={10.5}
+                                        fontWeight={600}
+                                        fill={color}
+                                      >
+                                        {countedRuf.strokeCount}
+                                      </text>
+                                    </g>
+                                  )}
+                                {!nextCoord && (
+                                  <text
+                                    x={ghostX + 8}
+                                    y={STAFF_Y - 24}
+                                    fontSize={10}
+                                    className="fill-destructive font-semibold"
+                                  >
+                                    {countedRuf.strokeCount}?
+                                  </text>
+                                )}
+                              </g>
+                            );
+                          })()}
 
                         {/* Notehead */}
                         <ellipse
