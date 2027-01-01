@@ -330,4 +330,41 @@ describe("scoreUtils", () => {
       true,
     );
   });
+
+  it("bridges interior rests inside a beamed Notenpaket with secondary-beam stubs", () => {
+    // 8th note + 16th rest + 16th note in beat 1 of 2/4
+    const bar = {
+      barNumber: 1,
+      events: [
+        {
+          id: "n1",
+          type: "note" as const,
+          duration: 8 as const,
+          hand: "right" as const,
+        },
+        { id: "r1", type: "rest" as const, duration: 16 as const },
+        {
+          id: "n2",
+          type: "note" as const,
+          duration: 16 as const,
+          hand: "left" as const,
+        },
+        { id: "r2", type: "rest" as const, duration: 4 as const },
+      ],
+    };
+    const positioned = getPositionedEvents(bar);
+    const groups = computeBeamingGroups(positioned, 2, 4);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].eventIndices).toEqual([0, 2]);
+    expect(groups[0].segments).toContainEqual({
+      fromIndex: 0,
+      toIndex: 2,
+      beamLevel: 1,
+    });
+    expect(groups[0].stubs).toContainEqual({
+      eventIndex: 2,
+      direction: "left",
+      beamLevel: 2,
+    });
+  });
 });

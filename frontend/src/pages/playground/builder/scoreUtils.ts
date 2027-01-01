@@ -855,7 +855,9 @@ function getPackageIndex(offset: Fraction, packageSize: Fraction): number {
 
 /**
  * Computes automatic Zündstoff beaming groups (Notenpakete) for a bar,
- * including Klakom Anhang Abb. 4 (separating 32nd/64th subdivisions with a single 8th beam).
+ * including:
+ * - Beamable rests (1/8..1/64) bridged inside a Notenpaket for readability (primary 8th beam spans across interior rests)
+ * - Klakom Anhang Abb. 4 (separating 32nd/64th subdivisions with a single 8th beam)
  */
 export function computeBeamingGroups(
   positioned: PositionedEvent[],
@@ -868,16 +870,26 @@ export function computeBeamingGroups(
   let currentPkg = -1;
 
   const flush = () => {
-    if (current.length >= 2) {
-      groups.push(buildBeamingGroup(current));
+    // Trim leading/trailing rests since rests have no stems to anchor outer beam ends
+    let start = 0;
+    let end = current.length - 1;
+    while (start <= end && current[start].event.type === "rest") {
+      start++;
+    }
+    while (end >= start && current[end].event.type === "rest") {
+      end--;
+    }
+    const trimmed = current.slice(start, end + 1);
+    const noteCount = trimmed.filter((it) => it.event.type === "note").length;
+    if (noteCount >= 2) {
+      groups.push(buildBeamingGroup(trimmed));
     }
     current = [];
     currentPkg = -1;
   };
 
   for (const item of positioned) {
-    const beams =
-      item.event.type === "note" ? getBeamCount(item.event.duration) : 0;
+    const beams = getBeamCount(item.event.duration);
     if (beams === 0) {
       flush();
       continue;
@@ -933,14 +945,19 @@ export function tupletNeedsBrackets(
 }
 
 function buildBeamingGroup(items: PositionedEvent[]): BeamingGroup {
-  const eventIndices = items.map((it) => it.index);
-  const beamCounts = items.map((it) => getBeamCount(it.event.duration));
+  const noteIndices = items
+    .filter((it) => it.event.type === "note")
+    .map((it) => it.index);
+  const beamCounts = items.map((it) =>
+    it.event.type === "note" ? getBeamCount(it.event.duration) : 0,
+  );
   const segments: BeamSegment[] = [];
   const stubs: BeamStub[] = [];
 
+  // Primary 8th beam spans continuously from first note to last note (bridging interior rests)
   segments.push({
-    fromIndex: eventIndices[0],
-    toIndex: eventIndices[eventIndices.length - 1],
+    fromIndex: noteIndices[0],
+    toIndex: noteIndices[noteIndices.length - 1],
     beamLevel: 1,
   });
 
@@ -983,7 +1000,7 @@ function buildBeamingGroup(items: PositionedEvent[]): BeamingGroup {
     }
   }
 
-  return { eventIndices, segments, stubs };
+  return { eventIndices: noteIndices, segments, stubs };
 }
 
 function finalizeLevelRun(
