@@ -7,9 +7,11 @@ import { barDurationFraction, eqFrac, frac } from "./fraction.ts";
 import {
   computeBeamingGroups,
   createEmptyBar,
+  decomposeRufTremoloGlyphs,
   deleteEventInBar,
   findNextCountedNote,
   getBarTotalDuration,
+  getGebundenerRufMode,
   getPositionedEvents,
   placeEventInBar,
 } from "./scoreUtils.ts";
@@ -171,5 +173,38 @@ describe("scoreUtils", () => {
         barDurationFraction(6, 8),
       ),
     ).toBe(true);
+  });
+
+  it("classifies gebundene Rufe into single-einschlag vs double-einschlag", () => {
+    // (n - 1) % 4 === 0: opposite -> single, same -> double
+    expect(getGebundenerRufMode(5, "left", "right")).toBe("single-einschlag");
+    expect(getGebundenerRufMode(5, "right", "left")).toBe("single-einschlag");
+    expect(getGebundenerRufMode(5, "right", "right")).toBe("double-einschlag");
+    expect(getGebundenerRufMode(9, "left", "left")).toBe("double-einschlag");
+
+    // (n - 1) % 4 === 2: same -> single, opposite -> double
+    expect(getGebundenerRufMode(7, "right", "right")).toBe("single-einschlag");
+    expect(getGebundenerRufMode(11, "left", "left")).toBe("single-einschlag");
+    expect(getGebundenerRufMode(7, "right", "left")).toBe("double-einschlag");
+    expect(getGebundenerRufMode(7, "left", "right")).toBe("double-einschlag");
+  });
+
+  it("decomposes tremolo ghost notes to exact stroke counts up to 33er", () => {
+    // 11er-Ruf (10 strokes): 16th w/ 1 slash (2) + quarter w/ 3 slashes on opposite hand (8)
+    expect(decomposeRufTremoloGlyphs(11, "left")).toEqual([
+      { strokes: 2, duration: 16, dotted: false, slashes: 1, hand: "left" },
+      { strokes: 8, duration: 4, dotted: false, slashes: 3, hand: "right" },
+    ]);
+
+    // 23er-Ruf (22 strokes): dotted 8th w/ 2 slashes (6) + half w/ 3 slashes on opposite hand (16)
+    expect(decomposeRufTremoloGlyphs(23, "left")).toEqual([
+      { strokes: 6, duration: 8, dotted: true, slashes: 2, hand: "left" },
+      { strokes: 16, duration: 2, dotted: false, slashes: 3, hand: "right" },
+    ]);
+
+    // 33er-Ruf (32 strokes): whole note w/ 3 slashes
+    expect(decomposeRufTremoloGlyphs(33, "right")).toEqual([
+      { strokes: 32, duration: 1, dotted: false, slashes: 3, hand: "right" },
+    ]);
   });
 });

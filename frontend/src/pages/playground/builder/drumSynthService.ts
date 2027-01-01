@@ -9,7 +9,11 @@ import {
 } from "@/service/metronomeUtils.ts";
 import { metronomeService } from "@/service/metronomeService.ts";
 import { fracToNumber } from "./fraction.ts";
-import { getPositionedEvents } from "./scoreUtils.ts";
+import {
+  findNextCountedNote,
+  getGebundenerRufMode,
+  getPositionedEvents,
+} from "./scoreUtils.ts";
 import type { Hand, ScoreBar } from "./types.ts";
 
 export interface ScheduledDrumHit {
@@ -223,29 +227,53 @@ export function compileDrumPlayback(
         });
       }
 
-      // 3. Main note (Einschlag) + optional Gebundener Ruf (ghost tremolo after Einschlag)
-      // e.g. right-handed gebundener 5er-Ruf: Einschlag(L) + RR + LL + Abschlag(R) = 6 hits
-      // e.g. right-handed gebundener 7er-Ruf: Einschlag(R) + LL + RR + LL + Abschlag(R) = 8 hits
-      hits.push({
-        offsetMs: startMs,
-        hand,
-        gain: 0.9,
-      });
-
+      // 3. Main note (Einschlag) + optional Gebundener Ruf (single-Einschlag vs double-Einschlag)
       if (item.event.countedRufToNext) {
         const { strokeCount } = item.event.countedRufToNext;
+        const nextNote = findNextCountedNote(bars, ub.barNumber, item.index);
+        const endHand: Hand = nextNote?.event.hand ?? hand;
+        const mode = getGebundenerRufMode(strokeCount, hand, endHand);
         const tremoloStrokes = Math.max(2, strokeCount - 1);
-        const tremoloStartHand = oppositeHand(hand);
         const spanMs = Math.max(20, endMs - startMs);
-        const stepMs = spanMs / (tremoloStrokes + 1);
-        for (let i = 0; i < tremoloStrokes; i++) {
+
+        if (mode === "single-einschlag") {
+          // Single Einschlag (not counted) + N - 1 tremolo strokes on opposite hand -> Abschlag
           hits.push({
-            offsetMs: startMs + (i + 1) * stepMs,
-            hand: diddleHandAt(tremoloStartHand, i),
-            gain: 0.46 + (0.2 * i) / Math.max(1, tremoloStrokes - 1),
-            isGrace: true,
+            offsetMs: startMs,
+            hand,
+            gain: 0.9,
           });
+          const tremoloStartHand = oppositeHand(hand);
+          const stepMs = spanMs / (tremoloStrokes + 1);
+          for (let i = 0; i < tremoloStrokes; i++) {
+            hits.push({
+              offsetMs: startMs + (i + 1) * stepMs,
+              hand: diddleHandAt(tremoloStartHand, i),
+              gain: 0.46 + (0.2 * i) / Math.max(1, tremoloStrokes - 1),
+              isGrace: true,
+            });
+          }
+        } else {
+          // Double Einschlag: Einschlag itself is already the start of the N - 1 tremolo strokes
+          const stepMs = spanMs / tremoloStrokes;
+          for (let i = 0; i < tremoloStrokes; i++) {
+            hits.push({
+              offsetMs: startMs + i * stepMs,
+              hand: diddleHandAt(hand, i),
+              gain:
+                i === 0
+                  ? 0.78
+                  : 0.46 + (0.2 * i) / Math.max(1, tremoloStrokes - 1),
+              isGrace: i > 0,
+            });
+          }
         }
+      } else {
+        hits.push({
+          offsetMs: startMs,
+          hand,
+          gain: 0.9,
+        });
       }
     }
   }

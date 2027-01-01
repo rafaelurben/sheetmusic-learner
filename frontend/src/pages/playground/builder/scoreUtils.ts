@@ -646,3 +646,93 @@ export function getMeterChangeAtBarStart(
 ): MeterChangeDto | undefined {
   return meterChanges.find((mc) => mc.startBar === barNumber);
 }
+
+export type GebundenerRufMode = "single-einschlag" | "double-einschlag";
+
+/**
+ * Determines whether a gebundener Ruf starts with a single Einschlag (not part of the tremolo)
+ * or a double Einschlag (already part of the tremolo) based on sticking physics:
+ * - (N - 1) % 4 === 0 (5er, 9er, ...): opposite hands -> single Einschlag; same hand -> double Einschlag
+ * - (N - 1) % 4 === 2 (7er, 11er, ...): same hand -> single Einschlag; opposite hands -> double Einschlag
+ */
+export function getGebundenerRufMode(
+  strokeCount: number,
+  startHand: Hand,
+  endHand: Hand,
+): GebundenerRufMode {
+  const mod4 = (strokeCount - 1) % 4;
+  const sameHand = startHand === endHand;
+  if ((mod4 === 0 && !sameHand) || (mod4 === 2 && sameHand)) {
+    return "single-einschlag";
+  }
+  return "double-einschlag";
+}
+
+export interface RufTremoloGlyph {
+  strokes: number;
+  duration: BaseDuration;
+  dotted: boolean;
+  slashes: 1 | 2 | 3;
+  hand: Hand;
+}
+
+const TREMOLO_GLYPH_UNITS: readonly {
+  strokes: number;
+  duration: BaseDuration;
+  dotted: boolean;
+  slashes: 1 | 2 | 3;
+}[] = [
+  { strokes: 32, duration: 1, dotted: false, slashes: 3 },
+  { strokes: 24, duration: 2, dotted: true, slashes: 3 },
+  { strokes: 16, duration: 2, dotted: false, slashes: 3 },
+  { strokes: 12, duration: 4, dotted: true, slashes: 3 },
+  { strokes: 8, duration: 4, dotted: false, slashes: 3 },
+  { strokes: 6, duration: 8, dotted: true, slashes: 2 },
+  { strokes: 4, duration: 8, dotted: false, slashes: 2 },
+  { strokes: 2, duration: 16, dotted: false, slashes: 1 },
+];
+
+/**
+ * Decomposes the (N - 1) 32nd-note tremolo strokes of an odd N-er Ruf (3 <= N <= 33)
+ * into 1 or 2 standard tremolo ghost note glyphs, ordered smallest-first with alternating
+ * hands whenever a glyph contains an odd number of double-stroke pairs (strokes % 4 === 2).
+ *
+ * Examples:
+ * - 11er-Ruf (10 strokes): 16th with 1 slash (2) + quarter with 3 slashes on opposite hand (8)
+ * - 23er-Ruf (22 strokes): dotted 8th with 2 slashes (6) + half with 3 slashes on opposite hand (16)
+ */
+export function decomposeRufTremoloGlyphs(
+  strokeCount: number,
+  startHand: Hand,
+): RufTremoloGlyph[] {
+  let rem = Math.max(2, strokeCount - 1);
+  if (rem % 2 === 1) {
+    rem -= 1;
+  }
+
+  const picked: (typeof TREMOLO_GLYPH_UNITS)[number][] = [];
+  for (const unit of TREMOLO_GLYPH_UNITS) {
+    while (rem >= unit.strokes) {
+      picked.push(unit);
+      rem -= unit.strokes;
+    }
+  }
+
+  // Order smallest pickup glyph first (e.g. 2 + 8 for 11er, 6 + 16 for 23er)
+  picked.reverse();
+
+  let currentHand: Hand = startHand;
+  return picked.map((unit) => {
+    const glyph: RufTremoloGlyph = {
+      strokes: unit.strokes,
+      duration: unit.duration,
+      dotted: unit.dotted,
+      slashes: unit.slashes,
+      hand: currentHand,
+    };
+    if (unit.strokes % 4 === 2) {
+      currentHand = currentHand === "right" ? "left" : "right";
+    }
+    return glyph;
+  });
+}

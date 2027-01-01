@@ -195,4 +195,62 @@ describe("compileDrumPlayback ornaments & Rufe", () => {
     expect(drum.hits[0].offsetMs).toBeCloseTo(0, 1);
     expect(drum.hits[7].offsetMs).toBeCloseTo(500, 1);
   });
+
+  it("plays double-Einschlag 5er-Ruf (same hand) as 5 hits: RRLLR", () => {
+    const bars: ScoreBar[] = [
+      {
+        barNumber: 1,
+        events: [
+          {
+            id: "n1",
+            type: "note",
+            duration: 4,
+            hand: "right",
+            countedRufToNext: { strokeCount: 5, tremoloSlashes: 2 },
+          },
+          { id: "n2", type: "note", duration: 4, hand: "right" },
+        ],
+      },
+    ];
+
+    const { drum } = compileDrumPlayback(makeStructure(120), bars);
+    expect(drum.hits).toHaveLength(5);
+    expect(drum.hits.map((h) => h.hand)).toEqual([
+      "right",
+      "right",
+      "left",
+      "left",
+      "right",
+    ]);
+  });
+
+  it("plays double-Einschlag 7er-Ruf (opposite hands) as 7 hits: RRLLRRL", () => {
+    const bars: ScoreBar[] = [
+      {
+        barNumber: 1,
+        events: [
+          {
+            id: "n1",
+            type: "note",
+            duration: 4,
+            hand: "right",
+            countedRufToNext: { strokeCount: 7, tremoloSlashes: 2 },
+          },
+          { id: "n2", type: "note", duration: 4, hand: "left" },
+        ],
+      },
+    ];
+
+    const { drum } = compileDrumPlayback(makeStructure(120), bars);
+    expect(drum.hits).toHaveLength(7);
+    expect(drum.hits.map((h) => h.hand)).toEqual([
+      "right",
+      "right",
+      "left",
+      "left",
+      "right",
+      "right",
+      "left",
+    ]);
+  });
 });

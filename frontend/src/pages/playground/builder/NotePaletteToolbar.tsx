@@ -131,8 +131,8 @@ function DurationGlyph({
 }
 
 function normalizeOddRufCount(raw: number): number {
-  const clamped = Math.max(3, Math.min(31, Math.round(raw)));
-  return clamped % 2 === 0 ? clamped + 1 : clamped;
+  const clamped = Math.max(3, Math.min(33, Math.round(raw)));
+  return clamped % 2 === 0 ? Math.min(33, clamped + 1) : clamped;
 }
 
 export default function NotePaletteToolbar({
@@ -403,7 +403,7 @@ export default function NotePaletteToolbar({
                   <Input
                     type="number"
                     min={3}
-                    max={31}
+                    max={33}
                     step={2}
                     aria-label={t("builder.ornaments.rufCountAria")}
                     className="h-7 w-14 px-1.5 text-xs"
@@ -520,7 +520,7 @@ export default function NotePaletteToolbar({
                   <Input
                     type="number"
                     min={3}
-                    max={31}
+                    max={33}
                     step={2}
                     aria-label={t("builder.ornaments.rufCountAria")}
                     className="h-7 w-14 px-1.5 text-xs"

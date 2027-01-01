@@ -16,10 +16,13 @@ import {
 } from "./fraction.ts";
 import {
   computeBeamingGroups,
+  decomposeRufTremoloGlyphs,
   findNextCountedNote,
   getBarGridOffsets,
+  getGebundenerRufMode,
   getMeterChangeAtBarStart,
   getPositionedEvents,
+  type RufTremoloGlyph,
 } from "./scoreUtils.ts";
 import type {
   BaseDuration,
@@ -192,7 +195,7 @@ function renderUnbeamedFlags(
 function renderTremoloSlashes(
   stemX: number,
   centerY: number,
-  count: 2 | 3,
+  count: 1 | 2 | 3,
   color: string,
   small = false,
 ) {
@@ -220,32 +223,31 @@ function renderTremoloSlashes(
   );
 }
 
-function renderRufGhostNote(
+function renderRufGhostGlyph(
   gx: number,
-  startHand: Hand,
-  strokeCount: number,
+  glyph: RufTremoloGlyph,
   color: string,
   withSchlepp: boolean,
+  key: string,
 ) {
-  const gy = startHand === "right" ? STAFF_Y - 3.8 : STAFF_Y + 3.8;
+  const gy = glyph.hand === "right" ? STAFF_Y - 3.8 : STAFF_Y + 3.8;
   const gStemX = gx - 3.1;
   const gStemBottom = STAFF_Y + 23;
-  const isEighthLike = strokeCount <= 7;
-  const isHalfLike = strokeCount >= 15;
-  const isGraceDotted = strokeCount === 7 || strokeCount === 13;
-  const slashes: 2 | 3 = isEighthLike ? 2 : 3;
+  const isHollow = glyph.duration === 1 || glyph.duration === 2;
+  const hasStem = glyph.duration !== 1;
+  const flagCount = glyph.duration === 16 ? 2 : glyph.duration === 8 ? 1 : 0;
   const schleppY1 = gy - 2.6;
   const schleppY2 = schleppY1 - 9;
 
   return (
-    <g>
+    <g key={key}>
       <circle
         cx={gx}
         cy={gy}
         r={3.2}
-        fill={isHalfLike ? "var(--color-card)" : color}
+        fill={isHollow ? "var(--color-card)" : color}
         stroke={color}
-        strokeWidth={isHalfLike ? 1.5 : 0.4}
+        strokeWidth={isHollow ? 1.5 : 0.4}
       />
       {withSchlepp && (
         <line
@@ -258,27 +260,34 @@ function renderRufGhostNote(
           strokeLinecap="round"
         />
       )}
-      {isGraceDotted && <circle cx={gx + 5.6} cy={gy} r={1.4} fill={color} />}
-      <line
-        x1={gStemX}
-        y1={gy}
-        x2={gStemX}
-        y2={gStemBottom}
-        stroke={color}
-        strokeWidth={1.3}
-      />
-      {isEighthLike && (
-        <path
-          d={`M ${gStemX} ${gStemBottom} C ${gStemX + 4} ${gStemBottom - 1.5}, ${gStemX + 6.5} ${gStemBottom - 5}, ${gStemX + 5} ${gStemBottom - 8}`}
+      {glyph.dotted && <circle cx={gx + 5.6} cy={gy} r={1.4} fill={color} />}
+      {hasStem && (
+        <line
+          x1={gStemX}
+          y1={gy}
+          x2={gStemX}
+          y2={gStemBottom}
           stroke={color}
-          strokeWidth={1.4}
-          fill="none"
+          strokeWidth={1.3}
         />
       )}
+      {hasStem &&
+        Array.from({ length: flagCount }, (_, fIdx) => {
+          const fy = gStemBottom - fIdx * 4.5;
+          return (
+            <path
+              key={fIdx}
+              d={`M ${gStemX} ${fy} C ${gStemX + 4} ${fy - 1.5}, ${gStemX + 6.5} ${fy - 5}, ${gStemX + 5} ${fy - 8}`}
+              stroke={color}
+              strokeWidth={1.4}
+              fill="none"
+            />
+          );
+        })}
       {renderTremoloSlashes(
-        gStemX,
-        gy + (gStemBottom - gy) * 0.52,
-        slashes,
+        hasStem ? gStemX : gx,
+        hasStem ? gy + (gStemBottom - gy) * 0.52 : STAFF_Y + 14,
+        glyph.slashes,
         color,
         true,
       )}
@@ -905,18 +914,26 @@ export default function ZuendstoffScoreCanvas({
                         {event.uncountedRufBefore &&
                           (() => {
                             const ruf = event.uncountedRufBefore;
-                            const gx = ex - 22;
+                            const glyphs = decomposeRufTremoloGlyphs(
+                              ruf.strokeCount,
+                              ruf.startHand,
+                            );
+                            const stepX = 14;
+                            const firstGx =
+                              ex - 20 - (glyphs.length - 1) * stepX;
                             return (
                               <g>
-                                {renderRufGhostNote(
-                                  gx,
-                                  ruf.startHand,
-                                  ruf.strokeCount,
-                                  color,
-                                  true,
+                                {glyphs.map((glyph, gIdx) =>
+                                  renderRufGhostGlyph(
+                                    firstGx + gIdx * stepX,
+                                    glyph,
+                                    color,
+                                    gIdx === 0,
+                                    `uncounted-ruf-glyph-${event.id}-${glyph.duration}-${glyph.strokes}`,
+                                  ),
                                 )}
                                 {renderBindebogen(
-                                  gx,
+                                  firstGx,
                                   ex,
                                   ruf.strokeCount,
                                   color,
@@ -949,24 +966,58 @@ export default function ZuendstoffScoreCanvas({
                             color,
                           )}
 
-                        {/* Gebundener Ruf (single-hit Einschlag + ghost note with tremolo + Bindebogen from ghost note to Abschlag) */}
+                        {/* Gebundener Ruf: single-Einschlag (ghost tremolo after Einschlag) vs double-Einschlag (tremolo on Einschlag itself) */}
                         {countedRuf &&
                           (() => {
-                            const ghostX = ex + 18;
-                            const ghostHand: Hand =
+                            const endHand: Hand =
+                              nextTarget?.event.hand ?? hand;
+                            const mode = getGebundenerRufMode(
+                              countedRuf.strokeCount,
+                              hand,
+                              endHand,
+                            );
+                            const isDoubleEinschlag =
+                              mode === "double-einschlag";
+                            const ghostStartHand: Hand =
                               hand === "right" ? "left" : "right";
+                            const ghostGlyphs = isDoubleEinschlag
+                              ? []
+                              : decomposeRufTremoloGlyphs(
+                                  countedRuf.strokeCount,
+                                  ghostStartHand,
+                                );
+                            const firstGhostX = ex + 18;
+                            const slurStartX = isDoubleEinschlag
+                              ? ex
+                              : firstGhostX;
+                            const doubleSlashes: 1 | 2 | 3 =
+                              event.duration === 16
+                                ? 1
+                                : event.duration === 8
+                                  ? 2
+                                  : 3;
+
                             return (
                               <g>
-                                {renderRufGhostNote(
-                                  ghostX,
-                                  ghostHand,
-                                  countedRuf.strokeCount,
-                                  color,
-                                  false,
+                                {isDoubleEinschlag &&
+                                  renderTremoloSlashes(
+                                    hasStem ? stemX : ex,
+                                    hasStem ? STAFF_Y + 20 : STAFF_Y + 18,
+                                    doubleSlashes,
+                                    color,
+                                  )}
+                                {ghostGlyphs.map((glyph, gIdx) =>
+                                  renderRufGhostGlyph(
+                                    firstGhostX + gIdx * 15,
+                                    glyph,
+                                    color,
+                                    false,
+                                    `counted-ruf-glyph-${event.id}-${glyph.duration}-${glyph.strokes}`,
+                                  ),
                                 )}
                                 {nextCoord?.rowIndex === row.rowIndex &&
                                   renderBindebogen(
-                                    ghostX,
+                                    slurStartX,
                                     nextCoord.x,
                                     countedRuf.strokeCount,
                                     color,
@@ -976,13 +1027,13 @@ export default function ZuendstoffScoreCanvas({
                                   nextCoord.rowIndex !== row.rowIndex && (
                                     <g className="pointer-events-none">
                                       <path
-                                        d={`M ${ghostX} ${STAFF_Y - 22} Q ${(ghostX + x + width) / 2} ${STAFF_Y - 38}, ${x + width} ${STAFF_Y - 28}`}
+                                        d={`M ${slurStartX} ${STAFF_Y - 22} Q ${(slurStartX + x + width) / 2} ${STAFF_Y - 38}, ${x + width} ${STAFF_Y - 28}`}
                                         stroke={color}
                                         strokeWidth={1.5}
                                         fill="none"
                                       />
                                       <text
-                                        x={(ghostX + x + width) / 2}
+                                        x={(slurStartX + x + width) / 2}
                                         y={STAFF_Y - 23}
                                         textAnchor="middle"
                                         fontSize={10.5}
@@ -995,7 +1046,7 @@ export default function ZuendstoffScoreCanvas({
                                   )}
                                 {!nextCoord && (
                                   <text
-                                    x={ghostX + 8}
+                                    x={slurStartX + 8}
                                     y={STAFF_Y - 24}
                                     fontSize={10}
                                     className="fill-destructive font-semibold"
