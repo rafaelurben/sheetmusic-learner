@@ -71,11 +71,10 @@ export default function NoteBuilderPage() {
     duration: 8,
     dotted: false,
     tuplet: null,
-    ornament: null,
-    ghostBeforeKind: null,
-    ghostAfterKind: null,
-    uncountedRufCount: null,
-    countedRufCount: null,
+    vorschlag: "none",
+    auftaktRufCount: 5,
+    nachschlag: "none",
+    gebundenerRufCount: 7,
   });
   const [gridSubdivision, setGridSubdivision] = useState<BaseDuration>(16);
   const [showGridlines, setShowGridlines] = useState(true);
@@ -171,45 +170,47 @@ export default function NoteBuilderPage() {
   const buildBrushEventInput = useCallback(
     (hand: Hand): NewEventInput => {
       const isNote = brush.entryMode === "note";
-      const rufStartHand: Hand =
-        brush.uncountedRufCount !== null &&
-        (brush.uncountedRufCount - 1) % 4 === 2
-          ? hand === "right"
-            ? "left"
-            : "right"
-          : hand;
-
       const oppHand: Hand = hand === "right" ? "left" : "right";
+      const rufStartHand: Hand =
+        (brush.auftaktRufCount - 1) % 4 === 2 ? oppHand : hand;
+
       return {
         type: brush.entryMode,
         duration: brush.duration,
         dotted: brush.dotted,
         hand: isNote ? hand : undefined,
-        ornament: isNote ? (brush.ornament ?? undefined) : undefined,
+        ornament:
+          isNote &&
+          (brush.vorschlag === "schlepp" || brush.vorschlag === "double")
+            ? { kind: brush.vorschlag }
+            : undefined,
         ghostBefore:
-          isNote && brush.ghostBeforeKind !== null
-            ? { kind: brush.ghostBeforeKind, hand: oppHand }
-            : undefined,
-        ghostAfter:
-          isNote && brush.ghostAfterKind !== null
-            ? {
-                kind: brush.ghostAfterKind,
-                hand: brush.ghostAfterKind === "nachschlag" ? hand : oppHand,
-              }
-            : undefined,
+          isNote && brush.vorschlag === "single"
+            ? { kind: "vorschlag", hand: oppHand }
+            : isNote && brush.vorschlag === "double-before"
+              ? { kind: "double-before", hand: oppHand }
+              : undefined,
         uncountedRufBefore:
-          isNote && brush.uncountedRufCount !== null
+          isNote && brush.vorschlag === "auftakt-ruf"
             ? {
                 startHand: rufStartHand,
-                strokeCount: brush.uncountedRufCount,
-                tremoloSlashes: brush.uncountedRufCount <= 7 ? 2 : 3,
+                strokeCount: brush.auftaktRufCount,
+                tremoloSlashes: brush.auftaktRufCount <= 7 ? 2 : 3,
               }
             : undefined,
+        ghostAfter:
+          isNote && brush.nachschlag === "single"
+            ? { kind: "nachschlag", hand }
+            : isNote && brush.nachschlag === "double-after"
+              ? { kind: "double-after-opposing", hand: oppHand }
+              : isNote && brush.nachschlag === "double-between"
+                ? { kind: "double-between", hand: oppHand }
+                : undefined,
         countedRufToNext:
-          isNote && brush.countedRufCount !== null
+          isNote && brush.nachschlag === "gebundener-ruf"
             ? {
-                strokeCount: brush.countedRufCount,
-                tremoloSlashes: brush.countedRufCount <= 7 ? 2 : 3,
+                strokeCount: brush.gebundenerRufCount,
+                tremoloSlashes: brush.gebundenerRufCount <= 7 ? 2 : 3,
               }
             : undefined,
       };

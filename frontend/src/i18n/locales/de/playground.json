@@ -13,8 +13,8 @@
       "note": "Note",
       "rest": "Pause",
       "dotted": "Punktiert",
-      "rightHandShort": "R (Oben)",
-      "leftHandShort": "L (Unten)",
+      "rightHandShort": "R",
+      "leftHandShort": "L",
       "rightHandHint": "Rechte Hand (über der Linie)",
       "leftHandHint": "Linke Hand (unter der Linie)"
     },
@@ -36,20 +36,21 @@
     },
     "tuplets": {
       "label": "Teilung",
+      "off": "Keine",
       "t3": "Triole (3:2)",
       "t5": "Quintole (5:4)",
       "t6": "Sextole (6:4)",
       "remove": "Teilung entfernen"
     },
     "ghosts": {
-      "vorschlag": "Vorschlag",
-      "doubleBefore": "Doppelschlag vor",
-      "nachschlag": "Nachschlag",
-      "doubleBetween": "Doppelschlag dazwischen",
-      "doubleAfterOpposing": "Doppelschlag nach (RLR)"
+      "single": "Einzeln",
+      "double": "Doppelt",
+      "threeEr": "3er"
     },
     "ornaments": {
-      "label": "Vorschlag",
+      "vorschlagSection": "Vorschlag",
+      "nachschlagSection": "Nachschlag",
+      "none": "Kein",
       "schlepp": "Schlepp",
       "double": "Doublé",
       "uncountedRuf": "Auftakt-Ruf",

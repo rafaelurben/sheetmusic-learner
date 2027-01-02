@@ -1044,30 +1044,25 @@ export default function ZuendstoffScoreCanvas({
                         badgeParts.push(`[${brush.tuplet}]`);
                       }
                       if (brush.entryMode === "note") {
-                        if (brush.ornament?.kind === "schlepp") {
+                        if (brush.vorschlag === "schlepp") {
                           badgeParts.push("|");
-                        } else if (brush.ornament?.kind === "double") {
+                        } else if (brush.vorschlag === "double") {
                           badgeParts.push("♪");
-                        }
-                        if (brush.uncountedRufCount !== null) {
-                          badgeParts.push(`(${brush.uncountedRufCount})`);
-                        }
-                        if (brush.countedRufCount !== null) {
-                          badgeParts.push(`${brush.countedRufCount}→`);
-                        }
-                        if (brush.ghostBeforeKind === "vorschlag") {
+                        } else if (brush.vorschlag === "single") {
                           badgeParts.push("v");
-                        } else if (brush.ghostBeforeKind === "double-before") {
+                        } else if (brush.vorschlag === "double-before") {
                           badgeParts.push("2→");
+                        } else if (brush.vorschlag === "auftakt-ruf") {
+                          badgeParts.push(`(${brush.auftaktRufCount})`);
                         }
-                        if (brush.ghostAfterKind === "nachschlag") {
+                        if (brush.nachschlag === "single") {
                           badgeParts.push("n");
-                        } else if (brush.ghostAfterKind === "double-between") {
-                          badgeParts.push("·2·");
-                        } else if (
-                          brush.ghostAfterKind === "double-after-opposing"
-                        ) {
+                        } else if (brush.nachschlag === "double-between") {
+                          badgeParts.push("3");
+                        } else if (brush.nachschlag === "double-after") {
                           badgeParts.push("→2");
+                        } else if (brush.nachschlag === "gebundener-ruf") {
+                          badgeParts.push(`${brush.gebundenerRufCount}→`);
                         }
                       }
                       return (

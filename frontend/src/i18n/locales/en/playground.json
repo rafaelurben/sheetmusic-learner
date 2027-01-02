@@ -13,8 +13,8 @@
       "note": "Note",
       "rest": "Rest",
       "dotted": "Dotted",
-      "rightHandShort": "R (Above)",
-      "leftHandShort": "L (Below)",
+      "rightHandShort": "R",
+      "leftHandShort": "L",
       "rightHandHint": "Right hand (above the line)",
       "leftHandHint": "Left hand (below the line)"
     },
@@ -36,20 +36,21 @@
     },
     "tuplets": {
       "label": "Tuplet",
+      "off": "None",
       "t3": "Triplet (3:2)",
       "t5": "Quintuplet (5:4)",
       "t6": "Sextuplet (6:4)",
       "remove": "Remove tuplet"
     },
     "ghosts": {
-      "vorschlag": "Vorschlag",
-      "doubleBefore": "Double before",
-      "nachschlag": "Nachschlag",
-      "doubleBetween": "Double between",
-      "doubleAfterOpposing": "Double after (RLR)"
+      "single": "Single",
+      "double": "Double",
+      "threeEr": "3er"
     },
     "ornaments": {
-      "label": "Ghost / Ornament",
+      "vorschlagSection": "Vorschlag",
+      "nachschlagSection": "Nachschlag",
+      "none": "None",
       "schlepp": "Schlepp",
       "double": "Doublé",
       "uncountedRuf": "Upbeat Ruf",
