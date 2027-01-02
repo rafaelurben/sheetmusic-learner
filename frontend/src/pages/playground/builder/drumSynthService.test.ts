@@ -12,7 +12,15 @@ vi.mock("@/service/metronomeService.ts", () => ({
   },
 }));
 
-import { compileDrumPlayback } from "./drumSynthService.ts";
+import {
+  compileDrumPlayback,
+  DOUBLE_AFTER_FIRST_32NDS,
+  DOUBLE_AFTER_SECOND_32NDS,
+  DOUBLE_BEFORE_FIRST_32NDS,
+  DOUBLE_BEFORE_SECOND_32NDS,
+  NACHSCHLAG_32NDS,
+  VORSCHLAG_32NDS,
+} from "./drumSynthService.ts";
 import type { ScoreBar } from "./types.ts";
 
 function makeStructure(bpm = 120): PieceStructureDto {
@@ -359,8 +367,9 @@ describe("compileDrumPlayback ornaments & Rufe", () => {
     ];
 
     const { drum } = compileDrumPlayback(makeStructure(120), bars);
-    // n1 at 250ms: double-before (L at 175, L at 215) + main (R at 250) + double-after-opposing (L at 290, R at 330)
-    // n2 at 500ms: vorschlag (R at 440) + main (L at 500) + nachschlag (L at 540)
+    // At 120 BPM in 2/4: 1/32 = 62.5ms
+    // n1 at 250ms: double-before (L at 125, L at 187.5) + main (R at 250) + double-after-opposing (L at 312.5, R at 375)
+    // n2 at 500ms: vorschlag (R at 437.5) + main (L at 500) + nachschlag (L at 562.5)
     expect(drum.hits.map((h) => h.hand)).toEqual([
       "left",
       "left",
@@ -371,8 +380,16 @@ describe("compileDrumPlayback ornaments & Rufe", () => {
       "left",
       "left",
     ]);
+    const thirtySecondMs = 62.5; // 120 BPM in 2/4
     expect(drum.hits.map((h) => h.offsetMs)).toEqual([
-      175, 215, 250, 290, 330, 440, 500, 540,
+      250 - DOUBLE_BEFORE_FIRST_32NDS * thirtySecondMs,
+      250 - DOUBLE_BEFORE_SECOND_32NDS * thirtySecondMs,
+      250,
+      250 + DOUBLE_AFTER_FIRST_32NDS * thirtySecondMs,
+      250 + DOUBLE_AFTER_SECOND_32NDS * thirtySecondMs,
+      500 - VORSCHLAG_32NDS * thirtySecondMs,
+      500,
+      500 + NACHSCHLAG_32NDS * thirtySecondMs,
     ]);
   });
 });

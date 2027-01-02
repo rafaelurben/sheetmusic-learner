@@ -12,6 +12,26 @@ import { fracToNumber } from "./fraction.ts";
 import { getGebundenerRufMode, getPositionedEvents } from "./scoreUtils.ts";
 import type { Hand, ScoreBar, ScoreEvent } from "./types.ts";
 
+// ============================================================================
+// Editable Ornament Timing Constants
+// ============================================================================
+/** Fixed ms offset before the hit for Schlepp (used in Schlepp, Doublé, and Auftakt-Ruf). */
+export const SCHLEPP_OFFSET_MS = 28;
+
+/** All other Vorschläge & Nachschläge are defined in multiples of a 32nd note (at active BPM). */
+export const DOUBLE_ORNAMENT_EARLY_32NDS = 2; // x 1/32 before main note
+export const VORSCHLAG_32NDS = 1; // x 1/32 before main note
+export const DOUBLE_BEFORE_FIRST_32NDS = 1.5; // x 1/32 before main note
+export const DOUBLE_BEFORE_SECOND_32NDS = 0.75; // x 1/32 before main note
+export const NACHSCHLAG_32NDS = 1; // x 1/32 after main note
+export const DOUBLE_AFTER_FIRST_32NDS = 0.75; // x 1/32 after main note
+export const DOUBLE_AFTER_SECOND_32NDS = 1.5; // x 1/32 after main note
+
+/** Double-hit between two notes (as fractions of the gap between the two notes). */
+export const DOUBLE_BETWEEN_FIRST_GAP_RATIO = 1 / 3;
+export const DOUBLE_BETWEEN_SECOND_GAP_RATIO = 2 / 3;
+// ============================================================================
+
 export interface ScheduledDrumHit {
   offsetMs: number;
   hand: Hand;
@@ -186,7 +206,6 @@ export function compileDrumPlayback(
     const { event, startMs, endMs, avgBeatMs, denominator } = entry;
     const hand: Hand = event.hand ?? "right";
     const wholeNoteMs = avgBeatMs * denominator;
-    const sixteenthMs = wholeNoteMs / 16;
     const thirtySecondMs = wholeNoteMs / 32;
 
     // 1. Auftakt-Ruf (double-hit start: Schlepp + N - 1 strokes spaced as 32nds before Abschlag)
@@ -196,7 +215,7 @@ export function compileDrumPlayback(
       const totalPreMs = preStrokes * thirtySecondMs;
       const firstTremoloMs = startMs - totalPreMs;
 
-      const schleppMs = firstTremoloMs - 28;
+      const schleppMs = firstTremoloMs - SCHLEPP_OFFSET_MS;
       if (schleppMs >= 0) {
         hits.push({
           offsetMs: schleppMs,
@@ -221,7 +240,7 @@ export function compileDrumPlayback(
 
     // 2. Single-note ornaments (Schlepp / Doublé) & uncounted ghost notes before
     if (event.ornament?.kind === "schlepp") {
-      const graceMs = Math.max(0, startMs - 28);
+      const graceMs = Math.max(0, startMs - SCHLEPP_OFFSET_MS);
       hits.push({
         offsetMs: graceMs,
         hand: oppositeHand(hand),
@@ -229,8 +248,11 @@ export function compileDrumPlayback(
         isGrace: true,
       });
     } else if (event.ornament?.kind === "double") {
-      const earlyMs = Math.max(0, startMs - sixteenthMs);
-      const schleppMs = Math.max(0, startMs - 28);
+      const earlyMs = Math.max(
+        0,
+        startMs - DOUBLE_ORNAMENT_EARLY_32NDS * thirtySecondMs,
+      );
+      const schleppMs = Math.max(0, startMs - SCHLEPP_OFFSET_MS);
       hits.push({
         offsetMs: earlyMs,
         hand,
@@ -246,8 +268,10 @@ export function compileDrumPlayback(
     }
 
     if (event.ghostBefore?.kind === "vorschlag") {
-      // Open Schlepp (~60ms before main note)
-      const vorschlagMs = Math.max(0, startMs - 60);
+      const vorschlagMs = Math.max(
+        0,
+        startMs - VORSCHLAG_32NDS * thirtySecondMs,
+      );
       hits.push({
         offsetMs: vorschlagMs,
         hand: event.ghostBefore.hand,
@@ -255,19 +279,20 @@ export function compileDrumPlayback(
         isGrace: true,
       });
     } else if (event.ghostBefore?.kind === "double-before") {
-      // Double hit on opposite hand before main note (~75ms & ~35ms before)
       const opp = oppositeHand(hand);
-      if (startMs - 75 >= 0) {
+      const firstMs = startMs - DOUBLE_BEFORE_FIRST_32NDS * thirtySecondMs;
+      const secondMs = startMs - DOUBLE_BEFORE_SECOND_32NDS * thirtySecondMs;
+      if (firstMs >= 0) {
         hits.push({
-          offsetMs: startMs - 75,
+          offsetMs: firstMs,
           hand: opp,
           gain: 0.38,
           isGrace: true,
         });
       }
-      if (startMs - 35 >= 0) {
+      if (secondMs >= 0) {
         hits.push({
-          offsetMs: startMs - 35,
+          offsetMs: secondMs,
           hand: opp,
           gain: 0.44,
           isGrace: true,
@@ -332,39 +357,36 @@ export function compileDrumPlayback(
 
     // 4. Uncounted ghost note(s) after the main note
     if (event.ghostAfter?.kind === "nachschlag") {
-      // Single Nachschlag (~40ms after main hit, played like a double hit)
       hits.push({
-        offsetMs: startMs + 40,
+        offsetMs: startMs + NACHSCHLAG_32NDS * thirtySecondMs,
         hand: event.ghostAfter.hand,
         gain: 0.48,
         isGrace: true,
       });
     } else if (event.ghostAfter?.kind === "double-between") {
-      // Two 16th ghost hits in the second half of the gap to the next note (like a 3er-Ruf)
       const landingMs = nextNoteEntry ? nextNoteEntry.startMs : endMs;
       const gapMs = Math.max(40, landingMs - startMs);
       hits.push({
-        offsetMs: startMs + gapMs * 0.55,
+        offsetMs: startMs + gapMs * DOUBLE_BETWEEN_FIRST_GAP_RATIO,
         hand: event.ghostAfter.hand,
         gain: 0.44,
         isGrace: true,
       });
       hits.push({
-        offsetMs: startMs + gapMs * 0.78,
+        offsetMs: startMs + gapMs * DOUBLE_BETWEEN_SECOND_GAP_RATIO,
         hand: event.ghostAfter.hand,
         gain: 0.5,
         isGrace: true,
       });
     } else if (event.ghostAfter?.kind === "double-after-opposing") {
-      // Opposing-hand double hit after main note (e.g. R -> L -> R at +40ms and +80ms)
       hits.push({
-        offsetMs: startMs + 40,
+        offsetMs: startMs + DOUBLE_AFTER_FIRST_32NDS * thirtySecondMs,
         hand: oppositeHand(hand),
         gain: 0.48,
         isGrace: true,
       });
       hits.push({
-        offsetMs: startMs + 80,
+        offsetMs: startMs + DOUBLE_AFTER_SECOND_32NDS * thirtySecondMs,
         hand,
         gain: 0.55,
         isGrace: true,

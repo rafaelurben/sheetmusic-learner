@@ -369,7 +369,7 @@ function renderSingleGraceNote(
 ) {
   const gy = hand === "right" ? STAFF_Y - 3.8 : STAFF_Y + 3.8;
   const gStemX = gx - 3.1;
-  const gStemBottom = STAFF_Y + 23;
+  const gStemBottom = STAFF_Y + 24;
   return (
     <g key={key}>
       <circle cx={gx} cy={gy} r={3.1} fill={color} />
@@ -381,8 +381,15 @@ function renderSingleGraceNote(
         stroke={color}
         strokeWidth={1.3}
       />
+      {/* Two flags (16th grace note) */}
       <path
         d={`M ${gStemX} ${gStemBottom} C ${gStemX + 4} ${gStemBottom - 1.5}, ${gStemX + 6.5} ${gStemBottom - 5}, ${gStemX + 5} ${gStemBottom - 8}`}
+        stroke={color}
+        strokeWidth={1.4}
+        fill="none"
+      />
+      <path
+        d={`M ${gStemX} ${gStemBottom - 4.5} C ${gStemX + 4} ${gStemBottom - 6}, ${gStemX + 6.5} ${gStemBottom - 9.5}, ${gStemX + 5} ${gStemBottom - 12.5}`}
         stroke={color}
         strokeWidth={1.4}
         fill="none"
@@ -391,11 +398,12 @@ function renderSingleGraceNote(
   );
 }
 
-function renderDouble16thGhostPack(
+function renderDoubleGhostPack(
   gx1: number,
   gx2: number,
   hand1: Hand,
   hand2: Hand,
+  beamCount: 2 | 3,
   color: string,
   key: string,
 ) {
@@ -403,7 +411,8 @@ function renderDouble16thGhostPack(
   const gy2 = hand2 === "right" ? STAFF_Y - 3.8 : STAFF_Y + 3.8;
   const s1 = gx1 - 3.1;
   const s2 = gx2 - 3.1;
-  const bottomY = STAFF_Y + 23;
+  const bottomY = STAFF_Y + 25;
+  const beamGap = 3.2;
   return (
     <g key={key}>
       <circle cx={gx1} cy={gy1} r={3.0} fill={color} />
@@ -424,23 +433,20 @@ function renderDouble16thGhostPack(
         stroke={color}
         strokeWidth={1.25}
       />
-      {/* Two horizontal 16th beams */}
-      <line
-        x1={s1}
-        y1={bottomY}
-        x2={s2}
-        y2={bottomY}
-        stroke={color}
-        strokeWidth={2.2}
-      />
-      <line
-        x1={s1}
-        y1={bottomY - 3.6}
-        x2={s2}
-        y2={bottomY - 3.6}
-        stroke={color}
-        strokeWidth={2.2}
-      />
+      {Array.from({ length: beamCount }, (_, idx) => {
+        const y = bottomY - idx * beamGap;
+        return (
+          <line
+            key={idx}
+            x1={s1}
+            y1={y}
+            x2={s2}
+            y2={y}
+            stroke={color}
+            strokeWidth={1.9}
+          />
+        );
+      })}
     </g>
   );
 }
@@ -1279,11 +1285,12 @@ export default function ZuendstoffScoreCanvas({
                             const gx2 = ex - 15;
                             return (
                               <g>
-                                {renderDouble16thGhostPack(
+                                {renderDoubleGhostPack(
                                   gx1,
                                   gx2,
                                   opp,
                                   opp,
+                                  3,
                                   color,
                                   `ghost-before-pack-${event.id}`,
                                 )}
@@ -1315,11 +1322,12 @@ export default function ZuendstoffScoreCanvas({
                           </g>
                         )}
                         {event.ghostAfter?.kind === "double-between" &&
-                          renderDouble16thGhostPack(
+                          renderDoubleGhostPack(
                             ex + 15,
                             ex + 25,
                             event.ghostAfter.hand,
                             event.ghostAfter.hand,
+                            3,
                             color,
                             `ghost-after-between-${event.id}`,
                           )}
@@ -1331,11 +1339,12 @@ export default function ZuendstoffScoreCanvas({
                             const gx2 = ex + 25;
                             return (
                               <g>
-                                {renderDouble16thGhostPack(
+                                {renderDoubleGhostPack(
                                   gx1,
                                   gx2,
                                   opp,
                                   hand,
+                                  3,
                                   color,
                                   `ghost-after-opposing-${event.id}`,
                                 )}
