@@ -16,6 +16,7 @@ import { Input } from "@/shadcn/components/ui/input.tsx";
 import { Label } from "@/shadcn/components/ui/label.tsx";
 import { parseNullableNumberFromInput } from "@/service/utils.ts";
 import { stompPublishingService } from "@/service/stompPublishingService.ts";
+import type { PieceStructureCommandRequestDto } from "@/interfaces/async/request/piece/PieceStructureCommandRequestDto.ts";
 import { toast } from "sonner";
 
 interface BarShiftDialogProps {
@@ -24,6 +25,7 @@ interface BarShiftDialogProps {
   pieceId: string;
   structureVersion: number;
   totalBars: number;
+  onCommand?: (command: PieceStructureCommandRequestDto) => void;
 }
 
 export default function BarShiftDialog({
@@ -32,6 +34,7 @@ export default function BarShiftDialog({
   pieceId,
   structureVersion,
   totalBars,
+  onCommand,
 }: Readonly<BarShiftDialogProps>) {
   const { t } = useTranslation(["piece", "common"]);
   const [mode, setMode] = useState<"INSERT_BARS" | "DELETE_BARS">(
@@ -56,12 +59,17 @@ export default function BarShiftDialog({
       return;
     }
 
-    stompPublishingService.pieceStructureCommand(pieceId, {
+    const command: PieceStructureCommandRequestDto = {
       expectedVersion: structureVersion,
       commandType: mode,
       atBar,
       count,
-    });
+    };
+    if (onCommand) {
+      onCommand(command);
+    } else {
+      stompPublishingService.pieceStructureCommand(pieceId, command);
+    }
     onOpenChange(false);
   };
 

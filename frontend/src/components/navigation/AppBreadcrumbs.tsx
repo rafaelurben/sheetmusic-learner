@@ -30,6 +30,8 @@ export default function AppBreadcrumbs() {
     const staticSegmentLabelMap: Record<string, string> = {
       rooms: t("navigation.rooms"),
       pieces: t("navigation.pieces"),
+      playground: t("navigation.playground"),
+      builder: t("navigation.noteBuilder"),
       debug: "Debug",
       admin: t("navigation.admin"),
       users: t("navigation.users"),

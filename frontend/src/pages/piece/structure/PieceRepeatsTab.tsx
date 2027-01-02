@@ -16,6 +16,7 @@ import { Label } from "@/shadcn/components/ui/label.tsx";
 import { Separator } from "@/shadcn/components/ui/separator.tsx";
 import { parseNullableNumberFromInput } from "@/service/utils.ts";
 import { stompPublishingService } from "@/service/stompPublishingService.ts";
+import type { PieceStructureCommandRequestDto } from "@/interfaces/async/request/piece/PieceStructureCommandRequestDto.ts";
 import {
   CheckIcon,
   PauseIcon,
@@ -37,6 +38,7 @@ interface PieceRepeatsTabProps {
   selectedRepeatId?: string | null;
   selectedVoltaId?: string | null;
   onSelectRepeat?: (id: string) => void;
+  onCommand?: (command: PieceStructureCommandRequestDto) => void;
 }
 
 interface DraftVolta {
@@ -87,8 +89,16 @@ export default function PieceRepeatsTab({
   selectedRepeatId = null,
   selectedVoltaId = null,
   onSelectRepeat,
+  onCommand,
 }: Readonly<PieceRepeatsTabProps>) {
   const { t } = useTranslation("piece");
+  const dispatchCommand = (command: PieceStructureCommandRequestDto) => {
+    if (onCommand) {
+      onCommand(command);
+    } else {
+      stompPublishingService.pieceStructureCommand(pieceId, command);
+    }
+  };
   // Repeat form state
   const [editingRepeatId, setEditingRepeatId] = useState<string | null>(null);
   const [isAddingRepeat, setIsAddingRepeat] = useState(false);
@@ -232,7 +242,7 @@ export default function PieceRepeatsTab({
       }
     }
 
-    stompPublishingService.pieceStructureCommand(pieceId, {
+    dispatchCommand({
       expectedVersion: structureVersion,
       commandType: "UPSERT_REPEAT_RULE",
       ...(editingRepeatId ? { id: editingRepeatId } : {}),
@@ -254,7 +264,7 @@ export default function PieceRepeatsTab({
       return;
     }
 
-    stompPublishingService.pieceStructureCommand(pieceId, {
+    dispatchCommand({
       expectedVersion: structureVersion,
       commandType: "UPSERT_PAUSE_RULE",
       ...(editingPauseId ? { id: editingPauseId } : {}),
@@ -587,7 +597,7 @@ export default function PieceRepeatsTab({
                         endBar: rule.endBar,
                       })}
                       onClick={() => {
-                        stompPublishingService.pieceStructureCommand(pieceId, {
+                        dispatchCommand({
                           expectedVersion: structureVersion,
                           commandType: "REMOVE_REPEAT_RULE",
                           id: rule.id,
@@ -684,7 +694,7 @@ export default function PieceRepeatsTab({
                         bar: rule.afterBar,
                       })}
                       onClick={() => {
-                        stompPublishingService.pieceStructureCommand(pieceId, {
+                        dispatchCommand({
                           expectedVersion: structureVersion,
                           commandType: "REMOVE_PAUSE_RULE",
                           id: rule.id,

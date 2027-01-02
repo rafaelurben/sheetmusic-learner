@@ -1,0 +1,101 @@
+{
+  "beta": "Beta",
+  "builder": {
+    "title": "Noten-Builder",
+    "modes": {
+      "draw": "Zeichnen",
+      "drawHint": "Noten im Raster setzen / ersetzen (D)",
+      "select": "Auswählen",
+      "selectHint": "Bestehende Noten zum Bearbeiten auswählen (V)",
+      "selectEmptyHint": "Note oder Pause anklicken, um sie zu bearbeiten"
+    },
+    "tools": {
+      "note": "Note",
+      "rest": "Pause",
+      "dotted": "Punktiert",
+      "rightHandShort": "R",
+      "leftHandShort": "L",
+      "rightHandHint": "Rechte Hand (über der Linie)",
+      "leftHandHint": "Linke Hand (unter der Linie)"
+    },
+    "durations": {
+      "1": "Ganze",
+      "2": "Halbe",
+      "4": "Viertel",
+      "8": "Achtel",
+      "16": "Sechzehntel",
+      "32": "Zweiunddreissigstel",
+      "64": "Vierundsechzigstel"
+    },
+    "view": {
+      "grid": "Raster",
+      "gridlines": "Hilfslinien",
+      "wrap": "Umbruch",
+      "barsCount": "{{count}} Takte / Zeile",
+      "continuous": "Einzelzeile"
+    },
+    "tuplets": {
+      "label": "Teilung",
+      "off": "Keine",
+      "t3": "Triole (3:2)",
+      "t5": "Quintole (5:4)",
+      "t6": "Sextole (6:4)",
+      "remove": "Teilung entfernen"
+    },
+    "ghosts": {
+      "single": "Einzeln",
+      "double": "Doppelt",
+      "threeEr": "3er"
+    },
+    "ornaments": {
+      "vorschlagSection": "Vorschlag",
+      "nachschlagSection": "Nachschlag",
+      "none": "Kein",
+      "schlepp": "Schlepp",
+      "double": "Doublé",
+      "uncountedRuf": "Auftakt-Ruf",
+      "countedRuf": "Gebundener Ruf",
+      "countedRufHint": "Fügt nach diesem Einschlag eine Tremolo-Vorschlagsnote mit Bindebogen zum nächsten Abschlag ein",
+      "countedRufNeedsNextNote": "Benötigt direkt danach (oder am Anfang des nächsten Taktes) eine gezählte Note als Abschlag",
+      "rufCountAria": "Anzahl Streiche im Ruf (ungerade Zahl)",
+      "rufStartHandHint": "Start-Hand des Auftakt-Rufs wechseln"
+    },
+    "selection": {
+      "barNote": "Takt {{bar}}",
+      "deleteToRest": "Als Pause",
+      "clear": "Auswahl aufheben"
+    },
+    "playback": {
+      "play": "Abspielen",
+      "stop": "Stopp",
+      "drums": "Trommel",
+      "metronome": "Metronom",
+      "countIn": "Einzählen"
+    },
+    "settings": {
+      "button": "Einstellungen",
+      "title": "Builder-Einstellungen",
+      "playbackSection": "Wiedergabe & Metronom",
+      "displaySection": "Darstellung"
+    },
+    "json": {
+      "button": "JSON",
+      "title": "JSON-Editor",
+      "description": "Aktuelle Struktur und Noten als JSON kopieren oder eine JSON-Konfiguration einfügen, um das Stück zu ersetzen.",
+      "copy": "JSON kopieren",
+      "copied": "JSON in die Zwischenablage kopiert.",
+      "copyFailed": "JSON konnte nicht kopiert werden.",
+      "apply": "Übernehmen",
+      "applied": "Noten aus JSON übernommen."
+    },
+    "actions": {
+      "addBar": "Takt +",
+      "loadExample": "Beispiel"
+    },
+    "errors": {
+      "barOverflow": "Hier nicht möglich: Note würde den Takt überschreiten.",
+      "tupletOverflow": "Hier nicht möglich: Note würde die Teilung überschreiten.",
+      "invalidGap": "Hier nicht möglich: Restlänge kann nicht mit gültigen Pausen gefüllt werden."
+    }
+  }
+}

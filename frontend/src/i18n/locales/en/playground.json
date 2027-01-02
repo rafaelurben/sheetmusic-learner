@@ -1,0 +1,101 @@
+{
+  "beta": "Beta",
+  "builder": {
+    "title": "Note Builder",
+    "modes": {
+      "draw": "Draw",
+      "drawHint": "Draw / replace notes on the grid (D)",
+      "select": "Select",
+      "selectHint": "Select existing notes to inspect or edit (V)",
+      "selectEmptyHint": "Click a note or rest to inspect and edit it"
+    },
+    "tools": {
+      "note": "Note",
+      "rest": "Rest",
+      "dotted": "Dotted",
+      "rightHandShort": "R",
+      "leftHandShort": "L",
+      "rightHandHint": "Right hand (above the line)",
+      "leftHandHint": "Left hand (below the line)"
+    },
+    "durations": {
+      "1": "Whole",
+      "2": "Half",
+      "4": "Quarter",
+      "8": "Eighth",
+      "16": "Sixteenth",
+      "32": "32nd",
+      "64": "64th"
+    },
+    "view": {
+      "grid": "Snap",
+      "gridlines": "Gridlines",
+      "wrap": "Wrap",
+      "barsCount": "{{count}} bars / line",
+      "continuous": "Single line"
+    },
+    "tuplets": {
+      "label": "Tuplet",
+      "off": "None",
+      "t3": "Triplet (3:2)",
+      "t5": "Quintuplet (5:4)",
+      "t6": "Sextuplet (6:4)",
+      "remove": "Remove tuplet"
+    },
+    "ghosts": {
+      "single": "Single",
+      "double": "Double",
+      "threeEr": "3er"
+    },
+    "ornaments": {
+      "vorschlagSection": "Vorschlag",
+      "nachschlagSection": "Nachschlag",
+      "none": "None",
+      "schlepp": "Schlepp",
+      "double": "Doublé",
+      "uncountedRuf": "Upbeat Ruf",
+      "countedRuf": "Tied Ruf",
+      "countedRufHint": "Adds a tremolo ghost note after this Einschlag with a Bindebogen to the next counted note",
+      "countedRufNeedsNextNote": "Place a counted note immediately after this note (or at the start of the next bar)",
+      "rufCountAria": "Ruf stroke count (odd number)",
+      "rufStartHandHint": "Toggle starting hand of the upbeat Ruf"
+    },
+    "selection": {
+      "barNote": "Bar {{bar}}",
+      "deleteToRest": "To rest",
+      "clear": "Clear selection"
+    },
+    "playback": {
+      "play": "Play",
+      "stop": "Stop",
+      "drums": "Drums",
+      "metronome": "Metronome",
+      "countIn": "Count-in"
+    },
+    "settings": {
+      "button": "Settings",
+      "title": "Builder Settings",
+      "playbackSection": "Playback & Metronome",
+      "displaySection": "Display"
+    },
+    "json": {
+      "button": "JSON",
+      "title": "JSON Editor",
+      "description": "Copy the current structure and notes as JSON, or paste a JSON config to replace the current score.",
+      "copy": "Copy JSON",
+      "copied": "JSON copied to clipboard.",
+      "copyFailed": "Failed to copy JSON to clipboard.",
+      "apply": "Apply",
+      "applied": "Score updated from JSON."
+    },
+    "actions": {
+      "addBar": "Add bar",
+      "loadExample": "Example"
+    },
+    "errors": {
+      "barOverflow": "Cannot place here: note would overflow the bar.",
+      "tupletOverflow": "Cannot place here: note would overflow the tuplet.",
+      "invalidGap": "Cannot place here: remaining space cannot be filled with supported rests."
+    }
+  }
+}

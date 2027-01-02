@@ -27,6 +27,7 @@ import {
 } from "@/service/meterUtils.ts";
 import { parseNullableNumberFromInput } from "@/service/utils.ts";
 import { stompPublishingService } from "@/service/stompPublishingService.ts";
+import type { PieceStructureCommandRequestDto } from "@/interfaces/async/request/piece/PieceStructureCommandRequestDto.ts";
 import {
   CheckIcon,
   PencilIcon,
@@ -58,6 +59,7 @@ interface PieceMeterTabProps {
   canEdit: boolean;
   selectedMeterId?: string | null;
   onSelectMeter?: (id: string) => void;
+  onCommand?: (command: PieceStructureCommandRequestDto) => void;
 }
 
 export default function PieceMeterTab({
@@ -68,8 +70,16 @@ export default function PieceMeterTab({
   canEdit,
   selectedMeterId = null,
   onSelectMeter,
+  onCommand,
 }: Readonly<PieceMeterTabProps>) {
   const { t } = useTranslation(["piece", "common"]);
+  const dispatchCommand = (command: PieceStructureCommandRequestDto) => {
+    if (onCommand) {
+      onCommand(command);
+    } else {
+      stompPublishingService.pieceStructureCommand(pieceId, command);
+    }
+  };
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const [startBar, setStartBar] = useState<number | null>(1);
@@ -162,7 +172,7 @@ export default function PieceMeterTab({
     }
     const resolvedPattern = resolveBeatPattern(numerator, beatPattern);
     const defaultPattern = getDefaultBeatPattern(numerator);
-    stompPublishingService.pieceStructureCommand(pieceId, {
+    dispatchCommand({
       expectedVersion: structureVersion,
       commandType: "UPSERT_METER_CHANGE",
       ...(editingId ? { id: editingId } : {}),
@@ -176,7 +186,7 @@ export default function PieceMeterTab({
   };
 
   const handleRemove = (id: string) => {
-    stompPublishingService.pieceStructureCommand(pieceId, {
+    dispatchCommand({
       expectedVersion: structureVersion,
       commandType: "REMOVE_METER_CHANGE",
       id,
