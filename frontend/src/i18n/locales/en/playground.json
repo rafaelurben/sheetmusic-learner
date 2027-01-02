@@ -78,6 +78,16 @@
       "playbackSection": "Playback & Metronome",
       "displaySection": "Display"
     },
+    "json": {
+      "button": "JSON",
+      "title": "JSON Editor",
+      "description": "Copy the current structure and notes as JSON, or paste a JSON config to replace the current score.",
+      "copy": "Copy JSON",
+      "copied": "JSON copied to clipboard.",
+      "copyFailed": "Failed to copy JSON to clipboard.",
+      "apply": "Apply",
+      "applied": "Score updated from JSON."
+    },
     "actions": {
       "addBar": "Add bar",
       "loadExample": "Example"

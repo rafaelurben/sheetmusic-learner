@@ -78,6 +78,16 @@
       "playbackSection": "Wiedergabe & Metronom",
       "displaySection": "Darstellung"
     },
+    "json": {
+      "button": "JSON",
+      "title": "JSON-Editor",
+      "description": "Aktuelle Struktur und Noten als JSON kopieren oder eine JSON-Konfiguration einfügen, um das Stück zu ersetzen.",
+      "copy": "JSON kopieren",
+      "copied": "JSON in die Zwischenablage kopiert.",
+      "copyFailed": "JSON konnte nicht kopiert werden.",
+      "apply": "Übernehmen",
+      "applied": "Noten aus JSON übernommen."
+    },
     "actions": {
       "addBar": "Takt +",
       "loadExample": "Beispiel"

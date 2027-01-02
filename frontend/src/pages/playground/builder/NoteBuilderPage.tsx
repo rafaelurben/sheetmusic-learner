@@ -14,6 +14,7 @@ import { getMeterAtBar } from "@/service/metronomeUtils.ts";
 import { usePageTitle } from "@/zustand/pageTitleStore.ts";
 import { toast } from "sonner";
 import {
+  BracesIcon,
   EraserIcon,
   PlayIcon,
   PlusIcon,
@@ -49,6 +50,7 @@ import NotePaletteToolbar, {
 } from "./NotePaletteToolbar.tsx";
 import ZuendstoffScoreCanvas from "./ZuendstoffScoreCanvas.tsx";
 import BuilderSettingsDialog from "./BuilderSettingsDialog.tsx";
+import BuilderJsonDialog from "./BuilderJsonDialog.tsx";
 import { drumSynthEngine } from "./drumSynthService.ts";
 import { useKeyboardShortcuts } from "@/service/shortcuts/useKeyboardShortcuts.ts";
 
@@ -99,6 +101,7 @@ export default function NoteBuilderPage() {
 
   // Playback & settings state
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isJsonOpen, setIsJsonOpen] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [enableMetronome, setEnableMetronome] = useState(true);
   const [enableDrums, setEnableDrums] = useState(true);
@@ -503,7 +506,7 @@ export default function NoteBuilderPage() {
       },
     ],
     {
-      enabled: !isSettingsOpen,
+      enabled: !isSettingsOpen && !isJsonOpen,
       ignoreWhenDialogOpen: true,
     },
   );
@@ -566,6 +569,19 @@ export default function NoteBuilderPage() {
             >
               <SettingsIcon className="size-3.5" />
               {t("playground:builder.settings.button")}
+            </Button>
+
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="gap-1.5"
+              onClick={() => {
+                setIsJsonOpen(true);
+              }}
+            >
+              <BracesIcon className="size-3.5" />
+              {t("playground:builder.json.button")}
             </Button>
 
             <Button
@@ -689,6 +705,18 @@ export default function NoteBuilderPage() {
         onShowGridlinesChange={setShowGridlines}
         barsPerLine={barsPerLine}
         onBarsPerLineChange={setBarsPerLine}
+      />
+
+      <BuilderJsonDialog
+        open={isJsonOpen}
+        onOpenChange={setIsJsonOpen}
+        state={state}
+        onApply={(nextState) => {
+          stopPlayback();
+          setSelectedEventRef(null);
+          setTimelineSelection(null);
+          setState(nextState);
+        }}
       />
     </div>
   );
